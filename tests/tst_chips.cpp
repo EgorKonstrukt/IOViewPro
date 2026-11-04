@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — unit tests for the known USB-UART chip DB and MCU presets.
+#include "core/PortSettings.h"
+#include "io/SerialEnumerator.h"
+
+#include <QTest>
+
+using namespace ioview;
+
+class TestKnownHardware : public QObject {
+    Q_OBJECT
+private slots:
+    void chipLabels();
+    void unknownChipIsEmpty();
+    void presetsAreSane();
+};
+
+void TestKnownHardware::chipLabels()
+{
+    // ESP32 native USB (the "USB JTAG/serial debug unit" from Device Manager).
+    QCOMPARE(SerialEnumerator::chipLabelFor(0x303A, 0x1001), QStringLiteral("Espressif USB-JTAG/Serial"));
+    QCOMPARE(SerialEnumerator::chipLabelFor(0x1A86, 0x7523), QStringLiteral("CH340"));
+    QCOMPARE(SerialEnumerator::chipLabelFor(0x10C4, 0xEA60), QStringLiteral("CP2102/CP210x"));
+    QCOMPARE(SerialEnumerator::chipLabelFor(0x0403, 0x6001), QStringLiteral("FTDI FT232"));
+}
+
+void TestKnownHardware::unknownChipIsEmpty()
+{
+    QVERIFY(SerialEnumerator::chipLabelFor(0x1234, 0x5678).isEmpty());
+}
+
+void TestKnownHardware::presetsAreSane()
+{
+    const auto presets = serialPresets();
+    QVERIFY(presets.size() >= 5);
+    for (const SerialPreset &p : presets) {
+        QVERIFY(!p.name.isEmpty());
+        QVERIFY(p.baudRate >= 110 && p.baudRate <= 4000000);
+        QVERIFY(p.dataBits >= 5 && p.dataBits <= 8);
+    }
+    // First preset is the ESP32 default path (matches USER_GUIDE).
+    QVERIFY(presets.first().name.contains(QStringLiteral("ESP32")));
+    QCOMPARE(presets.first().baudRate, 115200);
+}
+
+QTEST_MAIN(TestKnownHardware)
+#include "tst_chips.moc"

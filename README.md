@@ -13,7 +13,10 @@ Qt modules required.
 
 - **Serial/COM**: native backend (overlapped reads on Windows, termios on POSIX),
   arbitrary baud rates, 5–8 data bits, parity, 1/1.5/2 stop bits, RTS/CTS–DTR/DSR–XON/XOFF,
-  DTR/RTS toggles, BREAK,=my line-state LEDs, USB VID/PID in port list.
+  DTR/RTS toggles, BREAK, live CTS/DSR/DCD/RI LEDs, USB VID/PID in port list.
+- **MCU presets + ESP32 tools**: one-click profiles (ESP32 UART/native-USB/921600,
+  Arduino, STM32, nRF52); **ESP32 BOOT/RUN** buttons driving the DTR=GPIO0/RTS=EN
+  reset sequences; known-bridge tagging (CH340/CP210x/FTDI/Espressif USB-JTAG).
 - **Persistent listen**: background reader thread, coalesced UI batches, ring buffer
   (20k entries / 8 MB), pause without data loss, auto-reconnect with back-off.
 - **Views**: Text / Hex dump / Mixed, per-line timestamps, RX/TX coloring,
@@ -39,8 +42,11 @@ powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
 # 2. Configure + build (auto-detects Qt under C:\Qt)
 powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release
 
-# 3. Run
-.\build\windows-msvc-release\IOViewPro.exe
+# 3. Run (IMPORTANT: use the deploy copy — it ships the Qt DLLs)
+powershell -ExecutionPolicy Bypass -File tools\run.ps1 -Config Release
+# ...which starts build\windows-Release\deploy\IOViewPro.exe
+# Do NOT run build\windows-release\IOViewPro.exe directly:
+# it fails with "Qt6Network.dll was not found".
 
 # 4. Installer (needs Inno Setup 7)
 powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -Config Release

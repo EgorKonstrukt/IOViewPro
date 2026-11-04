@@ -29,6 +29,32 @@ bool parseVidPid(const QString &hwId, quint16 &vid, quint16 &pid)
 }
 } // namespace
 
+QString SerialEnumerator::chipLabelFor(quint16 vid, quint16 pid)
+{
+    // Keyed by (VID << 16) | PID. Covers the bridges and MCU USB functions
+    // firmware engineers meet daily; unknown pairs honestly return "".
+    static const struct {
+        quint32 key;
+        const char *label;
+    } kKnown[] = {
+        {0x303A1001, "Espressif USB-JTAG/Serial"}, // ESP32-S2/S3/C3/C6/H2 native USB
+        {0x10C4EA60, "CP2102/CP210x"},              // Silicon Labs (most ESP32 devkits)
+        {0x1A867523, "CH340"},                      // WCH (cheap devkits, Arduinos)
+        {0x04036001, "FTDI FT232"},                 // FTDI
+        {0x04036014, "FTDI FT232H"},
+        {0x067B2303, "Prolific PL2303"},
+        {0x04835740, "STM32 Virtual COM"},         // STM32Cube CDC
+        {0x2E8A0005, "RP2040 Virtual COM"},        // Raspberry Pi Pico
+        {0x239A800B, "Adafruit nRF52 CDC"},        // Adafruit Feather nRF52
+    };
+    const quint32 key = (static_cast<quint32>(vid) << 16) | pid;
+    for (const auto &e : kKnown) {
+        if (e.key == key)
+            return QString::fromLatin1(e.label);
+    }
+    return {};
+}
+
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {
     QVector<SerialPortInfo> out;
@@ -77,20 +103,23 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
             if (SetupDiGetDeviceRegistryPropertyW(devs, &devInfo, SPDRP_HARDWAREID, nullptr,
                                                   reinterpret_cast<BYTE *>(hwId), sizeof(hwId), nullptr))
                 hwIdStr = QString::fromWCharArray(hwId);
-            for (auto &info : out) {
-                if (info.portName.compare(com, Qt::CaseInsensitive) == 0) {
-                    info.description = friendlyStr;
-                    if (parseVidPid(hwIdStr, info.vid, info.pid)) {
-                        info.isUsb = true;
-                        info.hardwareId = QStringLiteral("USB VID:PID=%1:%2")
-                                              .arg(info.vid, 4, 16, QChar(u'0'))
-                                              .arg(info.pid, 4, 16, QChar(u'0'))
-                                              .toUpper();
-                    } else if (!hwIdStr.isEmpty()) {
-                        info.hardwareId = hwIdStr.split(QChar(u'\0')).value(0);
+                for (auto &info : out) {
+                    if (info.portName.compare(com, Qt::CaseInsensitive) == 0) {
+                        info.description = friendlyStr;
+                        if (parseVidPid(hwIdStr, info.vid, info.pid)) {
+                            info.isUsb = true;
+                            info.hardwareId = QStringLiteral("USB VID:PID=%1:%2")
+                                                  .arg(info.vid, 4, 16, QChar(u'0'))
+                                                  .arg(info.pid, 4, 16, QChar(u'0'))
+                                                  .toUpper();
+                            info.chipLabel = chipLabelFor(info.vid, info.pid);
+                            if (!info.chipLabel.isEmpty())
+                                info.description += QStringLiteral("  [%1]").arg(info.chipLabel);
+                        } else if (!hwIdStr.isEmpty()) {
+                            info.hardwareId = hwIdStr.split(QChar(u'\0')).value(0);
+                        }
                     }
                 }
-            }
         }
         SetupDiDestroyDeviceInfoList(devs);
     }
@@ -98,6 +127,17 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 }
 
 #else
+
+namespace {
+// Single-line sysfs/file reader (Linux USB lookup + future POSIX helpers).
+QString readSysLine(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    return QString::fromUtf8(f.readLine()).trimmed();
+}
+} // namespace
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {
@@ -116,7 +156,32 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
         SerialPortInfo info;
         info.portName = QStringLiteral("/dev/") + e;
         info.isUsb = e.startsWith(QStringLiteral("ttyUSB")) || e.startsWith(QStringLiteral("ttyACM"));
+        if (info.isUsb) {
+#ifdef Q_OS_LINUX
+            // Resolve /sys/class/tty/<name> -> .../ttyUSB0 -> parent USB device
+            // carrying idVendor/idProduct. Best effort, silent on failure.
+            QString link = QFile::symLinkTarget(QStringLiteral("/sys/class/tty/") + e);
+            if (!link.isEmpty()) {
+                QDir d(link);
+                for (int up = 0; up < 3 && !info.vid; ++up) {
+                    bool okV = false, okP = false;
+                    const quint16 v = readSysLine(d.filePath(QStringLiteral("idVendor"))).toUShort(&okV, 16);
+                    const quint16 p = readSysLine(d.filePath(QStringLiteral("idProduct"))).toUShort(&okP, 16);
+                    if (okV && okP) {
+                        info.vid = v;
+                        info.pid = p;
+                        info.hardwareId = QStringLiteral("USB VID:PID=%1:%2").arg(v, 4, 16, QChar(u'0')).arg(p, 4, 16, QChar(u'0')).toUpper();
+                        info.chipLabel = chipLabelFor(v, p);
+                        break;
+                    }
+                    d.cdUp();
+                }
+            }
+#endif
+        }
         info.description = info.portName + (info.isUsb ? QStringLiteral(" (USB)") : QString());
+        if (!info.chipLabel.isEmpty())
+            info.description += QStringLiteral("  [%1]").arg(info.chipLabel);
         out.push_back(info);
     }
     return out;

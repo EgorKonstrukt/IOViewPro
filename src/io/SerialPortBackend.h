@@ -21,6 +21,7 @@ struct SerialPortInfo {
     QString portName;      ///< "COM3" / "/dev/ttyUSB0".
     QString description;   ///< Friendly name for the combo box.
     QString hardwareId;    ///< "USB VID:PID=1A86:7523" or "" when unknown.
+    QString chipLabel;     ///< Known USB-UART bridge, e.g. "CH340", "" if unrecognised.
     quint16 vid = 0;
     quint16 pid = 0;
     bool isUsb = false;
@@ -51,6 +52,15 @@ public:
     bool setRts(bool on);
     /// Assert BREAK for ms milliseconds (blocking, short).
     bool sendBreak(int ms = 250);
+    /// Live modem-input states (CTS/DSR/DCD/RI). valid=false when closed.
+    struct ModemLines {
+        bool cts = false;
+        bool dsr = false;
+        bool dcd = false;
+        bool ri = false;
+        bool valid = false;
+    };
+    ModemLines modemLines() const;
     SerialSettings settings() const { return m_settings; }
 
 private:

@@ -5,12 +5,14 @@
 #include <QMainWindow>
 
 class QLabel;
+class QTimer;
 
 namespace ioview {
 
 class ConnectionPanel;
 class MonitorView;
 class SendPanel;
+class SerialPortBackend;
 class Session;
 class SettingsStore;
 class StatsPanel;
@@ -36,6 +38,12 @@ private slots:
     void onConnectionChanged(bool open);
     void onStatusMessage(const QString &message);
     void onTransmitError(const QString &message);
+    void onDtrToggled(bool on);
+    void onRtsToggled(bool on);
+    void onBreakRequested();
+    void onEspBootRequested();
+    void onEspRunRequested();
+    void onPollModemLines();
     void onStartLogging();
     void onStopLogging();
     void onExportView();
@@ -60,6 +68,9 @@ private:
     QLabel *m_statusDot = nullptr;
     QLabel *m_statusText = nullptr;
     QLabel *m_statusStats = nullptr;
+    QTimer *m_modemTimer = nullptr;
+    bool m_lastDtr = true;
+    bool m_lastRts = false;
 };
 
 } // namespace ioview

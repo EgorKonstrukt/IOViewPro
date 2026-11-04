@@ -84,4 +84,20 @@ UdpSettings UdpSettings::fromMap(const QVariantMap &m)
     return s;
 }
 
+QVector<SerialPreset> serialPresets()
+{
+    // Ordered by daily usefulness for firmware work. DTR defaults to ON:
+    // devkit auto-reset circuits idle with DTR asserted.
+    return {
+        {QStringLiteral("ESP32 / ESP8266 (UART bridge)"), 115200, 8, 0, 1, 0, true},
+        {QStringLiteral("ESP32 native USB (S2/S3/C3)"), 115200, 8, 0, 1, 0, true},
+        {QStringLiteral("ESP32 high-speed log (921600)"), 921600, 8, 0, 1, 0, true},
+        {QStringLiteral("Arduino Uno / Nano"), 9600, 8, 0, 1, 0, true},
+        {QStringLiteral("Arduino (115200 + modern cores)"), 115200, 8, 0, 1, 0, true},
+        {QStringLiteral("STM32 Virtual COM"), 115200, 8, 0, 1, 0, true},
+        {QStringLiteral("nRF52 (HWFC)"), 115200, 8, 0, 1, 1, true},
+        {QStringLiteral("Generic 8-N-1"), 115200, 8, 0, 1, 0, true},
+    };
+}
+
 } // namespace ioview

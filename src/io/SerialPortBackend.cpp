@@ -206,6 +206,23 @@ bool SerialPortBackend::sendBreak(int ms)
     return true;
 }
 
+SerialPortBackend::ModemLines SerialPortBackend::modemLines() const
+{
+    ModemLines lines;
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_handle == INVALID_HANDLE_VALUE || !m_open.load())
+        return lines;
+    DWORD status = 0;
+    if (!GetCommModemStatus(m_handle, &status))
+        return lines;
+    lines.cts = (status & MS_CTS_ON) != 0;
+    lines.dsr = (status & MS_DSR_ON) != 0;
+    lines.dcd = (status & MS_RLSD_ON) != 0;
+    lines.ri = (status & MS_RING_ON) != 0;
+    lines.valid = true;
+    return lines;
+}
+
 void SerialPortBackend::readerLoop()
 {
     BYTE buf[4096];
@@ -438,6 +455,23 @@ bool SerialPortBackend::sendBreak(int ms)
         return false;
     Q_UNUSED(ms);
     return tcsendbreak(m_fd, 0) == 0;
+}
+
+SerialPortBackend::ModemLines SerialPortBackend::modemLines() const
+{
+    ModemLines lines;
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_fd < 0 || !m_open.load())
+        return lines;
+    int bits = 0;
+    if (ioctl(m_fd, TIOCMGET, &bits) != 0)
+        return lines;
+    lines.cts = (bits & TIOCM_CTS) != 0;
+    lines.dsr = (bits & TIOCM_DSR) != 0;
+    lines.dcd = (bits & TIOCM_CAR) != 0;
+    lines.ri = (bits & TIOCM_RNG) != 0;
+    lines.valid = true;
+    return lines;
 }
 
 void SerialPortBackend::readerLoop()

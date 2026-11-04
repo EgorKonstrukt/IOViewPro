@@ -5,6 +5,7 @@
 #include "core/Session.h"
 #include "core/SettingsStore.h"
 #include "io/PortFactory.h"
+#include "io/SerialPortBackend.h"
 #include "ui/ConnectionPanel.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
@@ -22,6 +23,8 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QStatusBar>
+#include <QThread>
+#include <QTimer>
 #include <QToolBar>
 
 namespace ioview {
@@ -51,6 +54,15 @@ MainWindow::MainWindow(QWidget *parent)
     addDockWidget(Qt::LeftDockWidgetArea, connDock);
     connect(m_conn, &ConnectionPanel::connectRequested, this, &MainWindow::onConnectRequested);
     connect(m_conn, &ConnectionPanel::disconnectRequested, this, &MainWindow::onDisconnectRequested);
+    connect(m_conn, &ConnectionPanel::dtrToggled, this, &MainWindow::onDtrToggled);
+    connect(m_conn, &ConnectionPanel::rtsToggled, this, &MainWindow::onRtsToggled);
+    connect(m_conn, &ConnectionPanel::breakRequested, this, &MainWindow::onBreakRequested);
+    connect(m_conn, &ConnectionPanel::espBootRequested, this, &MainWindow::onEspBootRequested);
+    connect(m_conn, &ConnectionPanel::espRunRequested, this, &MainWindow::onEspRunRequested);
+
+    m_modemTimer = new QTimer(this);
+    m_modemTimer->setInterval(250);
+    connect(m_modemTimer, &QTimer::timeout, this, &MainWindow::onPollModemLines);
 
     m_send = new SendPanel(m_session, this);
     auto *sendDock = new QDockWidget(tr("Transmit"), this);
@@ -155,6 +167,14 @@ void MainWindow::onConnectionChanged(bool open)
 {
     const QString label = open ? m_session->displayName() : tr("Disconnected");
     m_conn->setConnected(open, label);
+    if (open && m_session->port() && m_session->port()->type() == PortType::Serial) {
+        // Snapshot the asserted lines so ESP32 sequences restore them after.
+        m_lastDtr = m_conn->serialSettings().dtr;
+        m_lastRts = m_conn->serialSettings().rts;
+        m_modemTimer->start();
+    } else {
+        m_modemTimer->stop();
+    }
     m_statusDot->setText(open ? QStringLiteral("●") : QStringLiteral("○"));
     m_statusDot->setStyleSheet(open ? QStringLiteral("color: #3fb950; font-size: 14px;")
                                     : QStringLiteral("color: #848d97; font-size: 14px;"));
@@ -173,6 +193,123 @@ void MainWindow::onTransmitError(const QString &message)
 {
     statusBar()->showMessage(message, 5000);
     QMessageBox::warning(this, tr("Transmit"), message);
+}
+
+/// Fetch the live serial backend or report why line control is unavailable.
+static SerialPortBackend *liveSerial(Session *session, QString *reason = nullptr)
+{
+    if (!session || !session->isOpen()) {
+        if (reason)
+            *reason = MainWindow::tr("Connect first — no open port.");
+        return nullptr;
+    }
+    auto *serial = qobject_cast<SerialPortBackend *>(session->port());
+    if (!serial && reason)
+        *reason = MainWindow::tr("Line control needs a Serial port (not TCP/UDP).");
+    return serial;
+}
+
+void MainWindow::onDtrToggled(bool on)
+{
+    QString reason;
+    if (auto *serial = liveSerial(m_session, &reason)) {
+        if (serial->setDtr(on)) {
+            m_lastDtr = on;
+            return;
+        }
+        reason = tr("DTR toggle failed (driver refused).");
+    }
+    m_conn->syncLineButtons(m_lastDtr, m_lastRts);
+    statusBar()->showMessage(reason, 5000);
+}
+
+void MainWindow::onRtsToggled(bool on)
+{
+    QString reason;
+    if (auto *serial = liveSerial(m_session, &reason)) {
+        if (serial->setRts(on)) {
+            m_lastRts = on;
+            return;
+        }
+        reason = tr("RTS toggle failed (driver refused).");
+    }
+    m_conn->syncLineButtons(m_lastDtr, m_lastRts);
+    statusBar()->showMessage(reason, 5000);
+}
+
+void MainWindow::onBreakRequested()
+{
+    QString reason;
+    if (auto *serial = liveSerial(m_session, &reason)) {
+        if (serial->sendBreak(250)) {
+            onStatusMessage(tr("BREAK sent (250 ms)."));
+            return;
+        }
+        reason = tr("BREAK failed (driver refused).");
+    }
+    statusBar()->showMessage(reason, 5000);
+}
+
+void MainWindow::onEspBootRequested()
+{
+    // Canonical esptool download-entry sequence for classic devkits where
+    // DTR drives GPIO0 and RTS drives EN through the auto-reset circuit.
+    // Steps re-check isOpen(): the user may yank the cable mid-sequence.
+    QString reason;
+    auto *serial = liveSerial(m_session, &reason);
+    if (!serial) {
+        statusBar()->showMessage(reason, 5000);
+        return;
+    }
+    serial->setDtr(false); // GPIO0 = HIGH (idle)
+    serial->setRts(true);  // EN = LOW (hold reset)
+    QThread::msleep(100);
+    if (!m_session->isOpen())
+        return;
+    serial->setDtr(true); // GPIO0 = LOW (sampled on reset release)
+    serial->setRts(false); // EN = HIGH (boot; ROM sees GPIO0 low → download)
+    QThread::msleep(50);
+    if (!m_session->isOpen())
+        return;
+    serial->setDtr(false); // release GPIO0 for the flasher
+    m_conn->syncLineButtons(false, false);
+    m_lastDtr = false;
+    m_lastRts = false;
+    onStatusMessage(tr("ESP32 reset into ROM download mode — flash with esptool now."));
+}
+
+void MainWindow::onEspRunRequested()
+{
+    QString reason;
+    auto *serial = liveSerial(m_session, &reason);
+    if (!serial) {
+        statusBar()->showMessage(reason, 5000);
+        return;
+    }
+    serial->setDtr(false); // GPIO0 = HIGH (normal boot from flash)
+    QThread::msleep(50);
+    if (!m_session->isOpen())
+        return;
+    serial->setRts(true); // EN = LOW (hold reset)
+    QThread::msleep(100);
+    if (!m_session->isOpen())
+        return;
+    serial->setRts(false); // EN = HIGH (run flashed firmware)
+    m_conn->syncLineButtons(false, false);
+    m_lastDtr = false;
+    m_lastRts = false;
+    onStatusMessage(tr("ESP32 reset — running flashed firmware."));
+}
+
+void MainWindow::onPollModemLines()
+{
+    auto *serial = qobject_cast<SerialPortBackend *>(m_session ? m_session->port() : nullptr);
+    if (!serial || !serial->isOpen()) {
+        m_conn->setModemLines(false, false, false, false, false);
+        return;
+    }
+    const auto lines = serial->modemLines();
+    m_conn->setModemLines(lines.cts, lines.dsr, lines.dcd, lines.ri, lines.valid);
 }
 
 void MainWindow::onStartLogging()

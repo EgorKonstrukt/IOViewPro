@@ -3,6 +3,21 @@
 All notable changes to IOViewPro are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.0] — 2026-11-04
+
+### Added
+- MCU presets: ESP32 UART / ESP32 native USB / ESP32 921600 / Arduino /
+  STM32 VCP / nRF52-HWFC one-click line profiles in the Connection dock.
+- ESP32 ROM helpers: **ESP32 BOOT** (GPIO0+EN download-entry sequence) and
+  **ESP32 RUN** buttons for classic DTR/RTS auto-reset devkits.
+- Live line control: DTR/RTS toggle buttons (connected only), 250 ms BREAK,
+  CTS/DSR/DCD/RI LEDs polled at 4 Hz via new `modemLines()` backend API.
+- Known USB-UART chip database (Espressif 303A:1001, CP210x, CH340, FTDI,
+  PL2303, STM32/RP2040/nRF52 CDC) — ports are tagged in the picker.
+- `tools\run.ps1` launcher: starts the windeployqt-staged copy so the
+  "Qt6Network.dll was not found" trap (running raw build output) is gone.
+- Unit tests: chip DB + preset sanity (`tst_chips`); USER_GUIDE ESP32 section.
+
 ## [1.0.0] — 2026-11-04
 
 ### Added

@@ -2,6 +2,7 @@
 // IOViewPro — backend-agnostic connection settings (value types, QSettings-serializable).
 #pragma once
 
+#include <QVector>
 #include <QString>
 #include <QVariantMap>
 
@@ -58,6 +59,21 @@ struct TcpServerSettings {
     QVariantMap toMap() const;
     static TcpServerSettings fromMap(const QVariantMap &m);
 };
+
+/// One-click line profile for a known MCU / bridge (baud + framing + flow).
+/// Values mirror vendor defaults (esptool, Arduino IDE, STM32Cube, nRF SDK).
+struct SerialPreset {
+    QString name;      ///< UI label, e.g. "ESP32 (UART bridge)".
+    int baudRate = 115200;
+    int dataBits = 8;
+    int parity = 0;
+    int stopBits = 1;
+    int flowControl = 0;
+    bool dtr = true;   ///< Assert DTR on open (auto-reset circuits need it).
+};
+
+/// Built-in preset table (pure data, no OS calls — unit-testable).
+QVector<SerialPreset> serialPresets();
 
 /// UDP parameters: bound local port + default remote for unicast replies.
 struct UdpSettings {

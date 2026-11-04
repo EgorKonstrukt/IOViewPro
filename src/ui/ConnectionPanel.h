@@ -8,6 +8,7 @@
 
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
@@ -33,6 +34,11 @@ public:
     void setConnected(bool connected, const QString &status);
     void refreshPorts();
 
+    /// Live modem-input LEDs (CTS/DSR/DCD/RI). valid=false greys them out.
+    void setModemLines(bool cts, bool dsr, bool dcd, bool ri, bool valid);
+    /// Reflect externally changed DTR/RTS (e.g. after ESP32 sequences).
+    void syncLineButtons(bool dtr, bool rts);
+
     void loadFromStore(const SerialSettings &s, const TcpClientSettings &tc,
                        const TcpServerSettings &ts, const UdpSettings &u,
                        PortType last, bool autoRe);
@@ -40,6 +46,11 @@ public:
 signals:
     void connectRequested();
     void disconnectRequested();
+    void dtrToggled(bool on);
+    void rtsToggled(bool on);
+    void breakRequested();
+    void espBootRequested(); ///< ESP32: GPIO0=LOW + reset → ROM download mode.
+    void espRunRequested();  ///< ESP32: reset into flashed firmware.
 
 private:
     void buildSerialPage();
@@ -54,6 +65,7 @@ private:
     QCheckBox *m_autoRe = nullptr;
 
     // Serial page.
+    QComboBox *m_presetBox = nullptr;
     QComboBox *m_portBox = nullptr;
     QComboBox *m_baudBox = nullptr;
     QComboBox *m_dataBox = nullptr;
@@ -62,6 +74,15 @@ private:
     QComboBox *m_flowBox = nullptr;
     QCheckBox *m_dtrBox = nullptr;
     QCheckBox *m_rtsBox = nullptr;
+    QPushButton *m_dtrBtn = nullptr;    ///< Live DTR toggle (connected only).
+    QPushButton *m_rtsBtn = nullptr;    ///< Live RTS toggle (connected only).
+    QPushButton *m_breakBtn = nullptr;  ///< Momentary BREAK (connected only).
+    QPushButton *m_espBootBtn = nullptr;
+    QPushButton *m_espRunBtn = nullptr;
+    QLabel *m_ctsLed = nullptr;
+    QLabel *m_dsrLed = nullptr;
+    QLabel *m_dcdLed = nullptr;
+    QLabel *m_riLed = nullptr;
 
     // TCP client page.
     QLineEdit *m_tcHost = nullptr;

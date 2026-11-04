@@ -19,11 +19,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "IOViewPro contributors"
             VALUE "FileDescription",  "IOViewPro — low-level USB/COM/TCP/UDP debugger"
-            VALUE "FileVersion",      "1.0.0"
+            VALUE "FileVersion",      "1.1.0"
             VALUE "InternalName",     "IOViewPro"
             VALUE "OriginalFilename", "IOViewPro.exe"
             VALUE "ProductName",      "IOViewPro"
-            VALUE "ProductVersion",   "1.0.0"
+            VALUE "ProductVersion",   "1.1.0"
         END
     END
     BLOCK "VarFileInfo"
