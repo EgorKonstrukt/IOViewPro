@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — SendPanel implementation.
+#include "ui/SendPanel.h"
+
+#include "core/Session.h"
+#include "core/SettingsStore.h"
+#include "ui/IconLoader.h"
+#include "utils/HexCodec.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFile>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTableWidget>
+#include <QTimer>
+#include <QVBoxLayout>
+
+namespace ioview {
+
+SendPanel::SendPanel(Session *session, QWidget *parent)
+    : QWidget(parent)
+    , m_session(session)
+{
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(4, 4, 4, 4);
+
+    auto *row = new QHBoxLayout();
+    m_formatBox = new QComboBox(this);
+    m_formatBox->addItems({tr("ASCII"), tr("HEX")});
+    m_formatBox->setToolTip(tr("ASCII understands \\r \\n \\t \\\\ \\xNN. HEX accepts 48 65 / 0x48…"));
+    m_endingBox = new QComboBox(this);
+    m_endingBox->addItems({tr("None"), tr("LF"), tr("CR"), tr("CRLF")});
+    m_endingBox->setCurrentIndex(0);
+    m_endingBox->setToolTip(tr("Line ending appended after encoding"));
+    m_input = new QLineEdit(this);
+    m_input->setPlaceholderText(tr("Type bytes to send, Enter = send (Shift+Enter = newline in ASCII history)"));
+    m_input->setClearButtonEnabled(true);
+    m_sendBtn = new QPushButton(tr("Send"), this);
+    m_sendBtn->setIcon(IconLoader::icon(QStringLiteral("send")));
+    m_sendBtn->setDefault(true);
+    connect(m_sendBtn, &QPushButton::clicked, this, &SendPanel::onSend);
+    connect(m_input, &QLineEdit::returnPressed, this, &SendPanel::onSend);
+    // History on Up/Down via event filter on the line edit.
+    m_input->installEventFilter(this);
+
+    row->addWidget(m_formatBox);
+    row->addWidget(m_endingBox);
+    row->addWidget(m_input, 1);
+    row->addWidget(m_sendBtn);
+    root->addLayout(row);
+
+    auto *row2 = new QHBoxLayout();
+    m_loopCheck = new QCheckBox(tr("Loop every"), this);
+    m_loopSpin = new QSpinBox(this);
+    m_loopSpin->setRange(10, 60000);
+    m_loopSpin->setValue(1000);
+    m_loopSpin->setSuffix(tr(" ms"));
+    connect(m_loopCheck, &QCheckBox::toggled, this, &SendPanel::onLoopToggled);
+    auto *fileBtn = new QPushButton(tr("Send file…"), this);
+    fileBtn->setIcon(IconLoader::icon(QStringLiteral("folder-open")));
+    connect(fileBtn, &QPushButton::clicked, this, &SendPanel::onSendFile);
+    row2->addWidget(m_loopCheck);
+    row2->addWidget(m_loopSpin);
+    row2->addStretch(1);
+    row2->addWidget(fileBtn);
+    root->addLayout(row2);
+
+    m_macroTable = new QTableWidget(8, 3, this);
+    m_macroTable->setHorizontalHeaderLabels({tr("Macro"), tr("Payload"), tr("HEX")});
+    m_macroTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_macroTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    m_macroTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    m_macroTable->verticalHeader()->setVisible(false);
+    connect(m_macroTable, &QTableWidget::cellChanged, this, &SendPanel::onMacroCellChanged);
+    root->addWidget(m_macroTable, 1);
+
+    m_loopTimer = new QTimer(this);
+    connect(m_loopTimer, &QTimer::timeout, this, &SendPanel::onLoopTimeout);
+}
+
+bool SendPanel::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_input && event->type() == QEvent::KeyPress) {
+        const auto *ke = static_cast<QKeyEvent *>(event);
+        if (ke->key() == Qt::Key_Up && !m_history.isEmpty()) {
+            m_historyPos = qMax(0, (m_historyPos < 0 ? m_history.size() - 1 : m_historyPos - 1));
+            m_input->setText(m_history.value(m_historyPos));
+            return true;
+        }
+        if (ke->key() == Qt::Key_Down && !m_history.isEmpty()) {
+            m_historyPos = qMin(m_history.size() - 1, m_historyPos + 1);
+            m_input->setText(m_history.value(m_historyPos));
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+QByteArray SendPanel::buildPayload(QString *error) const
+{
+    const bool hex = (m_formatBox->currentIndex() == 1);
+    const QString raw = m_input->text();
+    QByteArray payload;
+    if (hex) {
+        const HexParseResult r = HexCodec::parse(raw);
+        if (!r.ok) {
+            if (error)
+                *error = r.error;
+            return {};
+        }
+        payload = r.bytes;
+    } else {
+        payload = HexCodec::fromEscapedAscii(raw);
+    }
+    switch (m_endingBox->currentIndex()) {
+    case 1:
+        payload += '\n';
+        break;
+    case 2:
+        payload += '\r';
+        break;
+    case 3:
+        payload += "\r\n";
+        break;
+    default:
+        break;
+    }
+    return payload;
+}
+
+void SendPanel::onSend()
+{
+    QString error;
+    const QByteArray payload = buildPayload(&error);
+    if (!error.isEmpty()) {
+        emit transmitError(error);
+        return;
+    }
+    if (payload.isEmpty())
+        return;
+    if (!m_session || !m_session->send(payload)) {
+        emit transmitError(tr("Not connected — payload not sent."));
+        return;
+    }
+    m_history.push_front(m_input->text());
+    if (m_history.size() > 100)
+        m_history.pop_back();
+    m_historyPos = -1;
+}
+
+void SendPanel::onLoopToggled(bool on)
+{
+    if (on) {
+        if (!m_session || !m_session->isOpen()) {
+            m_loopCheck->setChecked(false);
+            emit transmitError(tr("Connect first — loop not started."));
+            return;
+        }
+        m_loopTimer->start(m_loopSpin->value());
+    } else {
+        m_loopTimer->stop();
+    }
+}
+
+void SendPanel::onLoopTimeout()
+{
+    QString error;
+    const QByteArray payload = buildPayload(&error);
+    if (!error.isEmpty()) {
+        m_loopTimer->stop();
+        m_loopCheck->setChecked(false);
+        emit transmitError(error);
+        return;
+    }
+    if (!payload.isEmpty() && m_session)
+        m_session->send(payload);
+}
+
+void SendPanel::onSendFile()
+{
+    const QString path = QFileDialog::getOpenFileName(this, tr("Send file"));
+    if (path.isEmpty() || !m_session)
+        return;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        emit transmitError(tr("Cannot read %1").arg(path));
+        return;
+    }
+    // Stream in 4 KiB chunks so multi-megabyte firmware images do not spike RAM.
+    while (!f.atEnd()) {
+        const QByteArray chunk = f.read(4096);
+        if (!m_session->send(chunk)) {
+            emit transmitError(tr("Send aborted — connection lost."));
+            return;
+        }
+    }
+}
+
+void SendPanel::setMacros(const QVector<Macro> &macros)
+{
+    m_macroTable->blockSignals(true);
+    for (int r = 0; r < 8; ++r) {
+        const Macro m = (r < macros.size()) ? macros.at(r) : Macro{};
+        auto *name = new QTableWidgetItem(m.name.isEmpty() ? tr("F%1").arg(r + 1) : m.name);
+        auto *payload = new QTableWidgetItem(m.payload);
+        auto *hex = new QTableWidgetItem();
+        hex->setCheckState(m.isHex ? Qt::Checked : Qt::Unchecked);
+        m_macroTable->setItem(r, 0, name);
+        m_macroTable->setItem(r, 1, payload);
+        m_macroTable->setItem(r, 2, hex);
+    }
+    // Row double-click transmits the macro — zero extra widgets, keyboard friendly.
+    connect(m_macroTable, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
+        const QString payloadText = m_macroTable->item(row, 1) ? m_macroTable->item(row, 1)->text() : QString();
+        const bool hex = m_macroTable->item(row, 2)
+            && m_macroTable->item(row, 2)->checkState() == Qt::Checked;
+        QByteArray bytes = hex ? HexCodec::parse(payloadText).bytes : HexCodec::fromEscapedAscii(payloadText);
+        if (!m_session || !m_session->send(bytes))
+            emit transmitError(tr("Not connected — macro not sent."));
+    });
+    m_macroTable->blockSignals(false);
+}
+
+QVector<Macro> SendPanel::macros() const
+{
+    QVector<Macro> out;
+    for (int r = 0; r < 8; ++r) {
+        Macro m;
+        m.name = m_macroTable->item(r, 0) ? m_macroTable->item(r, 0)->text() : QString();
+        m.payload = m_macroTable->item(r, 1) ? m_macroTable->item(r, 1)->text() : QString();
+        m.isHex = m_macroTable->item(r, 2) && m_macroTable->item(r, 2)->checkState() == Qt::Checked;
+        out.push_back(m);
+    }
+    return out;
+}
+
+void SendPanel::onMacroCellChanged(int, int)
+{
+    // Persisted by MainWindow on close; nothing to do live.
+}
+
+void SendPanel::focusInput()
+{
+    m_input->setFocus();
+}
+
+} // namespace ioview

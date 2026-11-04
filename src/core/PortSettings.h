@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — backend-agnostic connection settings (value types, QSettings-serializable).
+#pragma once
+
+#include <QString>
+#include <QVariantMap>
+
+namespace ioview {
+
+/// Transport selected in the Connection panel.
+enum class PortType { Serial, TcpClient, TcpServer, Udp };
+
+inline QString portTypeName(PortType t)
+{
+    switch (t) {
+    case PortType::Serial:
+        return QStringLiteral("Serial");
+    case PortType::TcpClient:
+        return QStringLiteral("TCP client");
+    case PortType::TcpServer:
+        return QStringLiteral("TCP server");
+    case PortType::Udp:
+        return QStringLiteral("UDP");
+    }
+    return QStringLiteral("?");
+}
+
+/// Serial line parameters. Baud is free-form to support non-standard MCU rates.
+struct SerialSettings {
+    QString portName;            ///< e.g. "COM3" or "/dev/ttyUSB0".
+    int baudRate = 115200;       ///< Bits/s; 110..4000000 accepted, device decides.
+    int dataBits = 8;            ///< 5..8.
+    int parity = 0;              ///< 0=None 1=Odd 2=Even 3=Mark 4=Space.
+    int stopBits = 1;            ///< 1, 2, or 3 meaning 1.5 (Windows-only valid on 5 data bits).
+    int flowControl = 0;         ///< 0=None 1=RTS/CTS 2=XON/XOFF.
+    bool dtr = true;             ///< Assert DTR on open (many boards need it for reset-less run).
+    bool rts = false;            ///< Assert RTS on open.
+
+    QVariantMap toMap() const;
+    static SerialSettings fromMap(const QVariantMap &m);
+};
+
+/// TCP client (outgoing) parameters.
+struct TcpClientSettings {
+    QString host = QStringLiteral("192.168.4.1");
+    quint16 port = 3333;
+    int timeoutMs = 3000;
+
+    QVariantMap toMap() const;
+    static TcpClientSettings fromMap(const QVariantMap &m);
+};
+
+/// TCP server (listening) parameters.
+struct TcpServerSettings {
+    quint16 listenPort = 3333;
+    int maxClients = 8;
+
+    QVariantMap toMap() const;
+    static TcpServerSettings fromMap(const QVariantMap &m);
+};
+
+/// UDP parameters: bound local port + default remote for unicast replies.
+struct UdpSettings {
+    quint16 localPort = 4444;
+    QString remoteHost = QStringLiteral("192.168.4.1");
+    quint16 remotePort = 4444;
+
+    QVariantMap toMap() const;
+    static UdpSettings fromMap(const QVariantMap &m);
+};
+
+} // namespace ioview

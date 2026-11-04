@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — UDP transport (bound socket, datagram = one traffic entry).
+#pragma once
+
+#include "core/PortSettings.h"
+#include "io/AbstractPort.h"
+
+#include <QUdpSocket>
+
+namespace ioview {
+
+/// Connectionless UDP: receives from any sender on the bound port, transmits
+/// to the configured default remote. Each datagram becomes one TrafficEntry.
+class UdpBackend : public AbstractPort {
+    Q_OBJECT
+public:
+    explicit UdpBackend(UdpSettings settings, QObject *parent = nullptr);
+
+    QString displayName() const override;
+    PortType type() const override { return PortType::Udp; }
+    bool isOpen() const override;
+
+    bool open() override;
+    void close() override;
+    qint64 write(const QByteArray &data) override;
+
+private slots:
+    void onReadyRead();
+
+private:
+    UdpSettings m_settings;
+    QUdpSocket m_socket;
+    bool m_open = false;
+};
+
+} // namespace ioview

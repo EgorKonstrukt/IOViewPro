@@ -1,0 +1,62 @@
+# opencode session state (local only, never commit)
+.opencode/
+
+# Build artefacts
+build/
+build-*/
+out/
+install/
+deploy/
+*.user
+.vs/
+.vscode/*
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.ninja
+CTestTestfile.cmake
+Testing/
+_CPack_Packages/
+*.cbp
+
+# Compiled output
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.qm
+moc_*
+ui_*
+qrc_*
+
+# Qt
+*.autosave
+*~
+.#*
+
+# Inno Setup output
+installer/Output/
+installer/*.compiled.iss
+
+# Vendored upstream icons (fetched, not committed)
+third_party/
+assets/icons/upstream/
+
+# Logs / captures (never commit session data)
+*.log
+*.cap
+*.bin
+captures/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

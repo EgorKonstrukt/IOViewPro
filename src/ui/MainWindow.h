@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — MainWindow: docks, menus, session wiring, persistence.
+#pragma once
+
+#include <QMainWindow>
+
+class QLabel;
+
+namespace ioview {
+
+class ConnectionPanel;
+class MonitorView;
+class SendPanel;
+class Session;
+class SettingsStore;
+class StatsPanel;
+class UsbPanel;
+
+/// Application shell.
+///
+/// Owns the Session and all docks, wires panel signals to session slots,
+/// persists geometry/settings/macros on close. No protocol knowledge here —
+/// transport specifics stay behind AbstractPort.
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+    ~MainWindow() override;
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private slots:
+    void onConnectRequested();
+    void onDisconnectRequested();
+    void onConnectionChanged(bool open);
+    void onStatusMessage(const QString &message);
+    void onTransmitError(const QString &message);
+    void onStartLogging();
+    void onStopLogging();
+    void onExportView();
+    void onClearAll();
+    void onShowCrcTools();
+    void onShowAbout();
+
+private:
+    void buildMenus();
+    void buildToolbar();
+    void buildStatusBar();
+    void restoreAll();
+    void rebuildPortFromPanel();
+
+    Session *m_session = nullptr;
+    SettingsStore *m_store = nullptr;
+    ConnectionPanel *m_conn = nullptr;
+    MonitorView *m_monitor = nullptr;
+    SendPanel *m_send = nullptr;
+    StatsPanel *m_stats = nullptr;
+    UsbPanel *m_usb = nullptr;
+    QLabel *m_statusDot = nullptr;
+    QLabel *m_statusText = nullptr;
+    QLabel *m_statusStats = nullptr;
+};
+
+} // namespace ioview

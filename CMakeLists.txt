@@ -1,0 +1,151 @@
+cmake_minimum_required(VERSION 3.21)
+
+# ---------------------------------------------------------------------------
+# IOViewPro — professional low-level I/O debugger (Serial/COM, USB info,
+# TCP/UDP). Qt 6 + modern C++17, native serial backend (no QtSerialPort
+# dependency so the stock Qt 6.8 MSVC package is sufficient).
+# ---------------------------------------------------------------------------
+project(IOViewPro
+    VERSION 1.0.0
+    DESCRIPTION "Professional low-level USB / COM / TCP / UDP debugger"
+    HOMEPAGE_URL "https://example.com/ioviewpro"
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTORCC ON)
+
+# Build options --------------------------------------------------------------
+option(IOVIEW_ENABLE_TESTS "Build unit tests (Qt Test)" ON)
+option(IOVIEW_ENABLE_LIBUSB "Enable raw USB bulk/interrupt backend (requires libusb-1.0)" OFF)
+option(IOVIEW_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+if(MSVC)
+    add_compile_options(/W4 /permissive- /Zc:__cplusplus)
+    if(IOVIEW_WARNINGS_AS_ERRORS)
+        add_compile_options(/WX)
+    endif()
+else()
+    add_compile_options(-Wall -Wextra -Wpedantic)
+    if(IOVIEW_WARNINGS_AS_ERRORS)
+        add_compile_options(-Werror)
+    endif()
+endif()
+
+# Qt -------------------------------------------------------------------------
+# Hint: pass -DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64 on Windows.
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets Network Svg Test)
+
+qt_standard_project_setup()
+
+# Library: ioview_core (non-UI logic + backends, testable without widgets) ----
+set(CORE_SOURCES
+    src/core/TrafficEntry.h
+    src/core/TrafficBuffer.h
+    src/core/TrafficBuffer.cpp
+    src/core/PortSettings.h
+    src/core/PortSettings.cpp
+    src/core/Session.h
+    src/core/Session.cpp
+    src/core/SettingsStore.h
+    src/core/SettingsStore.cpp
+    src/core/FileLogger.h
+    src/core/FileLogger.cpp
+    src/io/AbstractPort.h
+    src/io/PortFactory.h
+    src/io/PortFactory.cpp
+    src/io/SerialPortBackend.h
+    src/io/SerialPortBackend.cpp
+    src/io/SerialEnumerator.h
+    src/io/SerialEnumerator.cpp
+    src/io/TcpClientBackend.h
+    src/io/TcpClientBackend.cpp
+    src/io/TcpServerBackend.h
+    src/io/TcpServerBackend.cpp
+    src/io/UdpBackend.h
+    src/io/UdpBackend.cpp
+    src/io/UsbInfoProvider.h
+    src/io/UsbInfoProvider.cpp
+    src/utils/HexCodec.h
+    src/utils/HexCodec.cpp
+    src/utils/TextCodec.h
+    src/utils/TextCodec.cpp
+    src/utils/Crc.h
+    src/utils/Crc.cpp
+    src/utils/Timestamp.h
+)
+
+add_library(ioview_core STATIC ${CORE_SOURCES})
+target_include_directories(ioview_core PUBLIC src)
+target_link_libraries(ioview_core PUBLIC Qt6::Core Qt6::Network)
+target_compile_definitions(ioview_core PUBLIC IOVIEW_VERSION="${PROJECT_VERSION}")
+
+if(WIN32)
+    # SetupAPI for COM/USB enumeration.
+    target_link_libraries(ioview_core PUBLIC setupapi)
+endif()
+
+if(IOVIEW_ENABLE_LIBUSB)
+    find_package(libusb-1.0 CONFIG REQUIRED)
+    target_sources(ioview_core PRIVATE
+        src/io/UsbRawBackend.h
+        src/io/UsbRawBackend.cpp
+    )
+    target_link_libraries(ioview_core PUBLIC libusb-1.0::libusb-1.0)
+    target_compile_definitions(ioview_core PUBLIC IOVIEW_HAVE_LIBUSB=1)
+endif()
+
+# Application: widgets + main ------------------------------------------------
+set(APP_SOURCES
+    assets/icons.qrc
+    src/app/main.cpp
+    src/app/Application.h
+    src/app/Application.cpp
+    src/ui/IconLoader.h
+    src/ui/IconLoader.cpp
+    src/ui/MainWindow.h
+    src/ui/MainWindow.cpp
+    src/ui/ConnectionPanel.h
+    src/ui/ConnectionPanel.cpp
+    src/ui/MonitorView.h
+    src/ui/MonitorView.cpp
+    src/ui/SendPanel.h
+    src/ui/SendPanel.cpp
+    src/ui/StatsPanel.h
+    src/ui/StatsPanel.cpp
+    src/ui/UsbPanel.h
+    src/ui/UsbPanel.cpp
+    src/ui/CrcToolDialog.h
+    src/ui/CrcToolDialog.cpp
+)
+
+add_executable(IOViewPro ${APP_SOURCES})
+target_link_libraries(IOViewPro PRIVATE ioview_core Qt6::Widgets Qt6::Svg)
+target_include_directories(IOViewPro PRIVATE src)
+
+set_target_properties(IOViewPro PROPERTIES
+    WIN32_EXECUTABLE TRUE
+    OUTPUT_NAME "IOViewPro"
+    AUTOMOC ON
+)
+
+if(WIN32)
+    # Application icon + version metadata.
+    target_sources(IOViewPro PRIVATE assets/win32/app.rc)
+endif()
+
+# Install layout (used by windeployqt scripts and the Inno Setup installer) --
+include(GNUInstallDirs)
+install(TARGETS IOViewPro RUNTIME DESTINATION .)
+install(FILES README.md LICENSE DESTINATION .)
+install(DIRECTORY docs DESTINATION . OPTIONAL)
+
+if(IOVIEW_ENABLE_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

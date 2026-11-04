@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — MainWindow implementation.
+#include "ui/MainWindow.h"
+
+#include "core/Session.h"
+#include "core/SettingsStore.h"
+#include "io/PortFactory.h"
+#include "ui/ConnectionPanel.h"
+#include "ui/CrcToolDialog.h"
+#include "ui/IconLoader.h"
+#include "ui/MonitorView.h"
+#include "ui/SendPanel.h"
+#include "ui/StatsPanel.h"
+#include "ui/UsbPanel.h"
+
+#include <QAction>
+#include <QCloseEvent>
+#include <QDesktopServices>
+#include <QDockWidget>
+#include <QFileDialog>
+#include <QLabel>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QStatusBar>
+#include <QToolBar>
+
+namespace ioview {
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , m_session(new Session(this))
+    , m_store(new SettingsStore())
+{
+    setWindowTitle(tr("IOViewPro"));
+    setMinimumSize(960, 640);
+
+    m_session->setAutoReconnect(m_store->autoReconnect());
+
+    // -- center: monitor -------------------------------------------------------
+    m_monitor = new MonitorView(this);
+    setCentralWidget(m_monitor);
+    connect(m_session, &Session::entriesReady, m_monitor, &MonitorView::appendEntries);
+    connect(m_monitor, &MonitorView::viewModeChanged, this, [this](int m) { m_store->setViewMode(m); });
+    connect(m_monitor, &MonitorView::timestampToggled, this, [this](bool on) { m_store->setShowTimestamp(on); });
+
+    // -- docks -----------------------------------------------------------------
+    m_conn = new ConnectionPanel(this);
+    auto *connDock = new QDockWidget(tr("Connection"), this);
+    connDock->setObjectName(QStringLiteral("dockConnection"));
+    connDock->setWidget(m_conn);
+    addDockWidget(Qt::LeftDockWidgetArea, connDock);
+    connect(m_conn, &ConnectionPanel::connectRequested, this, &MainWindow::onConnectRequested);
+    connect(m_conn, &ConnectionPanel::disconnectRequested, this, &MainWindow::onDisconnectRequested);
+
+    m_send = new SendPanel(m_session, this);
+    auto *sendDock = new QDockWidget(tr("Transmit"), this);
+    sendDock->setObjectName(QStringLiteral("dockTransmit"));
+    sendDock->setWidget(m_send);
+    addDockWidget(Qt::BottomDockWidgetArea, sendDock);
+    connect(m_send, &SendPanel::transmitError, this, &MainWindow::onTransmitError);
+
+    m_stats = new StatsPanel(m_session, this);
+    auto *statsDock = new QDockWidget(tr("Statistics"), this);
+    statsDock->setObjectName(QStringLiteral("dockStats"));
+    statsDock->setWidget(m_stats);
+    addDockWidget(Qt::RightDockWidgetArea, statsDock);
+
+    m_usb = new UsbPanel(this);
+    auto *usbDock = new QDockWidget(tr("USB devices"), this);
+    usbDock->setObjectName(QStringLiteral("dockUsb"));
+    usbDock->setWidget(m_usb);
+    addDockWidget(Qt::RightDockWidgetArea, usbDock);
+
+    connect(m_session, &Session::connectionChanged, this, &MainWindow::onConnectionChanged);
+    connect(m_session, &Session::statusMessage, this, &MainWindow::onStatusMessage);
+
+    buildMenus();
+    buildToolbar();
+    buildStatusBar();
+    restoreAll();
+}
+
+MainWindow::~MainWindow() = default;
+
+void MainWindow::restoreAll()
+{
+    m_conn->loadFromStore(m_store->serial(), m_store->tcpClient(), m_store->tcpServer(),
+                          m_store->udp(), m_store->lastPortType(), m_store->autoReconnect());
+    m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
+    m_monitor->setShowTimestamp(m_store->showTimestamp());
+    m_send->setMacros(m_store->macros());
+    if (!m_store->windowGeometry().isEmpty())
+        restoreGeometry(m_store->windowGeometry());
+    if (!m_store->windowState().isEmpty())
+        restoreState(m_store->windowState());
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    m_session->disconnectPort();
+    m_store->setWindowGeometry(saveGeometry());
+    m_store->setWindowState(saveState());
+    m_store->setLastPortType(m_conn->currentType());
+    m_store->setSerial(m_conn->serialSettings());
+    m_store->setTcpClient(m_conn->tcpClientSettings());
+    m_store->setTcpServer(m_conn->tcpServerSettings());
+    m_store->setUdp(m_conn->udpSettings());
+    m_store->setAutoReconnect(m_conn->autoReconnect());
+    m_store->setViewMode(static_cast<int>(m_monitor->viewMode()));
+    m_store->setShowTimestamp(m_monitor->showTimestamp());
+    m_store->setMacros(m_send->macros());
+    event->accept();
+}
+
+void MainWindow::rebuildPortFromPanel()
+{
+    AbstractPort *port = nullptr;
+    switch (m_conn->currentType()) {
+    case PortType::Serial:
+        port = PortFactory::createSerial(m_conn->serialSettings());
+        break;
+    case PortType::TcpClient:
+        port = PortFactory::createTcpClient(m_conn->tcpClientSettings());
+        break;
+    case PortType::TcpServer:
+        port = PortFactory::createTcpServer(m_conn->tcpServerSettings());
+        break;
+    case PortType::Udp:
+        port = PortFactory::createUdp(m_conn->udpSettings());
+        break;
+    }
+    if (!port) {
+        onStatusMessage(tr("Failed to create transport."));
+        return;
+    }
+    m_session->setPort(port);
+    m_session->setAutoReconnect(m_conn->autoReconnect());
+}
+
+void MainWindow::onConnectRequested()
+{
+    rebuildPortFromPanel();
+    if (!m_session->connectPort()) {
+        // Error text already published via statusMessage; reflect disconnected UI.
+        onConnectionChanged(false);
+    }
+}
+
+void MainWindow::onDisconnectRequested()
+{
+    m_session->disconnectPort();
+}
+
+void MainWindow::onConnectionChanged(bool open)
+{
+    const QString label = open ? m_session->displayName() : tr("Disconnected");
+    m_conn->setConnected(open, label);
+    m_statusDot->setText(open ? QStringLiteral("●") : QStringLiteral("○"));
+    m_statusDot->setStyleSheet(open ? QStringLiteral("color: #3fb950; font-size: 14px;")
+                                    : QStringLiteral("color: #848d97; font-size: 14px;"));
+    m_statusText->setText(label);
+    onStatusMessage(open ? tr("Connected: %1").arg(label) : tr("Disconnected."));
+}
+
+void MainWindow::onStatusMessage(const QString &message)
+{
+    m_statusText->setText(message);
+    if (m_session)
+        m_statusStats->setText(tr("RX %1 / TX %2").arg(m_session->rxBytes()).arg(m_session->txBytes()));
+}
+
+void MainWindow::onTransmitError(const QString &message)
+{
+    statusBar()->showMessage(message, 5000);
+    QMessageBox::warning(this, tr("Transmit"), message);
+}
+
+void MainWindow::onStartLogging()
+{
+    const QString path = QFileDialog::getSaveFileName(this, tr("Start session log"), QStringLiteral("ioview.tsv"),
+                                                     tr("TSV log (*.tsv);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!m_session->startLogging(path, &error))
+        QMessageBox::warning(this, tr("Logging"), tr("Cannot open log: %1").arg(error));
+    else
+        onStatusMessage(tr("Logging to %1").arg(path));
+}
+
+void MainWindow::onStopLogging()
+{
+    m_session->stopLogging();
+    onStatusMessage(tr("Logging stopped."));
+}
+
+void MainWindow::onExportView()
+{
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export view"), QStringLiteral("ioview.txt"),
+                                                     tr("Text (*.txt);;CSV (*.csv);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        QMessageBox::warning(this, tr("Export"), tr("Cannot write %1").arg(path));
+        return;
+    }
+    f.write(m_monitor->exportText().toUtf8());
+}
+
+void MainWindow::onClearAll()
+{
+    m_session->clear();
+    m_monitor->clearView();
+}
+
+void MainWindow::onShowCrcTools()
+{
+    CrcToolDialog dlg(this);
+    dlg.exec();
+}
+
+void MainWindow::onShowAbout()
+{
+    QMessageBox::about(
+        this, tr("About IOViewPro"),
+        tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
+           "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
+           "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
+           "License: MIT.")
+            .arg(QStringLiteral(IOVIEW_VERSION)));
+}
+
+void MainWindow::buildMenus()
+{
+    auto *file = menuBar()->addMenu(tr("&File"));
+    auto *startLog = file->addAction(tr("Start logging…"));
+    startLog->setIcon(IconLoader::icon(QStringLiteral("save")));
+    startLog->setShortcut(QKeySequence(QStringLiteral("Ctrl+G")));
+    connect(startLog, &QAction::triggered, this, &MainWindow::onStartLogging);
+    auto *stopLog = file->addAction(tr("Stop logging"));
+    connect(stopLog, &QAction::triggered, this, &MainWindow::onStopLogging);
+    auto *exportView = file->addAction(tr("Export view…"));
+    exportView->setIcon(IconLoader::icon(QStringLiteral("folder-open")));
+    connect(exportView, &QAction::triggered, this, &MainWindow::onExportView);
+    file->addSeparator();
+    auto *quit = file->addAction(tr("E&xit"));
+    quit->setShortcut(QKeySequence::Quit);
+    connect(quit, &QAction::triggered, this, &QMainWindow::close);
+
+    auto *conn = menuBar()->addMenu(tr("&Connection"));
+    auto *go = conn->addAction(tr("&Connect"));
+    go->setShortcut(QKeySequence(QStringLiteral("Ctrl+O")));
+    connect(go, &QAction::triggered, this, &MainWindow::onConnectRequested);
+    auto *stop = conn->addAction(tr("&Disconnect"));
+    stop->setShortcut(QKeySequence(QStringLiteral("Ctrl+D")));
+    connect(stop, &QAction::triggered, this, &MainWindow::onDisconnectRequested);
+
+    auto *tools = menuBar()->addMenu(tr("&Tools"));
+    auto *crc = tools->addAction(tr("&CRC calculator…"));
+    crc->setIcon(IconLoader::icon(QStringLiteral("calculator")));
+    connect(crc, &QAction::triggered, this, &MainWindow::onShowCrcTools);
+    auto *clear = tools->addAction(tr("&Clear view"));
+    clear->setIcon(IconLoader::icon(QStringLiteral("clear")));
+    clear->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
+    connect(clear, &QAction::triggered, this, &MainWindow::onClearAll);
+
+    auto *help = menuBar()->addMenu(tr("&Help"));
+    auto *about = help->addAction(tr("&About IOViewPro"));
+    about->setIcon(IconLoader::icon(QStringLiteral("info")));
+    connect(about, &QAction::triggered, this, &MainWindow::onShowAbout);
+}
+
+void MainWindow::buildToolbar()
+{
+    auto *bar = addToolBar(tr("Main"));
+    bar->setObjectName(QStringLiteral("mainToolbar"));
+    auto *connectAct = bar->addAction(IconLoader::icon(QStringLiteral("connect")), tr("Connect"));
+    connect(connectAct, &QAction::triggered, this, &MainWindow::onConnectRequested);
+    auto *discAct = bar->addAction(IconLoader::icon(QStringLiteral("disconnect")), tr("Disconnect"));
+    connect(discAct, &QAction::triggered, this, &MainWindow::onDisconnectRequested);
+    bar->addSeparator();
+    auto *clearAct = bar->addAction(IconLoader::icon(QStringLiteral("clear")), tr("Clear"));
+    connect(clearAct, &QAction::triggered, this, &MainWindow::onClearAll);
+    auto *saveAct = bar->addAction(IconLoader::icon(QStringLiteral("save")), tr("Log…"));
+    connect(saveAct, &QAction::triggered, this, &MainWindow::onStartLogging);
+    bar->addSeparator();
+    auto *crcAct = bar->addAction(IconLoader::icon(QStringLiteral("calculator")), tr("CRC"));
+    connect(crcAct, &QAction::triggered, this, &MainWindow::onShowCrcTools);
+}
+
+void MainWindow::buildStatusBar()
+{
+    m_statusDot = new QLabel(QStringLiteral("○"), this);
+    m_statusDot->setStyleSheet(QStringLiteral("color: #848d97; font-size: 14px;"));
+    m_statusText = new QLabel(tr("Disconnected."), this);
+    m_statusStats = new QLabel(this);
+    statusBar()->addWidget(m_statusDot);
+    statusBar()->addWidget(m_statusText, 1);
+    statusBar()->addPermanentWidget(m_statusStats);
+}
+
+} // namespace ioview

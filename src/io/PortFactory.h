@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — one-line factory: ConnectionPanel asks for a backend, gets one.
+#pragma once
+
+#include "core/PortSettings.h"
+#include "io/AbstractPort.h"
+
+namespace ioview {
+
+/// Creates transport backends from settings value types.
+/// The caller (Session) takes ownership via the QObject parent.
+class PortFactory {
+public:
+    static AbstractPort *createSerial(const SerialSettings &s, QObject *parent = nullptr);
+    static AbstractPort *createTcpClient(const TcpClientSettings &s, QObject *parent = nullptr);
+    static AbstractPort *createTcpServer(const TcpServerSettings &s, QObject *parent = nullptr);
+    static AbstractPort *createUdp(const UdpSettings &s, QObject *parent = nullptr);
+};
+
+} // namespace ioview

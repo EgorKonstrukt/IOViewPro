@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — MonitorView implementation (batched rendering, ~12 Hz flush).
+#include "ui/MonitorView.h"
+#include "ui/IconLoader.h"
+
+#include "utils/HexCodec.h"
+#include "utils/TextCodec.h"
+#include "utils/Timestamp.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QScrollBar>
+#include <QTextCursor>
+#include <QTimer>
+#include <QVBoxLayout>
+
+namespace ioview {
+
+MonitorView::MonitorView(QWidget *parent)
+    : QWidget(parent)
+{
+    auto *root = new QVBoxLayout(this);
+    root->setContentsMargins(4, 4, 4, 4);
+
+    auto *bar = new QHBoxLayout();
+    bar->setContentsMargins(0, 0, 0, 0);
+    m_modeBox = new QComboBox(this);
+    m_modeBox->addItems({tr("Text"), tr("Hex dump"), tr("Mixed")});
+    m_modeBox->setToolTip(tr("Rendering mode (does not affect capture or log)"));
+    connect(m_modeBox, &QComboBox::currentIndexChanged, this, [this](int i) {
+        m_streamOffset = 0;
+        emit viewModeChanged(i);
+    });
+    bar->addWidget(m_modeBox);
+
+    m_tsCheck = new QCheckBox(tr("Timestamp"), this);
+    m_tsCheck->setChecked(true);
+    connect(m_tsCheck, &QCheckBox::toggled, this, [this](bool on) { emit timestampToggled(on); });
+    bar->addWidget(m_tsCheck);
+
+    m_rxCheck = new QCheckBox(QStringLiteral("RX"), this);
+    m_rxCheck->setChecked(true);
+    m_txCheck = new QCheckBox(QStringLiteral("TX"), this);
+    m_txCheck->setChecked(true);
+    bar->addWidget(m_rxCheck);
+    bar->addWidget(m_txCheck);
+
+    m_filterEdit = new QLineEdit(this);
+    m_filterEdit->setPlaceholderText(tr("Filter (text or /regex/)"));
+    m_filterEdit->setClearButtonEnabled(true);
+    connect(m_filterEdit, &QLineEdit::textChanged, this, &MonitorView::applyFilterText);
+    bar->addWidget(m_filterEdit, 1);
+
+    m_findEdit = new QLineEdit(this);
+    m_findEdit->setPlaceholderText(tr("Find…"));
+    m_findEdit->setMaximumWidth(140);
+    connect(m_findEdit, &QLineEdit::returnPressed, this, &MonitorView::onFindNext);
+    bar->addWidget(m_findEdit);
+
+    m_pauseBtn = new QPushButton(this);
+    m_pauseBtn->setIcon(IconLoader::icon(QStringLiteral("pause")));
+    m_pauseBtn->setCheckable(true);
+    m_pauseBtn->setToolTip(tr("Pause rendering (capture continues)"));
+    connect(m_pauseBtn, &QPushButton::toggled, this, [this](bool on) {
+        m_paused = on;
+        m_pauseBtn->setIcon(IconLoader::icon(on ? QStringLiteral("play") : QStringLiteral("pause")));
+    });
+    bar->addWidget(m_pauseBtn);
+    root->addLayout(bar);
+
+    m_text = new QPlainTextEdit(this);
+    m_text->setReadOnly(true);
+    m_text->setMaximumBlockCount(5000); // bounds memory; log file keeps everything
+    m_text->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    QFont mono(QStringLiteral("Cascadia Mono"), 10);
+    mono.setStyleHint(QFont::Monospace);
+    m_text->setFont(mono);
+    root->addWidget(m_text, 1);
+
+    m_flushTimer = new QTimer(this);
+    m_flushTimer->setInterval(80);
+    connect(m_flushTimer, &QTimer::timeout, this, &MonitorView::onFlushTimeout);
+    m_flushTimer->start();
+}
+
+void MonitorView::appendEntries(const QVector<TrafficEntry> &entries)
+{
+    if (entries.isEmpty())
+        return;
+    m_pending += entries;
+}
+
+void MonitorView::clearView()
+{
+    m_pending.clear();
+    m_text->clear();
+    m_streamOffset = 0;
+}
+
+bool MonitorView::autoScroll() const
+{
+    return m_text->verticalScrollBar()->value() >= m_text->verticalScrollBar()->maximum() - 4;
+}
+
+MonitorView::ViewMode MonitorView::viewMode() const
+{
+    return static_cast<ViewMode>(m_modeBox->currentIndex());
+}
+
+void MonitorView::setViewMode(ViewMode mode)
+{
+    m_modeBox->setCurrentIndex(static_cast<int>(mode));
+}
+
+bool MonitorView::showTimestamp() const
+{
+    return m_tsCheck->isChecked();
+}
+
+void MonitorView::setShowTimestamp(bool on)
+{
+    m_tsCheck->setChecked(on);
+}
+
+QString MonitorView::exportText() const
+{
+    return m_text->toPlainText();
+}
+
+void MonitorView::onFlushTimeout()
+{
+    if (m_pending.isEmpty() || m_paused)
+        return;
+    QVector<TrafficEntry> batch;
+    batch.swap(m_pending);
+    const bool rxOn = m_rxCheck->isChecked();
+    const bool txOn = m_txCheck->isChecked();
+
+    QString chunk;
+    chunk.reserve(batch.size() * 96);
+    for (const TrafficEntry &e : batch) {
+        if ((e.isRx() && !rxOn) || (!e.isRx() && !txOn))
+            continue;
+        if (!passesFilter(e))
+            continue;
+        chunk += formatEntry(e);
+    }
+    if (chunk.isEmpty())
+        return;
+    const bool atBottom = autoScroll();
+    // Plain append keeps syntax-free fast path; color via extra formats is
+    // intentionally skipped for throughput (direction shown as prefix).
+    m_text->moveCursor(QTextCursor::End);
+    m_text->insertPlainText(chunk);
+    if (atBottom)
+        m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->maximum());
+}
+
+void MonitorView::onFindNext()
+{
+    const QString needle = m_findEdit->text();
+    if (!needle.isEmpty())
+        m_text->find(needle);
+}
+
+void MonitorView::applyFilterText(const QString &text)
+{
+    const QString t = text.trimmed();
+    m_filterIsRegex = t.size() >= 2 && t.startsWith(QChar(u'/')) && t.endsWith(QChar(u'/'));
+    if (m_filterIsRegex) {
+        m_filterRe = QRegularExpression(t.mid(1, t.size() - 2), QRegularExpression::CaseInsensitiveOption);
+        m_filterLower.clear();
+    } else {
+        m_filterLower = t.toLower();
+    }
+}
+
+bool MonitorView::passesFilter(const TrafficEntry &e) const
+{
+    if (m_filterIsRegex) {
+        if (!m_filterRe.isValid())
+            return true;
+        // Match against ASCII rendering (binary protocols filtered by hex text).
+        return QString::fromLatin1(e.payload).contains(m_filterRe)
+            || HexCodec::toSpacedHex(e.payload).contains(m_filterRe);
+    }
+    if (m_filterLower.isEmpty())
+        return true;
+    return QString::fromLatin1(e.payload).toLower().contains(m_filterLower)
+        || HexCodec::toSpacedHex(e.payload).toLower().contains(m_filterLower);
+}
+
+QString MonitorView::formatEntry(const TrafficEntry &e) const
+{
+    QString out;
+    if (m_tsCheck->isChecked())
+        out += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+    out += e.isRx() ? QStringLiteral("RX ") : QStringLiteral("TX ");
+    switch (viewMode()) {
+    case ViewMode::Text:
+        out += TextCodec::toDisplayText(e.payload);
+        if (!out.endsWith(QChar(u'\n')))
+            out += QChar(u'\n');
+        break;
+    case ViewMode::Hex:
+        out += QStringLiteral("(%1 bytes)\n").arg(e.payload.size());
+        out += HexCodec::toHexDump(e.payload, m_streamOffset);
+        break;
+    case ViewMode::Mixed:
+        out += HexCodec::toMixed(e.payload);
+        out += QChar(u'\n');
+        break;
+    }
+    // Offset advances with every rendered byte so Hex mode stays continuous
+    // across batches (mutable member: rendering is inherently stateful).
+    m_streamOffset += static_cast<quint64>(e.payload.size());
+    return out;
+}
+
+void MonitorView::appendHtmlChunk(const QString &text, bool isRx)
+{
+    Q_UNUSED(text);
+    Q_UNUSED(isRx);
+    // Reserved: direction coloring via QTextCharFormat. Currently plain text is
+    // used for throughput; keep the hook for a future rich-text pass.
+}
+
+} // namespace ioview

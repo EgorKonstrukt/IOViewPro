@@ -1,0 +1,52 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Build the IOViewPro Setup with Inno Setup 7 (ISCC.exe).
+
+.DESCRIPTION
+  Expects a windeployqt-processed folder (see tools/build-windows.ps1 output).
+  Passes version/source/output to installer/IOViewPro.iss. Defaults match a
+  standard Release build so zero-arg invocation works after building.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1
+  powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -Config Release -SourceDir .\build\windows-release\deploy
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Release', 'Debug', 'RelWithDebInfo')]
+    [string]$Config = 'Release',
+    [string]$SourceDir = '',
+    [string]$OutputDir = '',
+    [string]$Version = ''
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($SourceDir)) {
+    $SourceDir = Join-Path $RepoRoot "build\windows-$($Config.ToLower())\deploy"
+}
+if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+    $OutputDir = Join-Path $RepoRoot "installer\Output"
+}
+if (-not (Test-Path -LiteralPath (Join-Path $SourceDir 'IOViewPro.exe'))) {
+    throw "IOViewPro.exe not found in $SourceDir. Build first (tools/build-windows.ps1)."
+}
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $cmakeLists = Get-Content (Join-Path $RepoRoot 'CMakeLists.txt') -Raw
+    $m = [regex]::Match($cmakeLists, 'VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)')
+    $Version = if ($m.Success) { $m.Groups[1].Value } else { '1.0.0' }
+}
+
+$ISCC = 'C:\Program Files\Inno Setup 7\ISCC.exe'
+if (-not (Test-Path -LiteralPath $ISCC)) {
+    throw 'ISCC.exe not found. Install Inno Setup 7 (https://jrsoftware.org/isinfo.php).'
+}
+New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+$iss = Join-Path $RepoRoot 'installer\IOViewPro.iss'
+
+Write-Host "-- ISCC $Version (source: $SourceDir)"
+& $ISCC "/DAppVersion=$Version" "/DSourceDir=$SourceDir" "/DOutputDir=$OutputDir" $iss
+if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)." }
+Write-Host ''
+Write-Host ("OK  setup: {0}" -f (Join-Path $OutputDir "IOViewPro-Setup-$Version-x64.exe"))

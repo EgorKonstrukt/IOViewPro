@@ -1,0 +1,95 @@
+# IOViewPro
+
+Professional low-level debugger for **serial/COM (USB-UART), USB device inspection,
+TCP and UDP** — built for firmware and hardware engineers who live in terminals.
+
+Persistent listener, hex dump, macros, auto-reconnect, logging, CRC tools.
+Qt 6 + modern C++17. Native serial backend (Win32 / termios), zero exotic
+Qt modules required.
+
+![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange)
+
+## Features
+
+- **Serial/COM**: native backend (overlapped reads on Windows, termios on POSIX),
+  arbitrary baud rates, 5–8 data bits, parity, 1/1.5/2 stop bits, RTS/CTS–DTR/DSR–XON/XOFF,
+  DTR/RTS toggles, BREAK,=my line-state LEDs, USB VID/PID in port list.
+- **Persistent listen**: background reader thread, coalesced UI batches, ring buffer
+  (20k entries / 8 MB), pause without data loss, auto-reconnect with back-off.
+- **Views**: Text / Hex dump / Mixed, per-line timestamps, RX/TX coloring,
+  regex filter, find, throttled rendering (never blocks the port thread).
+- **Transmit**: ASCII / HEX, CR/LF suffixes, history, loop-send with interval,
+  8 macro slots, send file.
+- **TCP client / TCP server / UDP**: full duplex, server shows client list.
+- **USB inspector**: VID/PID/serial/manufacturer tree (SetupAPI on Windows,
+  sysfs on Linux). Raw bulk/interrupt transfers behind `IOVIEW_ENABLE_LIBUSB`.
+- **Logging**: TSV session log with rotation, export TXT/CSV.
+- **Tools**: CRC-8/16/32 + checksums, text⇄hex converter.
+- **Icons**: [qlementine-icons](https://github.com/oclero/qlementine-icons)
+  (see `assets/icons/README.md` + `tools/fetch-icons.*`).
+
+## Quick start
+
+### Windows (MSVC 2022 + Qt 6.8)
+
+```powershell
+# 1. Fetch the authoritative button icons (needs git + network)
+powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
+
+# 2. Configure + build (auto-detects Qt under C:\Qt)
+powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release
+
+# 3. Run
+.\build\windows-msvc-release\IOViewPro.exe
+
+# 4. Installer (needs Inno Setup 7)
+powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -Config Release
+```
+
+See `docs/USER_GUIDE.md` and `docs/ARCHITECTURE.md` for details.
+
+### Linux
+
+```bash
+./tools/fetch-icons.sh
+./tools/build-linux.sh --config Release
+./build/linux-release/IOViewPro
+```
+
+Requirements: CMake ≥ 3.21, Qt 6.5+ (`base + widgets + network + svg + tools`),
+a C++17 compiler. No `QtSerialPort` package needed — serial is native.
+
+## Layout
+
+```
+CMakeLists.txt            top-level build (core lib + app + tests)
+src/app/                  entry point, QApplication setup
+src/core/                 sessions, ring buffer, settings, file logger
+src/io/                   AbstractPort + Serial/TCP/UDP backends, enumerators
+src/utils/                HexCodec, TextCodec, CRC
+src/ui/                   MainWindow + panels (all Qt Widgets)
+assets/                   icons.qrc, app icon, .rc version stamp
+installer/IOViewPro.iss   Inno Setup 7 script (x64, per-user + per-machine)
+tools/                    build-windows.ps1, build-linux.sh, fetch-icons.*, package-inno.ps1
+tests/                    QtTest unit tests (HexCodec, CRC)
+docs/                     ARCHITECTURE.md, USER_GUIDE.md
+```
+
+## MCU presets
+
+Typical starting points (Connection panel → Serial):
+
+| Board | Baud | Data | Parity | Stop | Flow |
+|---|---|---|---|---|---|
+| Arduino Uno/Nano | 115200 | 8 | None | 1 | None |
+| ESP32 (ROM log) | 115200 | 8 | None | 1 | None |
+| STM32 VCP | 115200–921600 | 8 | None | 1 | None |
+| nRF52 | 115200 | 8 | None | 1 | RTS/CTS if HWFC wired |
+
+Enable timestamps + HEX dump when framing binary protocols; use Mixed for AT-style logs.
+
+## License
+
+MIT — see `LICENSE`. Button icons are
+[qlementine-icons](https://github.com/oclero/qlementine-icons) by Olivier Cléro
+(MIT); attribution in `assets/icons/README.md`.

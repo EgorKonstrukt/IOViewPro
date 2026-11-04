@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — QSettings facade: window state, last connection, macros, view toggles.
+#pragma once
+
+#include "core/PortSettings.h"
+
+#include <QSettings>
+#include <QStringList>
+
+namespace ioview {
+
+/// Transmit macro slot (persisted).
+struct Macro {
+    QString name;     ///< Display label, e.g. "Reset".
+    QString payload;  ///< Raw text as typed (interpreted per isHex).
+    bool isHex = false;
+};
+
+/// Centralised persistence. Key layout is versioned ("v1/") so future
+/// migrations only add a new loader branch instead of breaking users.
+class SettingsStore {
+public:
+    SettingsStore();
+
+    // -- window -----------------------------------------------------------
+    QByteArray windowGeometry() const;
+    void setWindowGeometry(const QByteArray &g);
+    QByteArray windowState() const;
+    void setWindowState(const QByteArray &s);
+
+    // -- connection --------------------------------------------------------
+    PortType lastPortType() const;
+    void setLastPortType(PortType t);
+    SerialSettings serial() const;
+    void setSerial(const SerialSettings &s);
+    TcpClientSettings tcpClient() const;
+    void setTcpClient(const TcpClientSettings &s);
+    TcpServerSettings tcpServer() const;
+    void setTcpServer(const TcpServerSettings &s);
+    UdpSettings udp() const;
+    void setUdp(const UdpSettings &s);
+    bool autoReconnect() const;
+    void setAutoReconnect(bool on);
+
+    // -- monitor ------------------------------------------------------------
+    int viewMode() const; // 0=Text 1=Hex 2=Mixed
+    void setViewMode(int m);
+    bool showTimestamp() const;
+    void setShowTimestamp(bool on);
+
+    // -- macros --------------------------------------------------------------
+    QVector<Macro> macros() const;
+    void setMacros(const QVector<Macro> &macros);
+
+private:
+    QSettings m_settings;
+};
+
+} // namespace ioview

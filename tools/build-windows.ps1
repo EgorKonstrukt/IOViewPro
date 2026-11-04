@@ -1,0 +1,111 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Configure + build IOViewPro on Windows (MSVC + stock Qt 6, no QtSerialPort needed).
+
+.DESCRIPTION
+  Auto-detects Qt (C:\Qt\<ver>\msvc2022_64), activates the MSVC environment via
+  VsDevCmd, configures with NMake Makefiles, builds, runs tests, installs to
+  <BuildDir>\deploy and runs windeployqt so the folder is runnable/portable.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release
+  powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Debug -SkipTests
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Release', 'Debug', 'RelWithDebInfo')]
+    [string]$Config = 'Release',
+    [string]$QtPrefix = '',
+    [string]$BuildDir = '',
+    [switch]$SkipTests,
+    [switch]$SkipDeploy
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($BuildDir)) {
+    $BuildDir = Join-Path $RepoRoot "build\windows-$($Config.ToLower())"
+}
+$DeployDir = Join-Path $BuildDir 'deploy'
+
+# --- Qt auto-detect ------------------------------------------------------------
+if ([string]::IsNullOrWhiteSpace($QtPrefix)) {
+    $candidates = Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending |
+        ForEach-Object {
+            $p = Join-Path $_.FullName 'msvc2022_64'
+            if (Test-Path (Join-Path $p 'bin\qmake.exe')) { return $p }
+            if (Test-Path (Join-Path $p 'bin\windeployqt.exe')) { return $p }
+        } | Where-Object { $_ }
+    if ($candidates.Count -eq 0) {
+        throw 'Qt msvc2022_64 not found under C:\Qt. Pass -QtPrefix explicitly.'
+    }
+    $QtPrefix = $candidates[0]
+}
+$QtBin = Join-Path $QtPrefix 'bin'
+if (-not (Test-Path (Join-Path $QtBin 'windeployqt.exe'))) {
+    throw "windeployqt.exe not found in $QtBin"
+}
+Write-Host "-- Qt: $QtPrefix"
+
+# --- MSVC environment ----------------------------------------------------------
+function Find-VsDevCmd {
+    $roots = @(
+        'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\Tools\VsDevCmd.bat',
+        'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat',
+        'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat',
+        'C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\Common7\Tools\VsDevCmd.bat'
+    )
+    foreach ($r in $roots) { if (Test-Path -LiteralPath $r) { return $r } }
+    $found = Get-ChildItem 'C:\Program Files*\Microsoft Visual Studio*' -Filter 'VsDevCmd.bat' -Recurse -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($found) { return $found.FullName }
+    return $null
+}
+$VsDevCmd = Find-VsDevCmd
+if (-not $VsDevCmd) { throw 'VsDevCmd.bat not found — install MSVC 2022 (Build Tools suffice).' }
+Write-Host "-- MSVC: $VsDevCmd"
+
+# --- configure -----------------------------------------------------------------
+New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
+$cmakeArgs = @(
+    '-S', $RepoRoot,
+    '-B', $BuildDir,
+    '-G', 'NMake Makefiles',
+    "-DCMAKE_BUILD_TYPE=$Config",
+    "-DCMAKE_PREFIX_PATH=$QtPrefix"
+)
+if ($SkipTests) { $cmakeArgs += '-DIOVIEW_ENABLE_TESTS=OFF' }
+
+$cfg = "`"$VsDevCmd`" -arch=amd64 >nul && cmake $($cmakeArgs -join ' ')"
+Write-Host "-- Configuring: $cfg"
+cmd /c $cfg
+if ($LASTEXITCODE -ne 0) { throw "cmake configure failed ($LASTEXITCODE)." }
+
+# --- build ----------------------------------------------------------------------
+$build = "`"$VsDevCmd`" -arch=amd64 >nul && cmake --build `"$BuildDir`" --config $Config"
+Write-Host '-- Building ...'
+cmd /c $build
+if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)." }
+
+# --- tests -----------------------------------------------------------------------
+if (-not $SkipTests) {
+    Write-Host '-- Running tests ...'
+    cmd /c "`"$VsDevCmd`" -arch=amd64 >nul && ctest --test-dir `"$BuildDir`" --output-on-failure -C $Config"
+    if ($LASTEXITCODE -ne 0) { throw "tests failed ($LASTEXITCODE)." }
+}
+
+# --- install + windeployqt --------------------------------------------------------
+if (-not $SkipDeploy) {
+    Write-Host "-- Installing to $DeployDir ..."
+    cmd /c "`"$VsDevCmd`" -arch=amd64 >nul && cmake --install `"$BuildDir`" --prefix `"$DeployDir`" --config $Config"
+    if ($LASTEXITCODE -ne 0) { throw "install failed ($LASTEXITCODE)." }
+    Write-Host '-- windeployqt ...'
+    & (Join-Path $QtBin 'windeployqt.exe') --release --no-translations --no-system-d3d-compiler `
+        --no-opengl-sw --compiler-runtime (Join-Path $DeployDir 'IOViewPro.exe')
+    if ($LASTEXITCODE -ne 0) { throw "windeployqt failed ($LASTEXITCODE)." }
+    Write-Host ''
+    Write-Host ("OK  runnable app: {0}" -f (Join-Path $DeployDir 'IOViewPro.exe'))
+    Write-Host ("    installer input: powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -SourceDir `"$DeployDir`"")
+}

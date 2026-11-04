@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — Session: owns one port, buffers traffic, reconnects, logs.
+#pragma once
+
+#include "core/FileLogger.h"
+#include "core/TrafficBuffer.h"
+#include "core/TrafficEntry.h"
+#include "io/AbstractPort.h"
+
+#include <QObject>
+#include <QTimer>
+#include <QVector>
+#include <atomic>
+
+namespace ioview {
+
+/// Owns exactly one AbstractPort and turns its raw signal stream into a
+/// UI-friendly batched model plus statistics and an optional TSV log.
+///
+/// Lifetime: MainWindow creates one Session and swaps the port via setPort().
+/// All port signals are safe from worker threads; UI signals always fire on
+/// the GUI thread (batchTimer).
+class Session : public QObject {
+    Q_OBJECT
+public:
+    explicit Session(QObject *parent = nullptr);
+
+    /// Replace the transport (deletes the previous one). Session must be closed first.
+    void setPort(AbstractPort *port);
+    AbstractPort *port() const { return m_port; }
+
+    bool isOpen() const;
+    QString displayName() const;
+
+    // -- statistics (atomics: readable from any thread) -----------------------
+    qint64 rxBytes() const { return m_rxBytes.load(); }
+    qint64 txBytes() const { return m_txBytes.load(); }
+    qint64 rxPackets() const { return m_rxPackets.load(); }
+    qint64 txPackets() const { return m_txPackets.load(); }
+    qint64 errors() const { return m_errors.load(); }
+    qint64 uptimeMs() const;
+
+    TrafficBuffer &buffer() { return m_buffer; }
+
+    void setAutoReconnect(bool on) { m_autoReconnect = on; }
+    bool autoReconnect() const { return m_autoReconnect; }
+
+    // -- logging ----------------------------------------------------------------
+    bool startLogging(const QString &path, QString *error = nullptr);
+    void stopLogging();
+    bool isLogging() const;
+    QString logPath() const;
+
+public slots:
+    bool connectPort();
+    void disconnectPort();
+    /// Transmit bytes; returns false when closed or the write fails.
+    bool send(const QByteArray &data);
+    void clear();
+
+signals:
+    /// Coalesced batch for MonitorView (GUI thread, ~20 Hz max).
+    void entriesReady(const QVector<TrafficEntry> &entries);
+    void connectionChanged(bool open);
+    void statusMessage(const QString &message);
+    void statsChanged();
+
+private slots:
+    void onPortOpened();
+    void onPortClosed();
+    void onPortError(const QString &message);
+    void onPortBytes(const QByteArray &data, const QString &source);
+    void onBatchTimeout();
+    void onReconnectTimeout();
+
+private:
+    void scheduleReconnect();
+    void setStatus(const QString &message);
+
+    AbstractPort *m_port = nullptr;
+    TrafficBuffer m_buffer;
+    FileLogger m_logger;
+    QTimer m_batchTimer;
+    QTimer m_reconnectTimer;
+    int m_seen = 0; ///< entries already forwarded to the UI.
+    bool m_autoReconnect = true;
+    bool m_manualClose = true;
+    int m_reconnectAttempt = 0;
+    qint64 m_connectedSinceMs = 0;
+
+    std::atomic<qint64> m_rxBytes{0};
+    std::atomic<qint64> m_txBytes{0};
+    std::atomic<qint64> m_rxPackets{0};
+    std::atomic<qint64> m_txPackets{0};
+    std::atomic<qint64> m_errors{0};
+};
+
+} // namespace ioview
