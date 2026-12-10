@@ -25,19 +25,30 @@ public:
     /// Parse free-form hex text. Empty input yields empty success.
     static HexParseResult parse(const QString &text);
 
+    /// Validate hex text without decoding — returns true when valid; false with error string set.
+    /// Useful for UI feedback before committing to a decode.
+    static bool validateHex(const QString &text, QString *error = nullptr);
+
+    /// Count hex digits in text (for length checks / validation without decoding).
+    static int hexDigitCount(const QString &text);
+
     /// Encode as space-separated uppercase hex: "48 65 6C".
     static QString toSpacedHex(const QByteArray &data);
 
-    /// Classic 16-bytes-per-row dump with offset and ASCII gutter:
-    /// "00000010  48 65 ...  |Hello...|". Offset is the stream offset.
-    static QString toHexDump(const QByteArray &data, quint64 baseOffset = 0);
+    /// Encode bytes with configurable separator (default space): "48 65 6C" or "48,65,6C".
+    static QString toHex(const QByteArray &data, QChar separator = QChar(u' '));
 
-    /// Decode C-style escapes (\\r \\n \\t \\\\ \\0 \\xNN) into bytes.
+    /// Configurable bytes-per-row dump with offset and ASCII gutter (default 16; can be 8/32/64).
+    /// "00000010  48 65 ...  |Hello...|". Offset is the stream offset.
+    static QString toHexDump(const QByteArray &data, int bytesPerRow = 16, quint64 baseOffset = 0);
+
+    /// Decode C-style escapes (\r \n \t \\ \0 \a \b \f \v \\xNN) into bytes.
     /// Used for ASCII-mode transmission.
     static QByteArray fromEscapedAscii(const QString &text);
 
     /// Encode bytes for Mixed view: printable ASCII as-is, rest as <XX>.
-    static QString toMixed(const QByteArray &data);
+    /// Configurable printable range (default 32–127).
+    static QString toMixed(const QByteArray &data, int lo = 32, int hi = 127);
 };
 
 } // namespace ioview
