@@ -40,8 +40,10 @@ bool SerialPortBackend::isOpen() const
 
 QString SerialPortBackend::extraStatus() const
 {
-    if (!isOpen())
+    if (!isOpen()) {
+        std::lock_guard<std::mutex> lock(m_mutex);
         return m_lastError;
+    }
     const char *par = "N";
     if (m_settings.parity == 1)
         par = "O";
@@ -52,7 +54,10 @@ QString SerialPortBackend::extraStatus() const
 
 void SerialPortBackend::fail(const QString &message)
 {
-    m_lastError = message;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_lastError = message;
+    }
     emit errorOccurred(message);
 }
 
@@ -97,7 +102,8 @@ bool SerialPortBackend::open()
         : qBound(0, m_settings.parity, 4) == 2                          ? EVENPARITY
         : qBound(0, m_settings.parity, 4) == 3                          ? MARKPARITY
                                                                         : SPACEPARITY);
-    dcb.StopBits = (m_settings.stopBits == 2) ? TWOSTOPBITS : ONESTOPBIT; // 1.5 mapped to 1; valid only for 5-bit frames
+    // TWOSTOPBITS valid only for 5-bit frames; clamp to ONESTOPBIT otherwise
+    dcb.StopBits = (m_settings.stopBits == 2 && qBound(5, m_settings.dataBits, 8) == 5) ? TWOSTOPBITS : ONESTOPBIT;
     dcb.fBinary = TRUE;
     dcb.fAbortOnError = FALSE;
     // Flow control.
@@ -152,10 +158,11 @@ void SerialPortBackend::close()
     }
     if (h != INVALID_HANDLE_VALUE) {
         CancelIoEx(h, nullptr); // unblock a pending ReadFile promptly
-        CloseHandle(h);
     }
     if (m_reader.joinable())
         m_reader.join();
+    if (h != INVALID_HANDLE_VALUE)
+        CloseHandle(h); // close AFTER join so the handle stays valid until reader exits
     if (wasOpen)
         emit closed();
 }
@@ -202,7 +209,8 @@ bool SerialPortBackend::sendBreak(int ms)
             return false;
     }
     QThread::msleep(static_cast<unsigned long>(qBound(1, ms, 5000)));
-    ClearCommBreak(h);
+    if (!ClearCommBreak(h))
+        return false; // check return; handle may have been invalidated by concurrent close()
     return true;
 }
 
@@ -248,7 +256,11 @@ void SerialPortBackend::readerLoop()
             }
             if (n == 0)
                 continue; // timeout with no data — normal idle path
-            continue;
+            // Unhandled failure — treat as fatal to avoid spinning on a possibly-invalid handle
+            fail(QCoreApplication::translate("Serial", "Read failed (Win32 error %1).").arg(e));
+            m_open.store(false);
+            emit closed();
+            return;
         }
         if (n > 0)
             emit bytesReceived(QByteArray(reinterpret_cast<char *>(buf), static_cast<int>(n)), m_settings.portName);
@@ -402,10 +414,10 @@ void SerialPortBackend::close()
         fd = m_fd;
         m_fd = -1;
     }
-    if (fd >= 0)
-        ::close(fd);
     if (m_reader.joinable())
         m_reader.join();
+    if (fd >= 0)
+        ::close(fd); // close AFTER join so the fd stays valid until reader exits
     if (wasOpen)
         emit closed();
 }

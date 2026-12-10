@@ -92,7 +92,10 @@ MainWindow::MainWindow(QWidget *parent)
     restoreAll();
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+    delete m_store; // SettingsStore is heap-allocated without QObject parent — must delete manually
+}
 
 void MainWindow::restoreAll()
 {
@@ -261,6 +264,7 @@ void MainWindow::onEspBootRequested()
         statusBar()->showMessage(reason, 5000);
         return;
     }
+    // TODO: ESP32 sequences block GUI thread with msleep — move to worker QThread or QTimer state machine
     serial->setDtr(false); // GPIO0 = HIGH (idle)
     serial->setRts(true);  // EN = LOW (hold reset)
     QThread::msleep(100);
@@ -342,7 +346,11 @@ void MainWindow::onExportView()
         QMessageBox::warning(this, tr("Export"), tr("Cannot write %1").arg(path));
         return;
     }
-    f.write(m_monitor->exportText().toUtf8());
+    const QByteArray data = m_monitor->exportText().toUtf8();
+    const qint64 written = f.write(data);
+    if (written < data.size()) {
+        QMessageBox::warning(this, tr("Export"), tr("Partial write (%1 of %2 bytes) — disk full?").arg(written).arg(data.size()));
+    }
 }
 
 void MainWindow::onClearAll()

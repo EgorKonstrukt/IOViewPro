@@ -140,6 +140,10 @@ void MonitorView::onFlushTimeout()
     const bool rxOn = m_rxCheck->isChecked();
     const bool txOn = m_txCheck->isChecked();
 
+    // Advance stream offset for every entry in batch (filtered or not) to keep hex offsets continuous
+    for (const TrafficEntry &e : batch) {
+        m_streamOffset += static_cast<quint64>(e.payload.size());
+    }
     QString chunk;
     chunk.reserve(batch.size() * 96);
     for (const TrafficEntry &e : batch) {
@@ -173,6 +177,7 @@ void MonitorView::applyFilterText(const QString &text)
     m_filterIsRegex = t.size() >= 2 && t.startsWith(QChar(u'/')) && t.endsWith(QChar(u'/'));
     if (m_filterIsRegex) {
         m_filterRe = QRegularExpression(t.mid(1, t.size() - 2), QRegularExpression::CaseInsensitiveOption);
+        // TODO: warn when !isValid() — currently invalid regex silently passes all entries (passesFilter returns true)
         m_filterLower.clear();
     } else {
         m_filterLower = t.toLower();
@@ -215,9 +220,8 @@ QString MonitorView::formatEntry(const TrafficEntry &e) const
         out += QChar(u'\n');
         break;
     }
-    // Offset advances with every rendered byte so Hex mode stays continuous
-    // across batches (mutable member: rendering is inherently stateful).
-    m_streamOffset += static_cast<quint64>(e.payload.size());
+    // Stream offset is now advanced separately in onFlushTimeout for every entry (filtered or not),
+    // so formatEntry no longer advances it — avoids double-counting rendered entries.
     return out;
 }
 

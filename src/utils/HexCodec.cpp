@@ -50,7 +50,13 @@ HexParseResult HexCodec::parse(const QString &text)
             digits.append(c);
     }
     if (digits.isEmpty()) {
-        out.ok = true;
+        // Bare "0x" prefix with no digits — reject (header says empty input yields success, but prefix-only is invalid)
+        if (text.startsWith(QStringLiteral("0x")) || text.startsWith(QStringLiteral("0X"))) {
+            out.error = QStringLiteral("Prefix without hex digits");
+            out.errorPos = 2; // position after the stripped prefix
+            return out;
+        }
+        out.ok = true; // truly empty input yields empty success per header contract
         return out;
     }
     if (digits.size() % 2 != 0) {

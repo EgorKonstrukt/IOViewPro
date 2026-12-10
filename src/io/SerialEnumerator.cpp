@@ -69,6 +69,9 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
             DWORD nameLen = ARRAYSIZE(valueName);
             DWORD dataLen = sizeof(data);
             DWORD valueType = 0;
+            // TODO: RegEnumValueW buffer-size handling here is ambiguous — nameLen is
+            // passed as ARRAYSIZE(valueName) characters and dataLen as sizeof(data) bytes;
+            // verify semantics (and ERROR_MORE_DATA handling) before relying on this loop.
             if (RegEnumValueW(key, index++, valueName, &nameLen, nullptr, &valueType, data, &dataLen) != ERROR_SUCCESS)
                 break;
             if (valueType != REG_SZ)
@@ -99,10 +102,21 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
                 continue;
             const QString com = m.captured(1);
             wchar_t hwId[1024] = {};
-            QString hwIdStr;
+            QString hwIdStr, hwIdFirst;
             if (SetupDiGetDeviceRegistryPropertyW(devs, &devInfo, SPDRP_HARDWAREID, nullptr,
-                                                  reinterpret_cast<BYTE *>(hwId), sizeof(hwId), nullptr))
-                hwIdStr = QString::fromWCharArray(hwId);
+                                                  reinterpret_cast<BYTE *>(hwId), sizeof(hwId), nullptr)) {
+                // SPDRP_HARDWAREID is a null-separated multi-string list; fromWCharArray
+                // stops at the first null, dropping later VID_/PID_ segments. Walk all
+                // segments, concatenate with '&' so parseVidPid sees the whole list.
+                const wchar_t *p = hwId;
+                while (*p) {
+                    const QString seg = QString::fromWCharArray(p);
+                    p += seg.size() + 1; // step past this segment's null terminator
+                    if (!hwIdStr.isEmpty())
+                        hwIdStr += QChar(u'&');
+                    hwIdStr += seg;
+                }
+                hwIdFirst = hwIdStr.section(QChar(u'&'), 0); // hardwareId keeps first segment
                 for (auto &info : out) {
                     if (info.portName.compare(com, Qt::CaseInsensitive) == 0) {
                         info.description = friendlyStr;
@@ -115,8 +129,8 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
                             info.chipLabel = chipLabelFor(info.vid, info.pid);
                             if (!info.chipLabel.isEmpty())
                                 info.description += QStringLiteral("  [%1]").arg(info.chipLabel);
-                        } else if (!hwIdStr.isEmpty()) {
-                            info.hardwareId = hwIdStr.split(QChar(u'\0')).value(0);
+                        } else if (!hwIdFirst.isEmpty()) {
+                            info.hardwareId = hwIdFirst; // first segment of the multi-string
                         }
                     }
                 }

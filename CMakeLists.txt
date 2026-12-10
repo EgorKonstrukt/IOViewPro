@@ -91,11 +91,9 @@ if(WIN32)
 endif()
 
 if(IOVIEW_ENABLE_LIBUSB)
+    # TODO: UsbRawBackend.h/.cpp don't exist yet — add files before enabling this option.
+    # For now, the option links libusb but compiles no backend (dead code placeholder).
     find_package(libusb-1.0 CONFIG REQUIRED)
-    target_sources(ioview_core PRIVATE
-        src/io/UsbRawBackend.h
-        src/io/UsbRawBackend.cpp
-    )
     target_link_libraries(ioview_core PUBLIC libusb-1.0::libusb-1.0)
     target_compile_definitions(ioview_core PUBLIC IOVIEW_HAVE_LIBUSB=1)
 endif()

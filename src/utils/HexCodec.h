@@ -12,7 +12,7 @@ struct HexParseResult {
     QByteArray bytes;   ///< Decoded payload on success.
     bool ok = false;    ///< False when input contains illegal tokens.
     QString error;      ///< Human-readable reason when !ok.
-    int errorPos = -1;  ///< Character offset of the offending token.
+    int errorPos = -1;  ///< Character offset of the offending token (or input length for odd-nibble cases).
 };
 
 /// Hex encoding / decoding utilities.

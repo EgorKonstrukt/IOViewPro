@@ -49,9 +49,10 @@ QString Session::displayName() const
 
 qint64 Session::uptimeMs() const
 {
-    if (!isOpen() || m_connectedSinceMs == 0)
+    const qint64 since = m_connectedSinceMs.load(); // atomic read for thread-safe stats
+    if (!isOpen() || since == 0)
         return 0;
-    return QDateTime::currentMSecsSinceEpoch() - m_connectedSinceMs;
+    return QDateTime::currentMSecsSinceEpoch() - since;
 }
 
 bool Session::connectPort()
@@ -127,7 +128,7 @@ QString Session::logPath() const
 
 void Session::onPortOpened()
 {
-    m_connectedSinceMs = QDateTime::currentMSecsSinceEpoch();
+    m_connectedSinceMs.store(QDateTime::currentMSecsSinceEpoch()); // atomic store for thread-safe stats
     m_reconnectAttempt = 0;
     m_reconnectTimer.stop();
     m_batchTimer.start();
@@ -177,7 +178,8 @@ void Session::onBatchTimeout()
         return;
     }
     const QVector<TrafficEntry> batch = m_buffer.snapshot(m_seen);
-    m_seen = total;
+    // Set m_seen to cover everything actually emitted (not stale total — append() may have run concurrently)
+    m_seen += batch.size();
     if (!batch.isEmpty())
         emit entriesReady(batch);
 }

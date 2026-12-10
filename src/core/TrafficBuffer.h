@@ -28,8 +28,8 @@ public:
     void clear();
     /// Copy entries in [from, from+count). Out-of-range slices are clamped.
     QVector<TrafficEntry> snapshot(int from = 0, int count = -1) const;
-    /// Total payload bytes currently retained.
-    qint64 retainedBytes() const { return m_bytes; }
+    /// Total payload bytes currently retained (thread-safe, locks mutex).
+    qint64 retainedBytes() const { QMutexLocker lock(&m_mutex); return m_bytes; }
 
     void setMaxEntries(int n);
     void setMaxBytes(qint64 n);

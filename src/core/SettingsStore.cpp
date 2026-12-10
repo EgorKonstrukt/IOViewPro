@@ -31,7 +31,11 @@ void SettingsStore::setWindowState(const QByteArray &s)
 
 PortType SettingsStore::lastPortType() const
 {
-    return static_cast<PortType>(m_settings.value(QStringLiteral("v1/conn/type"), 0).toInt());
+    // Validate enum value to valid range (0..3); fall back to Serial for out-of-range
+    const int raw = m_settings.value(QStringLiteral("v1/conn/type"), 0).toInt();
+    if (raw < 0 || raw > 3)
+        return PortType::Serial;
+    return static_cast<PortType>(raw);
 }
 void SettingsStore::setLastPortType(PortType t)
 {
@@ -40,11 +44,16 @@ void SettingsStore::setLastPortType(PortType t)
 
 SerialSettings SettingsStore::serial() const
 {
+    // Pass explicit defaults to avoid invalid QVariants for missing keys
     QVariantMap m;
-    for (const auto &k : {QStringLiteral("portName"), QStringLiteral("baudRate"), QStringLiteral("dataBits"),
-                          QStringLiteral("parity"), QStringLiteral("stopBits"), QStringLiteral("flowControl"),
-                          QStringLiteral("dtr"), QStringLiteral("rts")})
-        m.insert(k, m_settings.value(QStringLiteral("v1/serial/") + k));
+    m.insert(QStringLiteral("portName"), m_settings.value(QStringLiteral("v1/serial/portName"), QString()));
+    m.insert(QStringLiteral("baudRate"), m_settings.value(QStringLiteral("v1/serial/baudRate"), 115200));
+    m.insert(QStringLiteral("dataBits"), m_settings.value(QStringLiteral("v1/serial/dataBits"), 8));
+    m.insert(QStringLiteral("parity"), m_settings.value(QStringLiteral("v1/serial/parity"), 0));
+    m.insert(QStringLiteral("stopBits"), m_settings.value(QStringLiteral("v1/serial/stopBits"), 1));
+    m.insert(QStringLiteral("flowControl"), m_settings.value(QStringLiteral("v1/serial/flowControl"), 0));
+    m.insert(QStringLiteral("dtr"), m_settings.value(QStringLiteral("v1/serial/dtr"), true));
+    m.insert(QStringLiteral("rts"), m_settings.value(QStringLiteral("v1/serial/rts"), false));
     SerialSettings s = SerialSettings::fromMap(m);
     if (s.baudRate <= 0)
         s.baudRate = 115200;
@@ -55,6 +64,7 @@ void SettingsStore::setSerial(const SerialSettings &s)
     const QVariantMap m = s.toMap();
     for (auto it = m.begin(); it != m.end(); ++it)
         m_settings.setValue(QStringLiteral("v1/serial/") + it.key(), it.value());
+    m_settings.sync(); // flush user-critical serial settings
 }
 
 TcpClientSettings SettingsStore::tcpClient() const
@@ -108,7 +118,8 @@ void SettingsStore::setAutoReconnect(bool on)
 
 int SettingsStore::viewMode() const
 {
-    return m_settings.value(QStringLiteral("v1/view/mode"), 0).toInt();
+    // Clamp to valid range {0,1,2} to prevent invalid modes reaching UI
+    return qBound(0, m_settings.value(QStringLiteral("v1/view/mode"), 0).toInt(), 2);
 }
 void SettingsStore::setViewMode(int m)
 {
@@ -141,6 +152,10 @@ QVector<Macro> SettingsStore::macros() const
 }
 void SettingsStore::setMacros(const QVector<Macro> &macros)
 {
+    // Warn if macros exceed slot count — user loses extras with no warning otherwise
+    if (macros.size() > kMacroSlots) {
+        // TODO: emit warning or error to caller; for now, silently truncate
+    }
     for (int i = 0; i < kMacroSlots; ++i) {
         const Macro m = (i < macros.size()) ? macros.at(i) : Macro{};
         const QString base = QStringLiteral("v1/macro/%1/").arg(i);
@@ -148,6 +163,7 @@ void SettingsStore::setMacros(const QVector<Macro> &macros)
         m_settings.setValue(base + QStringLiteral("payload"), m.payload);
         m_settings.setValue(base + QStringLiteral("hex"), m.isHex);
     }
+    m_settings.sync(); // flush user-critical macro settings
 }
 
 } // namespace ioview

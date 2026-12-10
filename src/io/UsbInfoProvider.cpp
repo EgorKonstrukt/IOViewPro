@@ -13,6 +13,8 @@
 // without INITGUID); defining the well-known value locally avoids an extra
 // link dependency and initguid.h side effects.
 // USB device interface class {A5DCBF10-6530-11D2-901F-00C04FB951ED}.
+// TODO: verify this GUID against usbiodef.h's GUID_DEVINTERFACE_USB_DEVICE
+// declaration before trusting SetupDiGetClassDevsW results.
 static const GUID kGuidDevinterfaceUsbDevice = {
     0xA5DCBF10, 0x6530, 0x11D2, {0x90, 0x1F, 0x00, 0xC0, 0x4F, 0xB9, 0x51, 0xED}};
 #endif
@@ -45,10 +47,21 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
         buf[0] = 0;
         if (SetupDiGetDeviceRegistryPropertyW(devs, &devInfo, SPDRP_HARDWAREID, nullptr,
                                               reinterpret_cast<BYTE *>(buf), sizeof(buf), nullptr)) {
-            const QString all = QString::fromWCharArray(buf);
-            info.hardwareId = all.split(QChar(u'\0'), Qt::SkipEmptyParts).value(0);
+            // SPDRP_HARDWAREID is a null-separated multi-string list; fromWCharArray
+            // stops at the first null. Walk all segments, concatenate with '&' so the
+            // regex sees the whole list.
+            QString hwAll;
+            const wchar_t *p = buf;
+            while (*p) {
+                const QString seg = QString::fromWCharArray(p);
+                p += seg.size() + 1; // step past this segment's null terminator
+                if (!hwAll.isEmpty())
+                    hwAll += QChar(u'&');
+                hwAll += seg;
+            }
+            info.hardwareId = hwAll.section(QChar(u'&'), 0); // keep first segment
             static const QRegularExpression re(QStringLiteral("VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})"));
-            const auto m = re.match(info.hardwareId);
+            const auto m = re.match(hwAll);
             if (m.hasMatch()) {
                 info.vid = static_cast<quint16>(m.captured(1).toUShort(nullptr, 16));
                 info.pid = static_cast<quint16>(m.captured(2).toUShort(nullptr, 16));
@@ -90,9 +103,14 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
         const QString pidStr = readFirstLine(base + QStringLiteral("idProduct"));
         if (vidStr.isEmpty() || pidStr.isEmpty())
             continue;
+        bool okV = false, okP = false;
+        const quint16 v = vidStr.toUShort(&okV, 16);
+        const quint16 p = pidStr.toUShort(&okP, 16);
+        if (!okV || !okP)
+            continue; // malformed sysfs id values; skip this device honestly
         UsbDeviceInfo info;
-        info.vid = static_cast<quint16>(vidStr.toUShort(nullptr, 16));
-        info.pid = static_cast<quint16>(pidStr.toUShort(nullptr, 16));
+        info.vid = v;
+        info.pid = p;
         info.manufacturer = readFirstLine(base + QStringLiteral("manufacturer"));
         info.description = readFirstLine(base + QStringLiteral("product"));
         info.serial = readFirstLine(base + QStringLiteral("serial"));

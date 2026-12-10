@@ -29,7 +29,7 @@ public:
     /// Append one chunk. Silently drops when closed (view-only mode).
     void log(const QString &timestamp, QChar direction, const QString &source, const QByteArray &payload);
 
-    QString path() const { return m_path; }
+    QString path() const { QMutexLocker lock(&m_mutex); return m_path; }
 
 private:
     void rotateIfNeeded();

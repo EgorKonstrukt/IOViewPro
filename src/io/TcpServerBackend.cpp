@@ -66,6 +66,11 @@ void TcpServerBackend::onNewConnection()
     while (m_server.hasPendingConnections()) {
         QTcpSocket *client = m_server.nextPendingConnection();
         if (m_clients.size() >= m_settings.maxClients) {
+            // Rejected clients must learn why: emit errorOccurred before dropping them.
+            emit errorOccurred(tr("Connection from %1:%2 rejected: client limit (%3) reached")
+                                   .arg(client->peerAddress().toString())
+                                   .arg(client->peerPort())
+                                   .arg(m_settings.maxClients));
             client->disconnectFromHost();
             client->deleteLater();
             continue;

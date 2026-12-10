@@ -179,15 +179,24 @@ void SendPanel::onLoopTimeout()
         emit transmitError(error);
         return;
     }
-    if (!payload.isEmpty() && m_session)
-        m_session->send(payload);
+    if (!payload.isEmpty() && m_session) {
+        if (!m_session->send(payload)) {
+            // Connection dropped mid-loop — stop timer and emit error instead of firing silently forever
+            m_loopTimer->stop();
+            m_loopCheck->setChecked(false);
+            emit transmitError(tr("Send failed — connection dropped?"));
+        }
+    }
 }
 
 void SendPanel::onSendFile()
 {
     const QString path = QFileDialog::getOpenFileName(this, tr("Send file"));
-    if (path.isEmpty() || !m_session)
+    if (path.isEmpty() || !m_session) {
+        if (!m_session)
+            emit transmitError(tr("Not connected — cannot send file."));
         return;
+    }
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
         emit transmitError(tr("Cannot read %1").arg(path));
@@ -221,7 +230,18 @@ void SendPanel::setMacros(const QVector<Macro> &macros)
         const QString payloadText = m_macroTable->item(row, 1) ? m_macroTable->item(row, 1)->text() : QString();
         const bool hex = m_macroTable->item(row, 2)
             && m_macroTable->item(row, 2)->checkState() == Qt::Checked;
-        QByteArray bytes = hex ? HexCodec::parse(payloadText).bytes : HexCodec::fromEscapedAscii(payloadText);
+        // Check parse .ok for hex mode — invalid HEX yields empty/garbage bytes with no error otherwise
+        QByteArray bytes;
+        if (hex) {
+            const HexParseResult r = HexCodec::parse(payloadText);
+            if (!r.ok) {
+                emit transmitError(r.error);
+                return;
+            }
+            bytes = r.bytes;
+        } else {
+            bytes = HexCodec::fromEscapedAscii(payloadText);
+        }
         if (!m_session || !m_session->send(bytes))
             emit transmitError(tr("Not connected — macro not sent."));
     });

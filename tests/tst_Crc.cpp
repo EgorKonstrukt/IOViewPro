@@ -39,5 +39,8 @@ void TestCrc::emptyInput()
     QCOMPARE(Crc::crc32(QByteArray()), static_cast<quint32>(0x00000000));
 }
 
+// TODO: Crc::crc8, checksum8, checksum16, and empty-input crc16Ccitt are untested.
+// Add vectors for crc8 (CRC-8/ATM), checksum8/16, ccitt-empty (0xFFFF).
+
 QTEST_MAIN(TestCrc)
 #include "tst_Crc.moc"

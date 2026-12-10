@@ -39,7 +39,8 @@ QVector<TrafficEntry> TrafficBuffer::snapshot(int from, int count) const
         from = 0;
     if (from >= n)
         return {};
-    if (count < 0 || from + count > n)
+    // Wide arithmetic to avoid int overflow when count is large
+    if (count < 0 || (qint64)from + count > n)
         count = n - from;
     QVector<TrafficEntry> out;
     out.reserve(count);
@@ -72,8 +73,7 @@ void TrafficBuffer::enforceBounds()
         m_bytes -= m_entries.front().payload.size();
         m_entries.pop_front();
     }
-    if (m_bytes < 0)
-        m_bytes = 0;
+    // m_bytes never goes negative (only subtracts bytes already added), so the clamp is dead
 }
 
 } // namespace ioview

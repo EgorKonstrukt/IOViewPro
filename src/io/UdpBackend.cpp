@@ -64,7 +64,13 @@ void UdpBackend::onReadyRead()
         buf.resize(static_cast<int>(m_socket.pendingDatagramSize()));
         QHostAddress sender;
         quint16 senderPort = 0;
-        m_socket.readDatagram(buf.data(), buf.size(), &sender, &senderPort);
+        const qint64 n = m_socket.readDatagram(buf.data(), buf.size(), &sender, &senderPort);
+        if (n < 0) {
+            emit errorOccurred(m_socket.errorString());
+            continue;
+        }
+        // Shrink buf to the datagram's actual length so trailing garbage isn't emitted.
+        buf.resize(static_cast<int>(n));
         const QString src = QStringLiteral("%1:%2").arg(sender.toString()).arg(senderPort);
         emit bytesReceived(buf, src);
     }

@@ -13,3 +13,6 @@ ioview_add_test(tst_hexcodec tst_HexCodec.cpp)
 ioview_add_test(tst_crc tst_Crc.cpp)
 ioview_add_test(tst_buffer tst_Buffer.cpp)
 ioview_add_test(tst_chips tst_chips.cpp)
+
+# TODO: Session, SettingsStore, FileLogger, and TrafficBuffer concurrency are untested.
+# Add tst_Session, tst_settings, tst_logger, and multi-threaded append+snapshot test for TrafficBuffer.

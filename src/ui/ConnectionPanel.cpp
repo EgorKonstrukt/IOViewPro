@@ -70,8 +70,13 @@ SerialSettings ConnectionPanel::serialSettings() const
 {
     SerialSettings s;
     s.portName = m_portBox->currentData().toString();
-    if (s.portName.isEmpty())
-        s.portName = m_portBox->currentText().section(QChar(u' '), 0, 0);
+    if (s.portName.isEmpty()) {
+        // Guard against placeholder "(no ports found)" — extracting first word would give "(no" garbage
+        const QString text = m_portBox->currentText();
+        if (!text.startsWith(QChar(u'(')))  // placeholder indicator check
+            s.portName = text.section(QChar(u' '), 0, 0);
+        // else: placeholder detected, portName stays empty — PortFactory won't create garbage port
+    }
     s.baudRate = m_baudBox->currentText().toInt();
     s.dataBits = m_dataBox->currentData().toInt();
     s.parity = m_parityBox->currentData().toInt();
@@ -214,6 +219,8 @@ void ConnectionPanel::buildSerialPage()
         setByData(m_parityBox, p.parity);
         setByData(m_stopBox, p.stopBits);
         setByData(m_flowBox, p.flowControl);
+        // TODO: preset applies DTR only — RTS left at user's current value. SerialPreset has no RTS field;
+        // either add RTS to SerialPreset or document intentional omission.
         m_dtrBox->setChecked(p.dtr);
     });
     m_portBox = new QComboBox(page);

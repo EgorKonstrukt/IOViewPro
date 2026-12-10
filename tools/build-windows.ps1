@@ -70,11 +70,11 @@ Write-Host "-- MSVC: $VsDevCmd"
 # --- configure -----------------------------------------------------------------
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 $cmakeArgs = @(
-    '-S', $RepoRoot,
-    '-B', $BuildDir,
+    '-S', "`"$RepoRoot`",
+    '-B', "`"$BuildDir`",
     '-G', 'NMake Makefiles',
     "-DCMAKE_BUILD_TYPE=$Config",
-    "-DCMAKE_PREFIX_PATH=$QtPrefix"
+    "-DCMAKE_PREFIX_PATH=`"$QtPrefix`"
 )
 if ($SkipTests) { $cmakeArgs += '-DIOVIEW_ENABLE_TESTS=OFF' }
 

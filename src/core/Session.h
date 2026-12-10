@@ -86,7 +86,7 @@ private:
     bool m_autoReconnect = true;
     bool m_manualClose = true;
     int m_reconnectAttempt = 0;
-    qint64 m_connectedSinceMs = 0;
+    std::atomic<qint64> m_connectedSinceMs{0}; ///< thread-safe via atomic
 
     std::atomic<qint64> m_rxBytes{0};
     std::atomic<qint64> m_txBytes{0};
