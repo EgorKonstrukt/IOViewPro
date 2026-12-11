@@ -9,7 +9,11 @@ Persistent listener, hex dump, macros, auto-reconnect, logging, CRC tools.
 Qt 6 + modern C++17. Native serial backend (Win32 / termios), zero exotic
 Qt modules required.
 
-![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange)
+![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-1.2.0-blue)
+
+<p align="center"><img src="assets/screenshots/main-window.png" width="900" alt="IOViewPro main window with live traffic"></p>
+
+<p align="center"><img src="assets/screenshots/connection-panel.png" width="300" alt="Connection panel"></p>
 
 ## Features
 
