@@ -502,11 +502,29 @@ void TestUi::controllerPanelBuildsAndSends()
     QVERIFY(!panel.activateWidget(QStringLiteral("t-led"), QString(), &invokeError));
     QVERIFY(!invokeError.isEmpty());
 
+    // Spin boxes coalesce rapid steps into one settled-value command.
+    ControllerWidget spinW;
+    spinW.id = QStringLiteral("t-spin");
+    spinW.type = QStringLiteral("spin");
+    spinW.name = QStringLiteral("PosCtl");
+    spinW.payload = QStringLiteral("POS=%v");
+    spinW.ending = 0;
+    spinW.minValue = 0;
+    spinW.maxValue = 100;
+    QVERIFY(panel.addWidget(spinW));
+    auto *spinBox = panel.findChild<QSpinBox *>();
+    QVERIFY(spinBox);
+    port->written.clear();
+    spinBox->setValue(10);
+    spinBox->setValue(20);
+    spinBox->setValue(30);
+    QTRY_COMPARE_WITH_TIMEOUT(port->written, QByteArray("POS=30"), 2000);
+
     // The layout persists through SettingsStore into a fresh panel instance.
     SettingsStore reloaded;
-    QCOMPARE(reloaded.controllerWidgets().size(), 3);
+    QCOMPARE(reloaded.controllerWidgets().size(), 4);
     ControllerPanel panel2(&session, &reloaded);
-    QCOMPARE(panel2.widgetCount(), 3);
+    QCOMPARE(panel2.widgetCount(), 4);
 }
 
 QTEST_MAIN(TestUi)

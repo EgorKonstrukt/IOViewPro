@@ -426,13 +426,20 @@ void ControllerPanel::rebuild()
             auto *spin = new QSpinBox(box);
             spin->setRange(w.minValue, w.maxValue);
             spin->setValue(w.value);
+            // Coalesce rapid steps: spinning floods the device with one
+            // command per tick otherwise. Send the settled value ~120 ms
+            // after the last change.
+            auto *spinTimer = new QTimer(spin);
+            spinTimer->setSingleShot(true);
+            spinTimer->setInterval(120);
+            connect(spinTimer, &QTimer::timeout, this, [this, spin, w] { sendFor(w, QString::number(spin->value())); });
             connect(spin, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this,
-                    [this, id, w](int v) {
+                    [this, id, spinTimer](int v) {
                         for (ControllerWidget &m : m_widgets)
                             if (m.id == id)
                                 m.value = v;
                         persist();
-                        sendFor(w, QString::number(v));
+                        spinTimer->start();
                     });
             layout->addWidget(spin);
         } else if (w.type == QStringLiteral("checkbox")) {

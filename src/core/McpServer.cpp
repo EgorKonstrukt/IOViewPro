@@ -701,6 +701,7 @@ QJsonObject McpServer::statusObject() const
     QJsonObject out;
     const bool open = m_session && m_session->isOpen();
     out.insert(QStringLiteral("connected"), open);
+    out.insert(QStringLiteral("version"), QStringLiteral(IOVIEW_VERSION));
     out.insert(QStringLiteral("uptimeMs"), m_session ? m_session->uptimeMs() : 0);
     out.insert(QStringLiteral("autoReconnect"), m_session ? m_session->autoReconnect() : false);
     out.insert(QStringLiteral("listening"), isListening());

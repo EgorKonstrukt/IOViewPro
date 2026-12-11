@@ -62,6 +62,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Controller spin boxes coalesce rapid steps (120 ms) into a single settled
+  command instead of flooding the device; MCP `get_status` now reports the
+  app version.
 - MCP `serial_esp32_boot` / `serial_esp32_run` tools: one-call ESP32/ESP8266
   auto-reset sequences (verified against a real ESP8266 on COM26).
 - MCP controller tools: `list_controller_widgets` and `controller_invoke`

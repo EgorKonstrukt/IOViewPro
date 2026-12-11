@@ -137,6 +137,7 @@ void TestMcp::statusSendAndReadRecent()
 
     const QJsonObject status = structuredOf(server.handleRequest(toolCall(1, QStringLiteral("get_status"))));
     QVERIFY(status.value(QStringLiteral("connected")).toBool());
+    QCOMPARE(status.value(QStringLiteral("version")).toString(), QStringLiteral(IOVIEW_VERSION));
     QCOMPARE(status.value(QStringLiteral("displayName")).toString(), QStringLiteral("FAKE"));
 
     QJsonObject sendArgs;
