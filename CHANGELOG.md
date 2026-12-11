@@ -31,6 +31,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (duplicate sends); an empty macro now reports "Macro N is empty" instead of
   "Not connected".
 - StatsPanel: a counter reset no longer renders as a negative transfer rate.
+- Session::setPort() no longer arms auto-reconnect when it closes the old
+  transport (the timer could open the newly selected port unexpectedly).
+- The serial picker no longer repeats the port name in the description
+  ("COM5 — USB-SERIAL CH340" instead of "COM5 — USB-SERIAL CH340 (COM5)").
 
 ### Added
 - Hardware-in-the-loop serial test (`tst_serial_hw`): runs only when
@@ -47,8 +51,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tests: `tst_logger` (TSV rows, source sanitisation, repeated rotation),
   `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
   `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),
-  and extended `tst_buffer` (byte bound, absolute sequences, concurrent
-  append+snapshot anti-loss check).
+  `tst_network` (UDP round trip via IP literal and host name, TCP
+  client/server round trip) and extended `tst_buffer` (byte bound, absolute
+  sequences, concurrent append+snapshot anti-loss check).
 
 ### Changed
 - ESP32 BOOT/RUN reset sequences are driven by a `QTimer` state machine

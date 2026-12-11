@@ -103,6 +103,11 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
             if (!m.hasMatch())
                 continue;
             const QString com = m.captured(1);
+            // The picker already prefixes the COM name: drop the duplicate
+            // "(COM4)" from the description ("COM4 - USB-SERIAL CH340").
+            QString cleanDesc = friendlyStr;
+            cleanDesc.remove(comRe);
+            cleanDesc = cleanDesc.trimmed();
             wchar_t hwId[1024] = {};
             QString hwIdStr, hwIdFirst;
             if (SetupDiGetDeviceRegistryPropertyW(devs, &devInfo, SPDRP_HARDWAREID, nullptr,
@@ -121,7 +126,7 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
                 hwIdFirst = hwIdStr.section(QChar(u'&'), 0); // hardwareId keeps first segment
                 for (auto &info : out) {
                     if (info.portName.compare(com, Qt::CaseInsensitive) == 0) {
-                        info.description = friendlyStr;
+                        info.description = cleanDesc;
                         if (parseVidPid(hwIdStr, info.vid, info.pid)) {
                             info.isUsb = true;
                             info.hardwareId = QStringLiteral("USB VID:PID=%1:%2")

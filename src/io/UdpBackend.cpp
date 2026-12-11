@@ -38,9 +38,17 @@ bool UdpBackend::open()
         // Host name ("localhost", "esp32.local"): resolve asynchronously so the
         // GUI thread never blocks on DNS. Writes before resolution report it.
         QHostInfo::lookupHost(m_settings.remoteHost, this, [this](const QHostInfo &info) {
-            if (!info.addresses().isEmpty())
-                m_remote = info.addresses().constFirst();
-            else
+            const auto addresses = info.addresses();
+            // Prefer IPv4: the socket is bound to the IPv4 wildcard by default.
+            for (const QHostAddress &a : addresses) {
+                if (a.protocol() == QAbstractSocket::IPv4Protocol) {
+                    m_remote = a;
+                    break;
+                }
+            }
+            if (m_remote.isNull() && !addresses.isEmpty())
+                m_remote = addresses.constFirst();
+            if (m_remote.isNull())
                 emit errorOccurred(tr("Cannot resolve %1: %2").arg(m_settings.remoteHost, info.errorString()));
         });
     }

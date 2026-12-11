@@ -20,6 +20,10 @@ Session::Session(QObject *parent)
 
 void Session::setPort(AbstractPort *port)
 {
+    // Swapping the transport is deliberate: never let the close of the old
+    // port arm the auto-reconnect timer for the new one.
+    m_manualClose = true;
+    m_reconnectTimer.stop();
     if (m_port && m_port->isOpen())
         m_port->close();
     if (m_port)
