@@ -33,11 +33,20 @@ void TestKnownHardware::presetsAreSane()
 {
     const auto presets = serialPresets();
     QVERIFY(presets.size() >= 5);
+    bool hasModbus = false;
+    bool hasGps = false;
     for (const SerialPreset &p : presets) {
         QVERIFY(!p.name.isEmpty());
         QVERIFY(p.baudRate >= 110 && p.baudRate <= 4000000);
         QVERIFY(p.dataBits >= 5 && p.dataBits <= 8);
+        QVERIFY(p.parity >= 0 && p.parity <= 4);
+        QVERIFY(p.stopBits >= 1 && p.stopBits <= 3);
+        QVERIFY(p.flowControl >= 0 && p.flowControl <= 2);
+        hasModbus |= p.name.contains(QStringLiteral("Modbus"));
+        hasGps |= p.name.contains(QStringLiteral("GPS"));
     }
+    QVERIFY(hasModbus);
+    QVERIFY(hasGps);
     // First preset is the ESP32 default path (matches USER_GUIDE).
     QVERIFY(presets.first().name.contains(QStringLiteral("ESP32")));
     QCOMPARE(presets.first().baudRate, 115200);

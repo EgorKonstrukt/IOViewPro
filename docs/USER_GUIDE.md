@@ -58,8 +58,9 @@ and IOViewPro re-attaches automatically.
 - **Filter** accepts plain text or `/regex/` (wrap in slashes). Filtering hides
   rendering only — capture and logging continue.
 - **Pause** freezes the view; **Clear** drops the ring buffer (log file keeps everything).
-- **Find** (`Ctrl+F`) searches the visible buffer; `Shift+Enter` in the find
-  box searches backwards.
+- **Find** (`Ctrl+F`) searches the visible buffer with a live match count;
+  `Shift+Enter` in the find box searches backwards. Wrap the needle in
+  slashes (`/regex/`) for a regular-expression search.
 
 ## 3. Transmit
 
@@ -118,7 +119,8 @@ status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `connect_serial`, `connect_tcp_client`, `connect_tcp_server`,
 `connect_udp`, `disconnect`, `send_text`, `send_hex`, `read_recent`,
 `wait_for_pattern` (answers when matching traffic arrives or at timeout),
-`search_capture`, `clear_capture`, `set_auto_reconnect`, `start_logging`,
+`search_capture`, `save_capture`, `clear_capture`, `set_auto_reconnect`,
+`start_logging`,
 `stop_logging`, plus serial line control on an open serial port:
 `serial_set_dtr`, `serial_set_rts`, `serial_send_break`,
 `serial_modem_lines`.

@@ -6,10 +6,12 @@
 #include "FakePort.h"
 
 #include <QEventLoop>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 
@@ -87,6 +89,7 @@ private slots:
     void lineTransport();
     void searchCapture();
     void waitForPattern();
+    void saveCaptureTool();
     void serialLineToolsRequireSerialPort();
 };
 
@@ -341,6 +344,44 @@ void TestMcp::waitForPattern()
     }
 
     server.stop();
+}
+
+void TestMcp::saveCaptureTool()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("AB"));
+    McpServer server(&session);
+
+    const QString csvPath = dir.filePath(QStringLiteral("cap.csv"));
+    QJsonObject csvArgs;
+    csvArgs.insert(QStringLiteral("path"), csvPath);
+    const QJsonObject saved = structuredOf(server.handleRequest(toolCall(1, QStringLiteral("save_capture"), csvArgs)));
+    QVERIFY(saved.value(QStringLiteral("saved")).toBool());
+    QCOMPARE(saved.value(QStringLiteral("format")).toString(), QStringLiteral("csv"));
+    QFile csv(csvPath);
+    QVERIFY(csv.open(QIODevice::ReadOnly));
+    QVERIFY(QString::fromUtf8(csv.readAll()).contains(QStringLiteral(",R,FAKE,41 42,AB")));
+
+    const QString tsvPath = dir.filePath(QStringLiteral("cap.tsv"));
+    QJsonObject tsvArgs;
+    tsvArgs.insert(QStringLiteral("path"), tsvPath);
+    tsvArgs.insert(QStringLiteral("format"), QStringLiteral("tsv"));
+    const QJsonObject savedTsv = structuredOf(server.handleRequest(toolCall(2, QStringLiteral("save_capture"), tsvArgs)));
+    QCOMPARE(savedTsv.value(QStringLiteral("format")).toString(), QStringLiteral("tsv"));
+    QFile tsv(tsvPath);
+    QVERIFY(tsv.open(QIODevice::ReadOnly));
+    QVERIFY(QString::fromUtf8(tsv.readAll()).contains(QStringLiteral("\tR\tFAKE\t41 42")));
+
+    QJsonObject badArgs;
+    badArgs.insert(QStringLiteral("path"), dir.filePath(QStringLiteral("cap.bin")));
+    badArgs.insert(QStringLiteral("format"), QStringLiteral("yaml"));
+    const QJsonObject bad = server.handleRequest(toolCall(3, QStringLiteral("save_capture"), badArgs));
+    QVERIFY(bad.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
 }
 
 QTEST_MAIN(TestMcp)

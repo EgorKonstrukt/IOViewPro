@@ -222,6 +222,24 @@ void TestUi::monitorFindForwardBackwardAndWrap()
     QTest::keyClick(find, Qt::Key_Return, Qt::ShiftModifier);
     QVERIFY(text->textCursor().position() != beforeBack);
     QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
+
+    // /regex/ search syntax, including the match counter.
+    find->setText(QStringLiteral("/alph+a/"));
+    QString regexCount;
+    for (auto *label : view.findChildren<QLabel *>())
+        if (label->text().contains(QStringLiteral("found")))
+            regexCount = label->text();
+    QCOMPARE(regexCount, QStringLiteral("2 found"));
+    QTest::keyClick(find, Qt::Key_Return);
+    QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
+
+    // Invalid regex is reported in the counter instead of searching.
+    find->setText(QStringLiteral("/[/"));
+    QString invalidText;
+    for (auto *label : view.findChildren<QLabel *>())
+        if (label->text() == QStringLiteral("invalid regex"))
+            invalidText = label->text();
+    QCOMPARE(invalidText, QStringLiteral("invalid regex"));
 }
 
 void TestUi::sendPanelLoopRepeats()

@@ -69,8 +69,8 @@ MonitorView::MonitorView(QWidget *parent)
     bar->addWidget(m_filterEdit, 1);
 
     m_findEdit = new QLineEdit(this);
-    m_findEdit->setPlaceholderText(tr("Find… (Shift+Enter = back)"));
-    m_findEdit->setMaximumWidth(180);
+    m_findEdit->setPlaceholderText(tr("Find… (Shift+Enter = back, /regex/)"));
+    m_findEdit->setMaximumWidth(220);
     connect(m_findEdit, &QLineEdit::returnPressed, this, &MonitorView::onFindNext);
     connect(m_findEdit, &QLineEdit::textChanged, this, [this](const QString &) { updateFindCount(); });
     bar->addWidget(m_findEdit);
@@ -137,13 +137,29 @@ void MonitorView::updateFindCount()
 {
     if (!m_findCount || !m_findEdit)
         return;
-    const QString needle = m_findEdit->text();
+    const QString needle = m_findEdit->text().trimmed();
     if (needle.isEmpty()) {
         m_findCount->clear();
         return;
     }
-    const int count = m_text->toPlainText().count(needle);
-    m_findCount->setText(tr("%1 found").arg(count));
+    const QString plain = m_text->toPlainText();
+    const bool isRegex = needle.size() >= 2 && needle.startsWith(QChar(u'/')) && needle.endsWith(QChar(u'/'));
+    if (isRegex) {
+        const QRegularExpression re(needle.mid(1, needle.size() - 2), QRegularExpression::CaseInsensitiveOption);
+        if (!re.isValid()) {
+            m_findCount->setText(tr("invalid regex"));
+            return;
+        }
+        int count = 0;
+        QRegularExpressionMatchIterator it = re.globalMatch(plain);
+        while (it.hasNext()) {
+            it.next();
+            ++count;
+        }
+        m_findCount->setText(tr("%1 found").arg(count));
+        return;
+    }
+    m_findCount->setText(tr("%1 found").arg(plain.count(needle)));
 }
 
 void MonitorView::setPaused(bool paused)
@@ -294,15 +310,27 @@ void MonitorView::onFlushTimeout()
         m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->maximum());
 }
 
+bool MonitorView::findText(const QString &needle, bool forward)
+{
+    const QString t = needle.trimmed();
+    if (t.size() >= 2 && t.startsWith(QChar(u'/')) && t.endsWith(QChar(u'/'))) {
+        const QRegularExpression re(t.mid(1, t.size() - 2), QRegularExpression::CaseInsensitiveOption);
+        if (!re.isValid())
+            return false;
+        return m_text->find(re, forward ? QTextDocument::FindFlags() : QTextDocument::FindBackward);
+    }
+    return forward ? m_text->find(needle) : m_text->find(needle, QTextDocument::FindBackward);
+}
+
 void MonitorView::onFindNext()
 {
     const QString needle = m_findEdit->text();
     if (needle.isEmpty())
         return;
     // Wrap to the top when the cursor is already at the end.
-    if (!m_text->find(needle)) {
+    if (!findText(needle, true)) {
         m_text->moveCursor(QTextCursor::Start);
-        m_text->find(needle);
+        findText(needle, true);
     }
 }
 
@@ -311,9 +339,9 @@ void MonitorView::onFindPrev()
     const QString needle = m_findEdit->text();
     if (needle.isEmpty())
         return;
-    if (!m_text->find(needle, QTextDocument::FindBackward)) {
+    if (!findText(needle, false)) {
         m_text->moveCursor(QTextCursor::End);
-        m_text->find(needle, QTextDocument::FindBackward);
+        findText(needle, false);
     }
 }
 

@@ -62,6 +62,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- MCP `save_capture` tool (CSV/TSV from the ring buffer), regex find in the
+  monitor (`/pattern/` syntax with a live match count and invalid-regex
+  feedback), and Modbus RTU + GPS/NMEA serial presets.
 - MCP `wait_for_pattern`: deferred tool that answers when a matching entry
   arrives (or at timeout), over both HTTP and stdio — no polling needed to
   wait for a boot banner or a sensor line.

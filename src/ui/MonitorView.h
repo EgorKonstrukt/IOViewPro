@@ -60,6 +60,7 @@ private slots:
 private:
     QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
     bool passesFilter(const TrafficEntry &e) const;
+    bool findText(const QString &needle, bool forward);
     void updateFindCount();
 
     QPlainTextEdit *m_text = nullptr;

@@ -661,6 +661,14 @@ QJsonObject McpServer::makeToolsList() const
     tools.append(toolDef(QStringLiteral("stop_logging"),
                          QStringLiteral("Stop TSV session logging."),
                          schemaObject({})));
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("Destination file path")));
+        props.insert(QStringLiteral("format"), prop(QStringLiteral("string"), QStringLiteral("csv|tsv (default: inferred from path suffix, else csv)")));
+        tools.append(toolDef(QStringLiteral("save_capture"),
+                             QStringLiteral("Write the retained capture buffer to a CSV or TSV file."),
+                             schemaObject(props, {QStringLiteral("path")})));
+    }
 
     QJsonObject result;
     result.insert(QStringLiteral("tools"), tools);
@@ -962,6 +970,29 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         out.insert(QStringLiteral("dcd"), lines.dcd);
         out.insert(QStringLiteral("ri"), lines.ri);
         out.insert(QStringLiteral("valid"), lines.valid);
+        return out;
+    }
+
+    if (name == QStringLiteral("save_capture")) {
+        const QString path = args.value(QStringLiteral("path")).toString().trimmed();
+        if (path.isEmpty())
+            return fail(QStringLiteral("save_capture requires a file path."));
+        QString format = args.value(QStringLiteral("format")).toString().trimmed().toLower();
+        if (format.isEmpty())
+            format = path.endsWith(QStringLiteral(".tsv"), Qt::CaseInsensitive) ? QStringLiteral("tsv")
+                                                                                 : QStringLiteral("csv");
+        if (format != QStringLiteral("csv") && format != QStringLiteral("tsv"))
+            return fail(QStringLiteral("save_capture format must be csv or tsv."));
+        QString saveError;
+        const bool saved = format == QStringLiteral("csv") ? m_session->saveCaptureCsv(path, &saveError)
+                                                            : m_session->saveCaptureTsv(path, &saveError);
+        if (!saved)
+            return fail(saveError.isEmpty() ? QStringLiteral("Cannot write capture file.") : saveError);
+        QJsonObject out;
+        out.insert(QStringLiteral("saved"), true);
+        out.insert(QStringLiteral("path"), path);
+        out.insert(QStringLiteral("format"), format);
+        out.insert(QStringLiteral("entries"), m_session->bufferedEntries());
         return out;
     }
 
