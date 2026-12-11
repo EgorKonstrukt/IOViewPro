@@ -34,6 +34,7 @@ private slots:
     void udpRoundTrip_data();
     void udpRoundTrip();
     void tcpClientServerRoundTrip();
+    void tcpClientConnectFailure();
 };
 
 void TestNetwork::udpRoundTrip_data()
@@ -94,7 +95,8 @@ void TestNetwork::tcpClientServerRoundTrip()
     tc.timeoutMs = 2000;
     TcpClientBackend client(tc);
     QSignalSpy opened(&client, &AbstractPort::opened);
-    QVERIFY(client.open());
+    QSignalSpy closedSpy(&client, &AbstractPort::closed);
+    QVERIFY(client.open()); // returns immediately; opened() follows asynchronously
     QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 3000);
     QVERIFY(client.isOpen());
 
@@ -114,8 +116,27 @@ void TestNetwork::tcpClientServerRoundTrip()
     QTRY_COMPARE_WITH_TIMEOUT(fromClient, QByteArray("world"), 3000);
 
     client.close();
+    // Exactly one closed() for one opened() (the old code emitted it twice).
+    QCOMPARE(closedSpy.count(), 1);
     server.close();
     QVERIFY(!server.isOpen());
+}
+
+void TestNetwork::tcpClientConnectFailure()
+{
+    const quint16 port = freeTcpPort(); // probed, then closed: nothing listens
+    QVERIFY(port != 0);
+    TcpClientSettings tc;
+    tc.host = QStringLiteral("127.0.0.1");
+    tc.port = port;
+    tc.timeoutMs = 1500;
+    TcpClientBackend client(tc);
+    QSignalSpy opened(&client, &AbstractPort::opened);
+    QSignalSpy errors(&client, &AbstractPort::errorOccurred);
+    QVERIFY(client.open());
+    QTRY_VERIFY_WITH_TIMEOUT(errors.count() >= 1, 3000);
+    QCOMPARE(opened.count(), 0);
+    QVERIFY(!client.isOpen());
 }
 
 QTEST_MAIN(TestNetwork)

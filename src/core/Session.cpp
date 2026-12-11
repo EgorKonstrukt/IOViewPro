@@ -24,8 +24,8 @@ void Session::setPort(AbstractPort *port)
     // port arm the auto-reconnect timer for the new one.
     m_manualClose = true;
     m_reconnectTimer.stop();
-    if (m_port && m_port->isOpen())
-        m_port->close();
+    if (m_port)
+        m_port->close(); // also cancels an in-flight asynchronous connect
     if (m_port)
         m_port->deleteLater();
     m_port = port;
@@ -77,8 +77,8 @@ void Session::disconnectPort()
 {
     m_manualClose = true;
     m_reconnectTimer.stop();
-    if (m_port && m_port->isOpen())
-        m_port->close();
+    if (m_port)
+        m_port->close(); // also cancels an in-flight asynchronous connect
 }
 
 bool Session::send(const QByteArray &data)

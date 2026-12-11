@@ -35,6 +35,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   transport (the timer could open the newly selected port unexpectedly).
 - The serial picker no longer repeats the port name in the description
   ("COM5 — USB-SERIAL CH340" instead of "COM5 — USB-SERIAL CH340 (COM5)").
+- `TcpClientBackend` emitted `closed()` twice on a normal close (once from the
+  `disconnected` signal, once from `close()`).
+- Disconnect/setPort now always closes the port, which also cancels an
+  in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
 - Hardware-in-the-loop serial test (`tst_serial_hw`): runs only when
@@ -56,6 +60,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sequences, concurrent append+snapshot anti-loss check).
 
 ### Changed
+- TCP client connects asynchronously: `open()` no longer blocks the GUI thread
+  for up to `timeoutMs` (`waitForConnected`). The attempt is bounded by a timer
+  and reports via `opened()` / `errorOccurred()`.
 - ESP32 BOOT/RUN reset sequences are driven by a `QTimer` state machine
   instead of blocking the GUI thread with `QThread::msleep`.
 - MCU presets apply RTS as well as DTR (`SerialPreset` gained an `rts` field).
