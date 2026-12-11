@@ -76,7 +76,10 @@ bool SerialPortBackend::open()
     if (m_reader.joinable() && !m_open.load())
         m_reader.join();
 
-    std::lock_guard<std::mutex> lock(m_mutex);
+    // Not a lock_guard: fail() and the opened() signal both re-enter this
+    // object (direct slots call modemLines()/close()), so the lock must be
+    // released before either of them runs.
+    std::unique_lock<std::mutex> lock(m_mutex);
     if (m_open.load())
         return true;
     // Stale handle from the reader's device-removal exit path: close it before
@@ -94,6 +97,7 @@ bool SerialPortBackend::open()
                            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         const DWORD e = GetLastError();
+        lock.unlock();
         fail(QCoreApplication::translate("Serial", "Cannot open %1 (Win32 error %2). Close other terminal programs.")
                  .arg(m_settings.portName)
                  .arg(e));
@@ -104,6 +108,7 @@ bool SerialPortBackend::open()
     dcb.DCBlength = sizeof(dcb);
     if (!GetCommState(h, &dcb)) {
         CloseHandle(h);
+        lock.unlock();
         fail(QCoreApplication::translate("Serial", "GetCommState failed on %1.").arg(m_settings.portName));
         return false;
     }
@@ -133,6 +138,7 @@ bool SerialPortBackend::open()
 
     if (!SetCommState(h, &dcb)) {
         CloseHandle(h);
+        lock.unlock();
         fail(QCoreApplication::translate("Serial", "Unsupported line parameters on %1 (baud %2?).")
                  .arg(m_settings.portName)
                  .arg(m_settings.baudRate));
@@ -154,6 +160,7 @@ bool SerialPortBackend::open()
     m_open.store(true);
     m_lastError.clear();
     m_reader = std::thread(&SerialPortBackend::readerLoop, this);
+    lock.unlock(); // slots may call back into this object
     emit opened();
     return true;
 }
@@ -181,16 +188,24 @@ void SerialPortBackend::close()
 
 qint64 SerialPortBackend::write(const QByteArray &data)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_handle == INVALID_HANDLE_VALUE || !m_open.load())
-        return -1;
-    DWORD written = 0;
-    if (!WriteFile(m_handle, data.constData(), static_cast<DWORD>(data.size()), &written, nullptr)) {
+    qint64 written = -1;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_handle == INVALID_HANDLE_VALUE || !m_open.load())
+            return -1;
+        DWORD n = 0;
+        if (!WriteFile(m_handle, data.constData(), static_cast<DWORD>(data.size()), &n, nullptr)) {
+            written = -1; // report after the lock is released
+        } else {
+            written = static_cast<qint64>(n);
+        }
+    }
+    if (written < 0) {
         fail(QCoreApplication::translate("Serial", "Write failed (device unplugged?)."));
         return -1;
     }
-    emit bytesWritten(static_cast<qint64>(written));
-    return static_cast<qint64>(written);
+    emit bytesWritten(written);
+    return written;
 }
 
 bool SerialPortBackend::setDtr(bool on)
@@ -355,7 +370,8 @@ bool SerialPortBackend::open()
     if (m_reader.joinable() && !m_open.load())
         m_reader.join();
 
-    std::lock_guard<std::mutex> lock(m_mutex);
+    // Unlike a lock_guard: fail() and opened() re-enter this object.
+    std::unique_lock<std::mutex> lock(m_mutex);
     if (m_open.load())
         return true;
     if (m_fd >= 0) { // stale descriptor from a self-exited reader
@@ -365,12 +381,15 @@ bool SerialPortBackend::open()
     const QByteArray path = m_settings.portName.toLocal8Bit();
     const int fd = ::open(path.constData(), O_RDWR | O_NOCTTY);
     if (fd < 0) {
-        fail(QCoreApplication::translate("Serial", "Cannot open %1: %2.").arg(m_settings.portName).arg(QString::fromLocal8Bit(strerror(errno))));
+        const QString why = QString::fromLocal8Bit(strerror(errno));
+        lock.unlock();
+        fail(QCoreApplication::translate("Serial", "Cannot open %1: %2.").arg(m_settings.portName, why));
         return false;
     }
     termios tio{};
     if (tcgetattr(fd, &tio) != 0) {
         ::close(fd);
+        lock.unlock();
         fail(QCoreApplication::translate("Serial", "tcgetattr failed on %1.").arg(m_settings.portName));
         return false;
     }
@@ -416,6 +435,7 @@ bool SerialPortBackend::open()
     tio.c_cc[VTIME] = 1; // 100 ms polling quantum
     if (tcsetattr(fd, TCSANOW, &tio) != 0) {
         ::close(fd);
+        lock.unlock();
         fail(QCoreApplication::translate("Serial", "tcsetattr failed on %1.").arg(m_settings.portName));
         return false;
     }
@@ -425,6 +445,7 @@ bool SerialPortBackend::open()
     m_open.store(true);
     m_lastError.clear();
     m_reader = std::thread(&SerialPortBackend::readerLoop, this);
+    lock.unlock(); // slots may call back into this object
     emit opened();
     return true;
 }
@@ -449,16 +470,24 @@ void SerialPortBackend::close()
 
 qint64 SerialPortBackend::write(const QByteArray &data)
 {
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_fd < 0 || !m_open.load())
-        return -1;
-    const ssize_t n = ::write(m_fd, data.constData(), static_cast<size_t>(data.size()));
-    if (n < 0) {
-        fail(QCoreApplication::translate("Serial", "Write failed: %1.").arg(QString::fromLocal8Bit(strerror(errno))));
+    qint64 written = -1;
+    QString error;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_fd < 0 || !m_open.load())
+            return -1;
+        const ssize_t n = ::write(m_fd, data.constData(), static_cast<size_t>(data.size()));
+        if (n < 0)
+            error = QString::fromLocal8Bit(strerror(errno));
+        else
+            written = n;
+    }
+    if (!error.isEmpty()) {
+        fail(QCoreApplication::translate("Serial", "Write failed: %1.").arg(error));
         return -1;
     }
-    emit bytesWritten(n);
-    return n;
+    emit bytesWritten(written);
+    return written;
 }
 
 bool SerialPortBackend::setDtr(bool on)
