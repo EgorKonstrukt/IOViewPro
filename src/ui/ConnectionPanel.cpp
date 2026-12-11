@@ -150,6 +150,22 @@ void ConnectionPanel::setExtraStatus(const QString &text)
     m_extraLabel->setText(text);
 }
 
+void ConnectionPanel::setSerialSelection(const QString &portName, int baud)
+{
+    m_typeBox->setCurrentIndex(static_cast<int>(PortType::Serial));
+    m_stack->setCurrentIndex(static_cast<int>(PortType::Serial));
+    refreshPorts();
+    int idx = m_portBox->findData(portName);
+    if (idx < 0) {
+        // Port not enumerated (yet): add it so --port still works verbatim.
+        m_portBox->addItem(portName, portName);
+        idx = m_portBox->count() - 1;
+    }
+    m_portBox->setCurrentIndex(idx);
+    if (baud > 0)
+        m_baudBox->setCurrentText(QString::number(baud));
+}
+
 void ConnectionPanel::refreshPorts()
 {
     const QString prev = m_portBox ? m_portBox->currentData().toString() : QString();

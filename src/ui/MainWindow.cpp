@@ -127,6 +127,17 @@ void MainWindow::closeEvent(QCloseEvent *event)
     event->accept();
 }
 
+void MainWindow::applyStartupOptions(const QString &portName, int baud, bool connectNow, const QString &logPath)
+{
+    if (!portName.isEmpty()) {
+        m_conn->setSerialSelection(portName, baud);
+        if (connectNow)
+            onConnectRequested();
+    }
+    if (!logPath.isEmpty())
+        startLoggingTo(logPath);
+}
+
 void MainWindow::rebuildPortFromPanel()
 {
     AbstractPort *port = nullptr;
@@ -332,16 +343,20 @@ void MainWindow::onStartLogging()
 {
     const QString path = QFileDialog::getSaveFileName(this, tr("Start session log"), QStringLiteral("ioview.tsv"),
                                                      tr("TSV log (*.tsv);;All files (*)"));
-    if (path.isEmpty())
-        return;
+    if (!path.isEmpty())
+        startLoggingTo(path);
+}
+
+void MainWindow::startLoggingTo(const QString &path)
+{
     QString error;
     if (!m_session->startLogging(path, &error)) {
         QMessageBox::warning(this, tr("Logging"), tr("Cannot open log: %1").arg(error));
-    } else {
-        m_logLabel->setText(tr("● REC %1").arg(QFileInfo(path).fileName()));
-        m_logLabel->setToolTip(path);
-        onStatusMessage(tr("Logging to %1").arg(path));
+        return;
     }
+    m_logLabel->setText(tr("● REC %1").arg(QFileInfo(path).fileName()));
+    m_logLabel->setToolTip(path);
+    onStatusMessage(tr("Logging to %1").arg(path));
 }
 
 void MainWindow::onStopLogging()

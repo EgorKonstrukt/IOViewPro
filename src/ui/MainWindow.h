@@ -30,6 +30,10 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
+    /// Apply command-line startup options (empty/false values are ignored):
+    /// preselect a serial port, optionally connect and start logging at once.
+    void applyStartupOptions(const QString &portName, int baud, bool connectNow, const QString &logPath);
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 
@@ -59,6 +63,7 @@ private:
     void buildStatusBar();
     void restoreAll();
     void rebuildPortFromPanel();
+    void startLoggingTo(const QString &path);
 
     /// One DTR/RTS state applied after `delayMs` before the next step.
     struct LineStep {

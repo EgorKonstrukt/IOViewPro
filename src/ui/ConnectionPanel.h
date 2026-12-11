@@ -32,6 +32,8 @@ public:
     bool autoReconnect() const;
 
     void setConnected(bool connected, const QString &status);
+    /// Switch to the Serial page and preselect a port/baud (CLI startup).
+    void setSerialSelection(const QString &portName, int baud);
     /// Backend-specific one-liner (line format, TCP client count, …).
     void setExtraStatus(const QString &text);
     void refreshPorts();
