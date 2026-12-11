@@ -47,6 +47,8 @@ $QtBin = Join-Path $QtPrefix 'bin'
 if (-not (Test-Path (Join-Path $QtBin 'windeployqt.exe'))) {
     throw "windeployqt.exe not found in $QtBin"
 }
+# Tests and the built exe need the Qt runtime on PATH in this session.
+$env:PATH = "$QtBin;$env:PATH"
 Write-Host "-- Qt: $QtPrefix"
 
 # --- MSVC environment ----------------------------------------------------------

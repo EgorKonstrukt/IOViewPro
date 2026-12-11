@@ -1,0 +1,192 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag/ref to build (artifacts only; publishing happens on tag push)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows 10+ (Qt 6.8 MSVC)
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtbase qtsvg qttools'
+          cache: true
+      - name: Fetch qlementine icons (best effort)
+        continue-on-error: true
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
+      - name: Build, test and stage portable folder
+        shell: pwsh
+        run: |
+          $qtPrefix = Split-Path (Split-Path (Split-Path $env:Qt6_DIR -Parent) -Parent) -Parent
+          powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release -QtPrefix $qtPrefix
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag || github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          Compress-Archive -Path build\windows-release\deploy\* -DestinationPath "IOViewPro-$ver-windows10-x64-portable.zip" -CompressionLevel Optimal
+      - name: Install Inno Setup (best effort)
+        continue-on-error: true
+        shell: pwsh
+        run: choco install innosetup -y --no-progress --ignore-checksums
+      - name: Build installer (best effort)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag || github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -SourceDir build\windows-release\deploy -Version $ver
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: IOViewPro-*-windows10-x64-portable.zip
+      - name: Upload installer
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: installer/Output/*.exe
+          if-no-files-found: ignore
+
+  windows7:
+    name: Windows 7 legacy (Qt 5.15 MinGW)
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install Qt 5.15.2 MinGW via aqtinstall
+        shell: pwsh
+        run: |
+          pip install aqtinstall
+          aqt install-qt windows desktop 5.15.2 win64_mingw81 -O "$env:RUNNER_TEMP/Qt5"
+          aqt install-tool windows desktop tools_mingw81 qt.tools.win64_mingw810 -O "$env:RUNNER_TEMP/Qt5"
+      - name: Build and test (Qt 5.15.2 / MinGW 8.1)
+        shell: pwsh
+        run: |
+          $qt5 = "$env:RUNNER_TEMP/Qt5/5.15.2/mingw81_64"
+          $mingw = "$env:RUNNER_TEMP/Qt5/Tools/mingw810_64/bin"
+          $env:PATH = "$mingw;$qt5/bin;$env:PATH"
+          cmake -S . -B build\windows7 -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DIOVIEW_QT_VERSION=5 -DCMAKE_PREFIX_PATH=$qt5 -DCMAKE_CXX_COMPILER=$mingw/g++.exe -DCMAKE_RC_COMPILER=$mingw/windres.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build\windows7 --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build\windows7 --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Stage portable folder and package ZIP
+        shell: pwsh
+        run: |
+          $qt5 = "$env:RUNNER_TEMP/Qt5/5.15.2/mingw81_64"
+          $tag = "${{ inputs.tag || github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          New-Item -ItemType Directory -Force -Path dist7 | Out-Null
+          Copy-Item build\windows7\IOViewPro.exe dist7\
+          Copy-Item LICENSE, README.md dist7\
+          & "$qt5\bin\windeployqt.exe" --release --no-translations --no-system-d3d-compiler --no-opengl-sw dist7\IOViewPro.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path dist7\* -DestinationPath "IOViewPro-$ver-windows7-x64-portable.zip" -CompressionLevel Optimal
+      - name: Upload Windows 7 ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows7-portable
+          path: IOViewPro-*-windows7-x64-portable.zip
+
+  linux:
+    name: Linux x64 portable
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build patchelf \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
+            libfontconfig1 libxcb-cursor0
+      - name: Install Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: 'linux_gcc_64'
+          modules: 'qtbase qtsvg qttools'
+          cache: true
+      - name: Build and test
+        run: |
+          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          cmake --build build/linux-release --parallel
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
+      - name: Stage portable tree
+        run: |
+          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          VER="${{ inputs.tag || github.ref_name }}"; VER="${VER#v}"
+          STAGE="$GITHUB_WORKSPACE/stage"
+          mkdir -p "$STAGE/bin" "$STAGE/lib/qt6" "$STAGE/share/applications" "$STAGE/share/icons/hicolor/256x256/apps"
+          cp build/linux-release/IOViewPro "$STAGE/bin/"
+          cp LICENSE README.md "$STAGE/"
+          cp packaging/ioviewpro.desktop "$STAGE/share/applications/"
+          cp assets/app-icon.png "$STAGE/share/icons/hicolor/256x256/apps/ioviewpro.png"
+          cp -r "$QT_PREFIX/plugins" "$STAGE/lib/qt6/plugins"
+          ldd "$STAGE/bin/IOViewPro" | awk '/=> \//{print $3}' | sort -u | while read -r lib; do cp -v "$lib" "$STAGE/lib/" || true; done
+          printf '[Paths]\nPrefix=..\nPlugins=lib/qt6/plugins\n' > "$STAGE/bin/qt.conf"
+          patchelf --set-rpath '$ORIGIN/../lib' "$STAGE/bin/IOViewPro"
+          for f in "$STAGE"/lib/*.so*; do patchelf --set-rpath '$ORIGIN' "$f" || true; done
+          find "$STAGE/lib/qt6/plugins" -name '*.so' -exec patchelf --set-rpath '$ORIGIN/../../..' {} \; || true
+          tar -czf "IOViewPro-$VER-linux-x64-portable.tar.gz" -C "$STAGE" .
+      - name: Upload Linux tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-portable
+          path: IOViewPro-*-linux-x64-portable.tar.gz
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, windows7, linux]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: IOViewPro ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: dist/*

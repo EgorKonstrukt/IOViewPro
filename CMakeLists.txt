@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.21)
 # dependency so the stock Qt 6.8 MSVC package is sufficient).
 # ---------------------------------------------------------------------------
 project(IOViewPro
-    VERSION 1.1.0
+    VERSION 1.2.0
     DESCRIPTION "Professional low-level USB / COM / TCP / UDP debugger"
     HOMEPAGE_URL "https://example.com/ioviewpro"
     LANGUAGES CXX
@@ -164,6 +164,10 @@ endif()
 include(GNUInstallDirs)
 install(TARGETS IOViewPro RUNTIME DESTINATION .)
 install(FILES README.md LICENSE DESTINATION .)
+if(NOT WIN32)
+    install(FILES packaging/ioviewpro.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES assets/app-icon.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps RENAME ioviewpro.png)
+endif()
 install(DIRECTORY docs DESTINATION . OPTIONAL)
 
 if(IOVIEW_ENABLE_TESTS)

@@ -1,0 +1,31 @@
+name: ci-linux
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
+            libfontconfig1 libxcb-cursor0
+      - name: Install Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: 'linux_gcc_64'
+          modules: 'qtbase qtsvg qttools'
+          cache: true
+      - name: Fetch qlementine icons (best effort)
+        continue-on-error: true
+        run: ./tools/fetch-icons.sh
+      - name: Build + test
+        run: |
+          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          cmake --build build/linux-release --parallel
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
