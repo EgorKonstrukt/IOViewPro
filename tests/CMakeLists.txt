@@ -17,5 +17,9 @@ ioview_add_test(tst_logger tst_logger.cpp)
 ioview_add_test(tst_session tst_Session.cpp)
 ioview_add_test(tst_settings tst_settings.cpp)
 ioview_add_test(tst_network tst_network.cpp)
+ioview_add_test(tst_ui tst_ui.cpp)
+target_link_libraries(tst_ui PRIVATE ioview_ui)
+# Headless: widgets still work without a display.
+set_tests_properties(tst_ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Hardware-in-the-loop: skipped unless IOVIEW_TEST_PORT is set.
 ioview_add_test(tst_serial_hw tst_SerialHw.cpp)

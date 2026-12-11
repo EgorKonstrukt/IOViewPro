@@ -2,51 +2,11 @@
 // IOViewPro — Session behaviour against a fake transport.
 #include "core/Session.h"
 
+#include "FakePort.h"
+
 #include <QTest>
 
 using namespace ioview;
-
-namespace {
-
-/// Deterministic in-process transport: the test decides when bytes arrive.
-class FakePort : public AbstractPort {
-    Q_OBJECT
-public:
-    QString displayName() const override { return QStringLiteral("FAKE"); }
-    PortType type() const override { return PortType::Serial; }
-    bool isOpen() const override { return m_open; }
-
-    bool open() override
-    {
-        if (m_open)
-            return true;
-        m_open = true;
-        emit opened();
-        return true;
-    }
-    void close() override
-    {
-        if (!m_open)
-            return;
-        m_open = false;
-        emit closed();
-    }
-    qint64 write(const QByteArray &data) override
-    {
-        if (!m_open)
-            return -1;
-        written += data;
-        emit bytesWritten(data.size());
-        return data.size();
-    }
-
-    void feed(const QByteArray &data) { emit bytesReceived(data, displayName()); }
-
-    QByteArray written;
-    bool m_open = false;
-};
-
-} // namespace
 
 class TestSession : public QObject {
     Q_OBJECT

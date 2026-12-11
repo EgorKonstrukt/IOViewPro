@@ -128,10 +128,17 @@ void ConnectionPanel::setConnected(bool connected, const QString &status)
     m_connectBtn->setIcon(IconLoader::icon(connected ? QStringLiteral("disconnect") : QStringLiteral("connect")));
     m_connectBtn->setToolTip(status);
     m_typeBox->setEnabled(!connected);
-    m_stack->setEnabled(!connected);
-    // Live line tools need an open serial handle; the page itself is frozen
-    // while connected, so re-enable just these controls.
+    // Live line tools need an open serial handle. A child of a disabled
+    // container can never be enabled, so keep the stack enabled while a
+    // serial port is live and freeze the configuration widgets individually.
     const bool serialLive = connected && currentType() == PortType::Serial;
+    m_stack->setEnabled(!connected || serialLive);
+    for (QWidget *w : {static_cast<QWidget *>(m_presetBox), static_cast<QWidget *>(m_portBox),
+                       static_cast<QWidget *>(m_baudBox), static_cast<QWidget *>(m_dataBox),
+                       static_cast<QWidget *>(m_parityBox), static_cast<QWidget *>(m_stopBox),
+                       static_cast<QWidget *>(m_flowBox), static_cast<QWidget *>(m_dtrBox),
+                       static_cast<QWidget *>(m_rtsBox)})
+        w->setEnabled(!connected);
     m_dtrBtn->setEnabled(serialLive);
     m_rtsBtn->setEnabled(serialLive);
     m_breakBtn->setEnabled(serialLive);

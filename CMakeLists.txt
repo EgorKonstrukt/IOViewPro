@@ -98,12 +98,9 @@ if(IOVIEW_ENABLE_LIBUSB)
     target_compile_definitions(ioview_core PUBLIC IOVIEW_HAVE_LIBUSB=1)
 endif()
 
-# Application: widgets + main ------------------------------------------------
-set(APP_SOURCES
+# Library: ioview_ui (widgets layer without the entry point, so it is testable)
+set(UI_SOURCES
     assets/icons.qrc
-    src/app/main.cpp
-    src/app/Application.h
-    src/app/Application.cpp
     src/ui/IconLoader.h
     src/ui/IconLoader.cpp
     src/ui/MainWindow.h
@@ -121,10 +118,18 @@ set(APP_SOURCES
     src/ui/CrcToolDialog.h
     src/ui/CrcToolDialog.cpp
 )
+add_library(ioview_ui STATIC ${UI_SOURCES})
+target_link_libraries(ioview_ui PUBLIC ioview_core Qt6::Widgets Qt6::Svg)
+target_include_directories(ioview_ui PUBLIC src)
 
+# Application: entry point + platform integration ----------------------------
+set(APP_SOURCES
+    src/app/main.cpp
+    src/app/Application.h
+    src/app/Application.cpp
+)
 add_executable(IOViewPro ${APP_SOURCES})
-target_link_libraries(IOViewPro PRIVATE ioview_core Qt6::Widgets Qt6::Svg)
-target_include_directories(IOViewPro PRIVATE src)
+target_link_libraries(IOViewPro PRIVATE ioview_ui)
 
 set_target_properties(IOViewPro PROPERTIES
     WIN32_EXECUTABLE TRUE

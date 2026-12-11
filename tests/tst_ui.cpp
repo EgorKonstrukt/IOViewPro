@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — offscreen widget tests for the UI layer.
+#include "core/Session.h"
+#include "ui/ConnectionPanel.h"
+#include "ui/MonitorView.h"
+#include "ui/SendPanel.h"
+
+#include "FakePort.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QTest>
+
+using namespace ioview;
+
+namespace {
+
+TrafficEntry makeEntry(const QByteArray &payload, Direction dir)
+{
+    TrafficEntry e;
+    e.direction = dir;
+    e.payload = payload;
+    e.timestamp = QDateTime::fromString(QStringLiteral("2026-01-01T10:00:00.000"), Qt::ISODateWithMs);
+    return e;
+}
+TrafficEntry rx(const QByteArray &payload) { return makeEntry(payload, Direction::Rx); }
+TrafficEntry tx(const QByteArray &payload) { return makeEntry(payload, Direction::Tx); }
+
+QLineEdit *lineEditByPlaceholder(QWidget *parent, const QString &needle)
+{
+    for (auto *le : parent->findChildren<QLineEdit *>())
+        if (le->placeholderText().contains(needle))
+            return le;
+    return nullptr;
+}
+
+QComboBox *comboContaining(QWidget *parent, const QString &itemText)
+{
+    for (auto *cb : parent->findChildren<QComboBox *>())
+        if (cb->findText(itemText) >= 0)
+            return cb;
+    return nullptr;
+}
+
+QPushButton *buttonWithText(QWidget *parent, const QString &text)
+{
+    for (auto *b : parent->findChildren<QPushButton *>())
+        if (b->text() == text)
+            return b;
+    return nullptr;
+}
+
+} // namespace
+
+class TestUi : public QObject {
+    Q_OBJECT
+private slots:
+    void initTestCase()
+    {
+        // icons.qrc lives in the static ioview_ui library; referencing the init
+        // symbol keeps the linker from discarding the resource object.
+        Q_INIT_RESOURCE(icons);
+    }
+
+    void monitorRendersAndFilters();
+    void monitorHexOffsetsArePerEntry();
+    void monitorRxTxToggles();
+    void sendPanelEncodesHexAndAscii();
+    void connectionPanelRoundTripAndConnectedState();
+};
+
+void TestUi::monitorRendersAndFilters()
+{
+    MonitorView view;
+    auto *text = view.findChild<QPlainTextEdit *>();
+    QVERIFY(text);
+    QLineEdit *filter = lineEditByPlaceholder(&view, QStringLiteral("Filter"));
+    QVERIFY(filter);
+
+    view.appendEntries({rx(QByteArray("Hello"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("RX Hello")), 1000);
+
+    // Plain-text filter hides rendering only.
+    view.clearView();
+    filter->setText(QStringLiteral("no-match"));
+    view.appendEntries({rx(QByteArray("Hello"))});
+    QTest::qWait(150);
+    QVERIFY(!text->toPlainText().contains(QStringLiteral("Hello")));
+
+    // Regex filter (/.../) matches the ASCII rendering.
+    filter->setText(QStringLiteral("/hel+o/"));
+    view.appendEntries({rx(QByteArray("Hello"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("Hello")), 1000);
+
+    // Invalid regex shows everything but is flagged on the field.
+    filter->setText(QStringLiteral("/[/"));
+    QVERIFY(!filter->styleSheet().isEmpty());
+    filter->setText(QString());
+    QVERIFY(filter->styleSheet().isEmpty());
+}
+
+void TestUi::monitorHexOffsetsArePerEntry()
+{
+    MonitorView view;
+    view.setViewMode(MonitorView::ViewMode::Hex);
+    auto *text = view.findChild<QPlainTextEdit *>();
+    QVERIFY(text);
+    // One batch, two entries of 2 bytes: the second dump must start at 0x02.
+    view.appendEntries({rx(QByteArray("AB")), rx(QByteArray("CD"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000002")), 1000);
+    QVERIFY(text->toPlainText().contains(QStringLiteral("00000000")));
+}
+
+void TestUi::monitorRxTxToggles()
+{
+    MonitorView view;
+    auto *text = view.findChild<QPlainTextEdit *>();
+    QCheckBox *rxBox = nullptr;
+    QCheckBox *txBox = nullptr;
+    for (auto *cb : view.findChildren<QCheckBox *>()) {
+        if (cb->text() == QStringLiteral("RX"))
+            rxBox = cb;
+        if (cb->text() == QStringLiteral("TX"))
+            txBox = cb;
+    }
+    QVERIFY(rxBox && txBox);
+    txBox->setChecked(false);
+    view.appendEntries({tx(QByteArray("outgoing"))});
+    QTest::qWait(150);
+    QVERIFY(!text->toPlainText().contains(QStringLiteral("outgoing")));
+    view.appendEntries({rx(QByteArray("incoming"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("incoming")), 1000);
+}
+
+void TestUi::sendPanelEncodesHexAndAscii()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SendPanel panel(&session);
+    QComboBox *format = comboContaining(&panel, QStringLiteral("HEX"));
+    QVERIFY(format);
+    QLineEdit *input = lineEditByPlaceholder(&panel, QStringLiteral("Type bytes"));
+    QVERIFY(input);
+    QPushButton *send = buttonWithText(&panel, QStringLiteral("Send"));
+    QVERIFY(send);
+
+    format->setCurrentIndex(1); // HEX
+    input->setText(QStringLiteral("48 65 6C 6C 6F"));
+    send->click();
+    QCOMPARE(port->written, QByteArray("Hello"));
+
+    format->setCurrentIndex(0); // ASCII with C escapes
+    input->setText(QStringLiteral("A\\x42"));
+    send->click();
+    QCOMPARE(port->written, QByteArray("HelloAB"));
+}
+
+void TestUi::connectionPanelRoundTripAndConnectedState()
+{
+    ConnectionPanel conn;
+    conn.setSerialSelection(QStringLiteral("COM42"), 921600);
+    QCOMPARE(conn.currentType(), PortType::Serial);
+    const SerialSettings s = conn.serialSettings();
+    QCOMPARE(s.portName, QStringLiteral("COM42"));
+    QCOMPARE(s.baudRate, 921600);
+
+    // Live line buttons are only usable while a serial connection is open.
+    QPushButton *dtr = buttonWithText(&conn, QStringLiteral("DTR"));
+    QVERIFY(dtr);
+    QVERIFY(!dtr->isEnabled());
+    conn.setConnected(true, QStringLiteral("COM42 @ 921600"));
+    QVERIFY(dtr->isEnabled());
+    conn.setConnected(false, QString());
+    QVERIFY(!dtr->isEnabled());
+}
+
+QTEST_MAIN(TestUi)
+#include "tst_ui.moc"

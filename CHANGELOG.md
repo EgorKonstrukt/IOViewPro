@@ -8,6 +8,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - Build: missing brace in the SetupAPI enumeration loop broke compilation of
   `SerialEnumerator.cpp` on Windows.
+- Icons never resolved: `icons.qrc` used prefix `/icons` while its files were
+  already under `icons/`, so the real paths were `:/icons/icons/*.svg` and every
+  button silently fell back to stock style icons. The prefix is now `/`.
+- Live DTR/RTS/BREAK/ESP32 BOOT/RUN buttons could never be enabled while
+  connected: they live inside the settings stack, and a child of a disabled
+  container cannot be enabled. The stack now stays enabled for a live serial
+  port while the configuration widgets are frozen individually.
 - Serial reconnect after a device removal could crash (`std::terminate` from
   assigning over the still-joinable reader thread) and leak the old handle/fd;
   `open()` now reaps the reader and closes stale handles before reconnecting.
@@ -63,6 +70,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the Connection dock shows the live backend `extraStatus()` (line format,
   TCP client count) and the status bar keeps a `● REC <file>` indicator
   (full path in the tooltip) while logging.
+- The widgets layer is now a static `ioview_ui` library (the executable only
+  holds `main` + platform integration), covered by `tst_ui`: offscreen widget
+  tests for MonitorView rendering/filtering/hex offsets/RX-TX toggles,
+  SendPanel hex+ASCII encoding through a fake transport, and ConnectionPanel
+  settings round-trip plus connected-state enabling.
 - Tests: `tst_logger` (TSV rows, source sanitisation, repeated rotation),
   `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
   `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),

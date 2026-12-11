@@ -7,6 +7,9 @@
 
 int main(int argc, char *argv[])
 {
+    // icons.qrc is compiled into the static ioview_ui library; this reference
+    // keeps the linker from discarding the resource object.
+    Q_INIT_RESOURCE(icons);
     ioview::Application app(argc, argv);
     ioview::Application::applyTheme(true); // dark-first: engineers live at night
 
