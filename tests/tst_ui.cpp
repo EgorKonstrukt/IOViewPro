@@ -2,6 +2,8 @@
 // IOViewPro — offscreen widget tests for the UI layer.
 #include "core/Session.h"
 #include "ui/ConnectionPanel.h"
+#include "ui/IconLoader.h"
+#include "ui/MainWindow.h"
 #include "ui/MonitorView.h"
 #include "ui/SendPanel.h"
 
@@ -9,10 +11,13 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFile>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSettings>
 #include <QSpinBox>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace ioview;
@@ -73,6 +78,8 @@ private slots:
     void sendPanelEncodesHexAndAscii();
     void sendPanelLoopRepeats();
     void connectionPanelRoundTripAndConnectedState();
+    void iconsLoadFromResources();
+    void mainWindowStartupOptions();
 };
 
 void TestUi::monitorRendersAndFilters()
@@ -230,6 +237,43 @@ void TestUi::connectionPanelRoundTripAndConnectedState()
     QVERIFY(dtr->isEnabled());
     conn.setConnected(false, QString());
     QVERIFY(!dtr->isEnabled());
+}
+
+void TestUi::iconsLoadFromResources()
+{
+    // Regression: the qrc prefix once doubled the "icons" segment, so every
+    // icon silently fell back to the style defaults.
+    QVERIFY(QFile::exists(QStringLiteral(":/icons/pause.svg")));
+    QVERIFY(!IconLoader::icon(QStringLiteral("pause")).isNull());
+    QVERIFY(!IconLoader::icon(QStringLiteral("send")).isNull());
+}
+
+void TestUi::mainWindowStartupOptions()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    // Isolate from the real user settings (same trick as tst_settings).
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+    QSettings(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro")).clear();
+
+    const QString logPath = dir.filePath(QStringLiteral("startup.tsv"));
+    qint64 sizeWhileOpen = -1;
+    {
+        MainWindow window;
+        QCOMPARE(window.windowTitle(), QStringLiteral("IOViewPro"));
+        // Preselect + logging, without connecting (no hardware in unit tests).
+        window.applyStartupOptions(QStringLiteral("COM42"), 921600, false, logPath);
+        sizeWhileOpen = QFileInfo(logPath).size();
+    } // window destroyed: session and logger closed
+    const qint64 sizeAfterClose = QFileInfo(logPath).size();
+
+    QFile f(logPath);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QString logText = QString::fromUtf8(f.readAll());
+    QVERIFY2(logText.contains(QStringLiteral("# IOViewPro session log")),
+             qPrintable(QStringLiteral("whileOpen=%1 afterClose=%2 content=%3")
+                            .arg(sizeWhileOpen).arg(sizeAfterClose).arg(logText.left(120))));
 }
 
 QTEST_MAIN(TestUi)

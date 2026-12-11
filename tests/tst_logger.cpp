@@ -3,6 +3,7 @@
 #include "core/FileLogger.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -14,6 +15,7 @@ private slots:
     void writesTsvRow();
     void sanitizesSource();
     void rotatesRepeatedly();
+    void headerOnFreshFile();
 };
 
 void TestLogger::writesTsvRow()
@@ -82,6 +84,23 @@ void TestLogger::rotatesRepeatedly()
     QVERIFY(!backup.contains("m1"));
     QVERIFY(current.contains("m4"));
     QVERIFY(!current.contains("m2"));
+}
+
+void TestLogger::headerOnFreshFile()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("header.tsv"));
+    FileLogger log;
+    QVERIFY(log.open(path));
+    qint64 sizeWhileOpen = QFileInfo(path).size();
+    log.close();
+    qint64 sizeAfterClose = QFileInfo(path).size();
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray content = f.readAll();
+    QVERIFY2(content.contains("# IOViewPro session log"),
+             qPrintable(QStringLiteral("whileOpen=%1 afterClose=%2 content=%3")
+                            .arg(sizeWhileOpen).arg(sizeAfterClose).arg(QString::fromUtf8(content))));
 }
 
 QTEST_MAIN(TestLogger)

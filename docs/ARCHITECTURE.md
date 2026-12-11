@@ -39,7 +39,10 @@ move code.
 
 - `src/core/TrafficEntry.h` — plain value: timestamp, direction, payload, source.
 - `src/core/TrafficBuffer.*` — bounded deque (20k entries / 8 MB default),
-  `append()` from any thread, `snapshot()` for the UI thread.
+  `append()` from any thread, `snapshot()` (relative) and `snapshotFrom()`
+  (absolute sequence numbers) for the UI thread. The absolute counters
+  (`appendedCount` / `droppedCount`) let the consumer detect eviction instead
+  of skipping the newest entries.
 - `src/core/Session.*` — owns exactly one `AbstractPort`, coalesces traffic
   into `entriesReady` batches (50 ms), tracks RX/TX counters, reconnects with
   exponential back-off, writes the TSV log.
@@ -52,7 +55,9 @@ move code.
   wrappers with identical signals.
 - `src/io/SerialEnumerator / UsbInfoProvider` — OS inventory, no I/O.
 - `src/utils/HexCodec / TextCodec / Crc` — pure functions, fully unit-tested.
-- `src/ui/*` — Widgets only; no business logic beyond formatting.
+- `src/ui/*` — Widgets only; no business logic beyond formatting. Built as the
+  static `ioview_ui` library (the executable holds just `main` and platform
+  integration) so `tst_ui` can drive the widgets offscreen.
 
 ## Threading contract
 
