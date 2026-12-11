@@ -44,12 +44,15 @@ public:
     void setHexBytesPerRow(int bytes);
     bool showTimestamp() const;
     void setShowTimestamp(bool on);
+    bool lineWrap() const;
+    void setLineWrap(bool on);
     QString exportText() const;
 
 signals:
     void viewModeChanged(int mode);
     void hexBytesPerRowChanged(int bytes);
     void timestampToggled(bool on);
+    void lineWrapToggled(bool on);
 
 private slots:
     void onFlushTimeout();
@@ -73,6 +76,7 @@ private:
     QLineEdit *m_findEdit = nullptr;
     QLabel *m_findCount = nullptr;
     QPushButton *m_pauseBtn = nullptr;
+    QPushButton *m_wrapBtn = nullptr;
     QTimer *m_flushTimer = nullptr;
 
     QVector<TrafficEntry> m_pending;

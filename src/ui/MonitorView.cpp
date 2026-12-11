@@ -96,6 +96,13 @@ MonitorView::MonitorView(QWidget *parent)
         m_pauseBtn->setIcon(IconLoader::icon(on ? QStringLiteral("play") : QStringLiteral("pause")));
     });
     bar->addWidget(m_pauseBtn);
+
+    m_wrapBtn = new QPushButton(tr("Wrap"), this);
+    m_wrapBtn->setCheckable(true);
+    m_wrapBtn->setChecked(true);
+    m_wrapBtn->setToolTip(tr("Wrap long lines (off = horizontal scrolling)"));
+    connect(m_wrapBtn, &QPushButton::toggled, this, [this](bool on) { setLineWrap(on); });
+    bar->addWidget(m_wrapBtn);
     root->addLayout(bar);
 
     m_text = new QPlainTextEdit(this);
@@ -200,6 +207,21 @@ void MonitorView::setHexBytesPerRow(int bytes)
     }
     if (changed)
         emit hexBytesPerRowChanged(valid);
+}
+
+bool MonitorView::lineWrap() const
+{
+    return m_text->lineWrapMode() == QPlainTextEdit::WidgetWidth;
+}
+
+void MonitorView::setLineWrap(bool on)
+{
+    m_text->setLineWrapMode(on ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+    if (m_wrapBtn && m_wrapBtn->isChecked() != on) {
+        const QSignalBlocker blocker(m_wrapBtn);
+        m_wrapBtn->setChecked(on);
+    }
+    emit lineWrapToggled(on);
 }
 
 bool MonitorView::showTimestamp() const

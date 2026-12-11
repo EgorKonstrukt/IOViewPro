@@ -90,6 +90,17 @@ qint64 Session::uptimeMs() const
     return QDateTime::currentMSecsSinceEpoch() - since;
 }
 
+void Session::resetStats()
+{
+    m_rxBytes.store(0);
+    m_txBytes.store(0);
+    m_rxPackets.store(0);
+    m_txPackets.store(0);
+    m_errors.store(0);
+    m_connectedSinceMs.store(isOpen() ? QDateTime::currentMSecsSinceEpoch() : 0);
+    emit statsChanged();
+}
+
 bool Session::connectPort()
 {
     if (!m_port) {

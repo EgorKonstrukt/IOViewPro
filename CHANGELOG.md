@@ -62,6 +62,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Line-wrap toggle in the monitor (persisted), Reset counters button in
+  Statistics plus an MCP `reset_stats` tool; MCP serial-open failures now
+  include the backend error detail.
 - MCP `save_capture` tool (CSV/TSV from the ring buffer), regex find in the
   monitor (`/pattern/` syntax with a live match count and invalid-regex
   feedback), and Modbus RTU + GPS/NMEA serial presets.

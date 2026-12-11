@@ -152,6 +152,11 @@ void TestMcp::statusSendAndReadRecent()
     const QJsonObject recent = structuredOf(server.handleRequest(toolCall(4, QStringLiteral("read_recent"))));
     QCOMPARE(recent.value(QStringLiteral("count")).toInt(), 2);
     const QJsonArray entries = recent.value(QStringLiteral("entries")).toArray();
+    const QJsonObject reset = structuredOf(server.handleRequest(toolCall(5, QStringLiteral("reset_stats"))));
+    QVERIFY(reset.value(QStringLiteral("reset")).toBool());
+    QCOMPARE(reset.value(QStringLiteral("stats")).toObject().value(QStringLiteral("txBytes")).toInt(), 0);
+    QCOMPARE(session.txBytes(), qint64(0));
+
     QCOMPARE(entries.at(1).toObject().value(QStringLiteral("direction")).toString(), QStringLiteral("tx"));
     QCOMPARE(entries.at(1).toObject().value(QStringLiteral("hex")).toString(), QStringLiteral("41 42"));
 }

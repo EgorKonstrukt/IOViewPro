@@ -53,7 +53,8 @@ and IOViewPro re-attaches automatically.
 - **Text** mode for line protocols (AT, NMEA, logs). **Hex dump** for binary
   framing, **Mixed** for both. The row-width selector picks 8/16/32/64 bytes
   per hex row (persisted).
-- RX traffic renders green, TX blue.
+- RX traffic renders green, TX blue. The **Wrap** toggle switches between
+  wrapped lines and horizontal scrolling (persisted).
 - **Timestamp** prefixes each rendered block with `HH:mm:ss.zzz`.
 - **Filter** accepts plain text or `/regex/` (wrap in slashes). Filtering hides
   rendering only — capture and logging continue.
@@ -119,8 +120,8 @@ status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `connect_serial`, `connect_tcp_client`, `connect_tcp_server`,
 `connect_udp`, `disconnect`, `send_text`, `send_hex`, `read_recent`,
 `wait_for_pattern` (answers when matching traffic arrives or at timeout),
-`search_capture`, `save_capture`, `clear_capture`, `set_auto_reconnect`,
-`start_logging`,
+`search_capture`, `save_capture`, `clear_capture`, `reset_stats`,
+`set_auto_reconnect`, `start_logging`,
 `stop_logging`, plus serial line control on an open serial port:
 `serial_set_dtr`, `serial_set_rts`, `serial_send_break`,
 `serial_modem_lines`.

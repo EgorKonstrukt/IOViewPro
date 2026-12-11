@@ -6,6 +6,7 @@
 #include "ui/MainWindow.h"
 #include "ui/MonitorView.h"
 #include "ui/SendPanel.h"
+#include "ui/StatsPanel.h"
 
 #include "FakePort.h"
 
@@ -82,6 +83,7 @@ private slots:
     void sendPanelEncodesHexAndAscii();
     void sendPanelLoopRepeats();
     void sendPanelFileTransferStreamsAndCancels();
+    void statsPanelResetCounters();
     void connectionPanelRoundTripAndConnectedState();
     void iconsLoadFromResources();
     void mainWindowStartupOptions();
@@ -190,6 +192,32 @@ void TestUi::monitorRxTxToggles()
     QVERIFY(!text->toPlainText().contains(QStringLiteral("outgoing")));
     view.appendEntries({rx(QByteArray("incoming"))});
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("incoming")), 1000);
+
+    // Line wrap toggle switches the plain-text edit mode.
+    QVERIFY(view.lineWrap());
+    view.setLineWrap(false);
+    QVERIFY(!view.lineWrap());
+    QCOMPARE(text->lineWrapMode(), QPlainTextEdit::NoWrap);
+    view.setLineWrap(true);
+    QCOMPARE(text->lineWrapMode(), QPlainTextEdit::WidgetWidth);
+}
+
+void TestUi::statsPanelResetCounters()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("data"));
+    QVERIFY(session.rxBytes() > 0);
+
+    StatsPanel panel(&session);
+    QPushButton *reset = buttonWithText(&panel, QStringLiteral("Reset counters"));
+    QVERIFY(reset);
+    reset->click();
+    QCOMPARE(session.rxBytes(), qint64(0));
+    QCOMPARE(session.rxPackets(), qint64(0));
+    QCOMPARE(session.errors(), qint64(0));
 }
 
 void TestUi::monitorFindForwardBackwardAndWrap()

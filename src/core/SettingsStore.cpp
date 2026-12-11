@@ -175,6 +175,14 @@ void SettingsStore::setHexBytesPerRow(int bytes)
     const int valid = (bytes == 8 || bytes == 16 || bytes == 32 || bytes == 64) ? bytes : 16;
     m_settings.setValue(QStringLiteral("v1/view/hexBytesPerRow"), valid);
 }
+bool SettingsStore::lineWrap() const
+{
+    return m_settings.value(QStringLiteral("v1/view/lineWrap"), true).toBool();
+}
+void SettingsStore::setLineWrap(bool on)
+{
+    m_settings.setValue(QStringLiteral("v1/view/lineWrap"), on);
+}
 
 QVector<Macro> SettingsStore::macros() const
 {

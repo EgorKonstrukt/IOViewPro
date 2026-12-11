@@ -59,6 +59,8 @@ public:
     void setShowTimestamp(bool on);
     int hexBytesPerRow() const;
     void setHexBytesPerRow(int bytes);
+    bool lineWrap() const;
+    void setLineWrap(bool on);
 
     // -- macros --------------------------------------------------------------
     QVector<Macro> macros() const;

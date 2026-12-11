@@ -661,6 +661,9 @@ QJsonObject McpServer::makeToolsList() const
     tools.append(toolDef(QStringLiteral("stop_logging"),
                          QStringLiteral("Stop TSV session logging."),
                          schemaObject({})));
+    tools.append(toolDef(QStringLiteral("reset_stats"),
+                         QStringLiteral("Zero RX/TX counters and restart uptime (capture buffer is kept)."),
+                         schemaObject({})));
     {
         QJsonObject props;
         props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("Destination file path")));
@@ -798,8 +801,11 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         s.rts = args.value(QStringLiteral("rts")).toBool(false);
         m_session->setPort(PortFactory::createSerial(s));
         m_session->setAutoReconnect(args.value(QStringLiteral("autoReconnect")).toBool(true));
-        if (!m_session->connectPort())
-            return fail(QStringLiteral("Failed to open serial port %1.").arg(portName));
+        if (!m_session->connectPort()) {
+            const QString detail = m_session->port() ? m_session->port()->extraStatus() : QString();
+            return fail(detail.isEmpty() ? QStringLiteral("Failed to open serial port %1.").arg(portName)
+                                         : QStringLiteral("Failed to open serial port %1: %2").arg(portName, detail));
+        }
         QJsonObject out = statusObject();
         out.insert(QStringLiteral("accepted"), true);
         return out;
@@ -993,6 +999,14 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         out.insert(QStringLiteral("path"), path);
         out.insert(QStringLiteral("format"), format);
         out.insert(QStringLiteral("entries"), m_session->bufferedEntries());
+        return out;
+    }
+
+    if (name == QStringLiteral("reset_stats")) {
+        m_session->resetStats();
+        QJsonObject out;
+        out.insert(QStringLiteral("reset"), true);
+        out.insert(QStringLiteral("stats"), statsObject());
         return out;
     }
 
