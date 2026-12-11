@@ -70,9 +70,21 @@ void SerialPortBackend::fail(const QString &message)
 
 bool SerialPortBackend::open()
 {
+    // A reader that exited by itself (device removed) leaves a joinable
+    // std::thread behind. Assigning a new thread over it calls std::terminate,
+    // so reap it before reconnecting.
+    if (m_reader.joinable() && !m_open.load())
+        m_reader.join();
+
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_open.load())
         return true;
+    // Stale handle from the reader's device-removal exit path: close it before
+    // CreateFile replaces it (otherwise the handle leaks on every reconnect).
+    if (m_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(m_handle);
+        m_handle = INVALID_HANDLE_VALUE;
+    }
 
     const QString winPath = (m_settings.portName.startsWith(QStringLiteral("\\\\.")))
         ? m_settings.portName
@@ -209,9 +221,13 @@ bool SerialPortBackend::sendBreak(int ms)
             return false;
     }
     QThread::msleep(static_cast<unsigned long>(qBound(1, ms, 5000)));
-    if (!ClearCommBreak(h))
-        return false; // check return; handle may have been invalidated by concurrent close()
-    return true;
+    // close() may have closed the handle while we slept. Re-check under the
+    // mutex that guards m_handle: if it still matches, ClearCommBreak runs
+    // before close() can invalidate/CloseHandle it.
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_handle != h)
+        return false;
+    return ClearCommBreak(h) != 0;
 }
 
 SerialPortBackend::ModemLines SerialPortBackend::modemLines() const
@@ -334,9 +350,18 @@ speed_t toBaud(int baud)
 
 bool SerialPortBackend::open()
 {
+    // Same join-before-reassign rule as the Windows path: a reader that exited
+    // on its own must be reaped before a new std::thread is assigned.
+    if (m_reader.joinable() && !m_open.load())
+        m_reader.join();
+
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_open.load())
         return true;
+    if (m_fd >= 0) { // stale descriptor from a self-exited reader
+        ::close(m_fd);
+        m_fd = -1;
+    }
     const QByteArray path = m_settings.portName.toLocal8Bit();
     const int fd = ::open(path.constData(), O_RDWR | O_NOCTTY);
     if (fd < 0) {

@@ -66,13 +66,15 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
         wchar_t valueName[256];
         BYTE data[256];
         while (true) {
+            // RegEnumValueW: nameLen is in characters, dataLen in bytes; both
+            // buffers are null-terminated on success.
             DWORD nameLen = ARRAYSIZE(valueName);
             DWORD dataLen = sizeof(data);
             DWORD valueType = 0;
-            // TODO: RegEnumValueW buffer-size handling here is ambiguous — nameLen is
-            // passed as ARRAYSIZE(valueName) characters and dataLen as sizeof(data) bytes;
-            // verify semantics (and ERROR_MORE_DATA handling) before relying on this loop.
-            if (RegEnumValueW(key, index++, valueName, &nameLen, nullptr, &valueType, data, &dataLen) != ERROR_SUCCESS)
+            const LONG rc = RegEnumValueW(key, index++, valueName, &nameLen, nullptr, &valueType, data, &dataLen);
+            if (rc == ERROR_MORE_DATA)
+                continue; // value larger than our buffers: skip it, keep enumerating
+            if (rc != ERROR_SUCCESS)
                 break;
             if (valueType != REG_SZ)
                 continue;
@@ -134,6 +136,7 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
                         }
                     }
                 }
+            }
         }
         SetupDiDestroyDeviceInfoList(devs);
     }
