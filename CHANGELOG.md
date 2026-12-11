@@ -110,6 +110,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - MonitorView keeps the hex stream offset across view-mode switches (old text
   stays visible, so restarting at 0 mislabeled new dumps), `setPaused()` syncs
   the pause button, and the dead `appendHtmlChunk`/`m_autoScroll` hooks are gone.
+- Hex view renders one continuous dump across captured chunks instead of
+  restarting at every entry: same-direction chunks share rows, and a direction
+  change or hidden/filtered entry flushes the partial row so offsets never lie.
 - The Statistics dock now shows ring-buffer occupancy (entries / bytes) and the
   dropped-entry count, so a lossy capture is visible instead of silent.
 

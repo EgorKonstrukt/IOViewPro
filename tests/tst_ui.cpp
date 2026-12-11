@@ -118,10 +118,31 @@ void TestUi::monitorHexOffsetsArePerEntry()
     view.setViewMode(MonitorView::ViewMode::Hex);
     auto *text = view.findChild<QPlainTextEdit *>();
     QVERIFY(text);
-    // One batch, two entries of 2 bytes: the second dump must start at 0x02.
+
+    // Two same-direction entries in one batch share one continuous row.
     view.appendEntries({rx(QByteArray("AB")), rx(QByteArray("CD"))});
-    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000002")), 1000);
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("41 42 43 44")), 1000);
     QVERIFY(text->toPlainText().contains(QStringLiteral("00000000")));
+    QVERIFY(!text->toPlainText().contains(QStringLiteral("00000002")));
+
+    // A direction change flushes the partial row: TX starts at 0x04.
+    view.appendEntries({tx(QByteArray("EF"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000004")), 1000);
+
+    // A hidden entry still advances the offset (no overlap after the pause).
+    view.clearView();
+    QCheckBox *txBox = nullptr;
+    for (auto *cb : view.findChildren<QCheckBox *>())
+        if (cb->text() == QStringLiteral("TX"))
+            txBox = cb;
+    QVERIFY(txBox);
+    txBox->setChecked(false);
+    view.appendEntries({rx(QByteArray("11")), tx(QByteArray("22")), rx(QByteArray("33"))});
+    // The hidden 2-byte TX entry still occupies offsets 2-3: the next RX row
+    // must start at 0x04, never overlap it.
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000004")), 1000);
+    QVERIFY(text->toPlainText().contains(QStringLiteral("00000000")));
+    QVERIFY(!text->toPlainText().contains(QStringLiteral("22")));
 }
 
 void TestUi::monitorRxTxToggles()

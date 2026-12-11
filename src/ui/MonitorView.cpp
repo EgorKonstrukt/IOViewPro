@@ -163,20 +163,61 @@ void MonitorView::onFlushTimeout()
     batch.swap(m_pending);
     const bool rxOn = m_rxCheck->isChecked();
     const bool txOn = m_txCheck->isChecked();
+    const ViewMode mode = viewMode();
 
     QString chunk;
     chunk.reserve(batch.size() * 96);
+
+    // Hex mode renders one continuous dump: consecutive entries of the same
+    // direction share rows. A direction change or a hidden/filtered entry
+    // flushes the partial row so every offset stays truthful.
+    QByteArray carry;
+    quint64 carryOffset = 0;
+    Direction carryDir = Direction::Rx;
+    auto flushCarry = [&] {
+        if (carry.isEmpty())
+            return;
+        chunk += HexCodec::toHexDump(carry, 16, carryOffset);
+        carryOffset += static_cast<quint64>(carry.size());
+        carry.clear();
+    };
+
     for (const TrafficEntry &e : batch) {
-        // Each entry's dump starts at its own stream offset; advance for every
-        // entry (filtered or not) so hex offsets stay continuous.
+        // Advance for every entry (filtered or not) so stream offsets stay
+        // continuous across hidden traffic.
         const quint64 entryOffset = m_streamOffset;
         m_streamOffset += static_cast<quint64>(e.payload.size());
-        if ((e.isRx() && !rxOn) || (!e.isRx() && !txOn))
+        const bool visible = !((e.isRx() && !rxOn) || (!e.isRx() && !txOn)) && passesFilter(e);
+
+        if (mode == ViewMode::Hex) {
+            if (!visible) {
+                flushCarry();
+                continue;
+            }
+            if (!carry.isEmpty() && e.direction != carryDir)
+                flushCarry();
+            if (carry.isEmpty()) {
+                carryDir = e.direction;
+                carryOffset = entryOffset;
+                if (m_tsCheck->isChecked())
+                    chunk += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+                chunk += e.isRx() ? QStringLiteral("RX\n") : QStringLiteral("TX\n");
+            }
+            carry += e.payload;
+            while (carry.size() >= 16) {
+                chunk += HexCodec::toHexDump(carry.left(16), 16, carryOffset);
+                carryOffset += 16;
+                carry.remove(0, 16);
+            }
             continue;
-        if (!passesFilter(e))
+        }
+
+        if (!visible)
             continue;
         chunk += formatEntry(e, entryOffset);
     }
+    if (mode == ViewMode::Hex)
+        flushCarry();
     if (chunk.isEmpty())
         return;
     const bool atBottom = autoScroll();
