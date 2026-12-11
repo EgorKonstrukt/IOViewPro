@@ -112,8 +112,23 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist7 | Out-Null
           Copy-Item build\windows7\IOViewPro.exe dist7\
           Copy-Item LICENSE, README.md dist7\
-          & "$qt5\bin\windeployqt.exe" --release --no-translations --no-system-d3d-compiler --no-opengl-sw dist7\IOViewPro.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Manual runtime staging: aqtinstall's Qt 5.15 windeployqt cannot find
+          # its platform plugin ("Unable to find the platform plugin").
+          foreach ($dll in 'Qt5Core', 'Qt5Gui', 'Qt5Network', 'Qt5Widgets', 'Qt5Svg', 'libEGL', 'libGLESv2') {
+            Copy-Item "$qt5\bin\$dll.dll" dist7\
+          }
+          foreach ($dll in 'libstdc++-6', 'libgcc_s_seh-1', 'libwinpthread-1') {
+            Copy-Item "$mingw\$dll.dll" dist7\
+          }
+          foreach ($sub in 'platforms', 'imageformats', 'iconengines', 'styles') {
+            New-Item -ItemType Directory -Force -Path "dist7\$sub" | Out-Null
+          }
+          Copy-Item "$qt5\plugins\platforms\qwindows.dll" dist7\platforms\
+          foreach ($plugin in 'qsvg', 'qgif', 'qico', 'qjpeg') {
+            Copy-Item "$qt5\plugins\imageformats\$plugin.dll" "dist7\imageformats\" -ErrorAction SilentlyContinue
+          }
+          Copy-Item "$qt5\plugins\iconengines\qsvgicon.dll" dist7\iconengines\
+          Copy-Item "$qt5\plugins\styles\qwindowsvistastyle.dll" dist7\styles\ -ErrorAction SilentlyContinue
           Compress-Archive -Path dist7\* -DestinationPath "IOViewPro-$ver-windows7-x64-portable.zip" -CompressionLevel Optimal
       - name: Upload Windows 7 ZIP
         uses: actions/upload-artifact@v4
