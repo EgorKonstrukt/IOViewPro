@@ -5,6 +5,7 @@
 #include "io/UdpBackend.h"
 
 #include <QRandomGenerator>
+#include <QScopedPointer>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTest>
@@ -35,6 +36,7 @@ private slots:
     void udpRoundTrip();
     void tcpClientServerRoundTrip();
     void tcpClientConnectFailure();
+    void tcpServerRejectsBeyondMaxClients();
 };
 
 void TestNetwork::udpRoundTrip_data()
@@ -137,6 +139,40 @@ void TestNetwork::tcpClientConnectFailure()
     QTRY_VERIFY_WITH_TIMEOUT(errors.count() >= 1, 3000);
     QCOMPARE(opened.count(), 0);
     QVERIFY(!client.isOpen());
+}
+
+void TestNetwork::tcpServerRejectsBeyondMaxClients()
+{
+    const quint16 port = freeTcpPort();
+    QVERIFY(port != 0);
+    TcpServerSettings ts;
+    ts.listenPort = port;
+    ts.maxClients = 1;
+    TcpServerBackend server(ts);
+    QVERIFY(server.open());
+
+    auto connectClient = [&]() {
+        TcpClientSettings tc;
+        tc.host = QStringLiteral("127.0.0.1");
+        tc.port = port;
+        tc.timeoutMs = 2000;
+        return new TcpClientBackend(tc);
+    };
+    QScopedPointer<TcpClientBackend> first(connectClient());
+    QSignalSpy firstOpened(first.data(), &AbstractPort::opened);
+    QVERIFY(first->open());
+    QTRY_COMPARE_WITH_TIMEOUT(firstOpened.count(), 1, 3000);
+
+    QSignalSpy serverErrors(&server, &AbstractPort::errorOccurred);
+    QScopedPointer<TcpClientBackend> second(connectClient());
+    QVERIFY(second->open());
+    // The server accepts at TCP level then must reject with a clear error.
+    QTRY_VERIFY_WITH_TIMEOUT(serverErrors.count() >= 1, 3000);
+    QVERIFY(serverErrors.last().at(0).toString().contains(QStringLiteral("limit")));
+    QVERIFY(server.extraStatus().contains(QChar(u'1'))); // still exactly one client
+
+    first->close();
+    server.close();
 }
 
 QTEST_MAIN(TestNetwork)

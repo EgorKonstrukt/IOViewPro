@@ -53,8 +53,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `IOViewPro --port COM26 --baud 115200 --connect --log capture.tsv`.
 - Hardware-in-the-loop serial test (`tst_serial_hw`): runs only when
   `IOVIEW_TEST_PORT` is set (optional `IOVIEW_TEST_BAUD`), and checks a real
-  device end to end — reader thread, line control, modem lines, BREAK, Session
-  batching, TX capture and TSV logging.
+  device end to end — reader thread, line control, modem lines, BREAK,
+  auto-reconnect after an unexpected close, Session batching, TX capture and
+  TSV logging.
 - UDP remote host may now be a host name (e.g. `localhost`, `esp32.local`);
   it is resolved asynchronously so the GUI thread never blocks on DNS.
 - Documented UI promises are now implemented: `Ctrl+F` focuses Find (with
@@ -66,7 +67,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
   `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),
   `tst_network` (UDP round trip via IP literal and host name, TCP
-  client/server round trip), extended `tst_buffer` (byte bound, absolute
+  client/server round trip, connect failure, max-clients rejection), extended
+  `tst_buffer` (byte bound, absolute
   sequences, concurrent append+snapshot anti-loss check) and extended
   `tst_hexcodec` (dump rows/offsets/width guard, mixed view, all escapes, and a
   parse-vs-validate consistency property that caught the `0x` bug above).

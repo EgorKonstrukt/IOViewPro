@@ -80,6 +80,24 @@ private slots:
         port.close();
     }
 
+    void autoReconnectsAfterUnexpectedClose()
+    {
+        Session session;
+        auto *port = new SerialPortBackend(settings());
+        session.setPort(port);
+        session.setAutoReconnect(true);
+        QVector<bool> connectionEvents;
+        connect(&session, &Session::connectionChanged, this,
+                [&connectionEvents](bool open) { connectionEvents.push_back(open); });
+        QVERIFY(session.connectPort());
+        QVERIFY(session.isOpen());
+        port->close(); // cable yank / driver reset: not a user disconnect
+        QVERIFY(!session.isOpen());
+        QTRY_VERIFY_WITH_TIMEOUT(session.isOpen(), 5000); // first back-off is 1 s
+        QCOMPARE(connectionEvents, (QVector<bool>{true, false, true}));
+        session.disconnectPort();
+    }
+
     void sessionCapturesAndLogsDeviceOutput()
     {
         QTemporaryDir dir;
