@@ -105,13 +105,30 @@ jobs:
         shell: pwsh
         run: |
           $qt5 = ("$env:RUNNER_TEMP/Qt5/5.15.2/mingw81_64" -replace '\\', '/')
+          $mingw = ("$env:RUNNER_TEMP/Qt5/Tools/mingw810_64/bin" -replace '\\', '/')
+          $env:PATH = "$mingw;$qt5/bin;$env:PATH"
           $tag = "${{ inputs.tag || github.ref_name }}"
           $ver = $tag.TrimStart('v')
           New-Item -ItemType Directory -Force -Path dist7 | Out-Null
           Copy-Item build\windows7\IOViewPro.exe dist7\
           Copy-Item LICENSE, README.md dist7\
-          & "$qt5\bin\windeployqt.exe" --release --no-translations --no-system-d3d-compiler --no-opengl-sw dist7\IOViewPro.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Manual runtime staging: aqtinstall's Qt 5.15 windeployqt cannot find
+          # its platform plugin ("Unable to find the platform plugin").
+          foreach ($dll in 'Qt5Core', 'Qt5Gui', 'Qt5Network', 'Qt5Widgets', 'Qt5Svg', 'libEGL', 'libGLESv2') {
+            Copy-Item "$qt5\bin\$dll.dll" dist7\
+          }
+          foreach ($dll in 'libstdc++-6', 'libgcc_s_seh-1', 'libwinpthread-1') {
+            Copy-Item "$mingw\$dll.dll" dist7\
+          }
+          foreach ($sub in 'platforms', 'imageformats', 'iconengines', 'styles') {
+            New-Item -ItemType Directory -Force -Path "dist7\$sub" | Out-Null
+          }
+          Copy-Item "$qt5\plugins\platforms\qwindows.dll" dist7\platforms\
+          foreach ($plugin in 'qsvg', 'qgif', 'qico', 'qjpeg') {
+            Copy-Item "$qt5\plugins\imageformats\$plugin.dll" "dist7\imageformats\" -ErrorAction SilentlyContinue
+          }
+          Copy-Item "$qt5\plugins\iconengines\qsvgicon.dll" dist7\iconengines\
+          Copy-Item "$qt5\plugins\styles\qwindowsvistastyle.dll" dist7\styles\ -ErrorAction SilentlyContinue
           Compress-Archive -Path dist7\* -DestinationPath "IOViewPro-$ver-windows7-x64-portable.zip" -CompressionLevel Optimal
       - name: Upload Windows 7 ZIP
         uses: actions/upload-artifact@v4
@@ -142,13 +159,13 @@ jobs:
           cache: true
       - name: Build and test
         run: |
-          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
           cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-release --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
       - name: Stage portable tree
         run: |
-          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
           VER="${{ inputs.tag || github.ref_name }}"; VER="${VER#v}"
           STAGE="$GITHUB_WORKSPACE/stage"
           mkdir -p "$STAGE/bin" "$STAGE/lib/qt6" "$STAGE/share/applications" "$STAGE/share/icons/hicolor/256x256/apps"
