@@ -1,5 +1,21 @@
 # IOViewPro user guide
 
+## 0. Launching from the command line
+
+```
+IOViewPro [--port <name>] [--baud <rate>] [--connect] [--log <file>]
+```
+
+Preselects the serial port (switching the Connection dock to Serial),
+optionally connects immediately and starts TSV logging. Handy for scripts,
+shortcuts and bug reports:
+
+```
+IOViewPro --port COM26 --baud 115200 --connect --log capture.tsv
+```
+
+`--help` and `--version` are also available.
+
 ## 1. Connect to a microcontroller
 
 1. Open the **Connection** dock → type **Serial**.

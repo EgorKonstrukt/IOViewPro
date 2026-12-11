@@ -13,6 +13,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `open()` now reaps the reader and closes stale handles before reconnecting.
 - BREAK could touch a handle closed concurrently; `ClearCommBreak` is now
   re-checked under the handle mutex.
+- SerialPortBackend no longer signals while holding its mutex: `open()` emitted
+  `opened()` under the lock (direct slots call `modemLines()`/`close()`, which
+  re-lock it) and called `fail()` under the lock on every error path (a busy or
+  invalid port deadlocked the GUI); `write()` emitted `bytesWritten()` under it
+  too. All three now release the lock first.
 - MonitorView hex dumps ignored the stream offset (it was passed as
   bytes-per-row) and used one batch-wide offset for every entry; each entry now
   dumps at its own offset with a fixed 16-byte row.
@@ -43,6 +48,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Command-line startup options: `--port <name>`, `--baud <rate>`, `--connect`
+  and `--log <file>` (plus `--help`/`--version`), so a session can be scripted:
+  `IOViewPro --port COM26 --baud 115200 --connect --log capture.tsv`.
 - Hardware-in-the-loop serial test (`tst_serial_hw`): runs only when
   `IOVIEW_TEST_PORT` is set (optional `IOVIEW_TEST_BAUD`), and checks a real
   device end to end — reader thread, line control, modem lines, BREAK, Session
