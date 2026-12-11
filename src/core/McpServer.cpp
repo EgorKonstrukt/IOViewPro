@@ -136,6 +136,25 @@ QJsonObject entryToJson(const TrafficEntry &e)
     return obj;
 }
 
+bool entryMatches(const TrafficEntry &e, const QString &pattern, bool useRegex, bool caseSensitive,
+                  const QRegularExpression &re)
+{
+    const QString text = QString::fromLatin1(e.payload);
+    const QString hex = HexCodec::toSpacedHex(e.payload);
+    if (useRegex)
+        return text.contains(re) || hex.contains(re);
+    if (caseSensitive)
+        return text.contains(pattern) || hex.contains(pattern);
+    const QString needle = pattern.toLower();
+    return text.toLower().contains(needle) || hex.toLower().contains(needle);
+}
+
+QRegularExpression makePatternRegex(const QString &pattern, bool caseSensitive)
+{
+    return QRegularExpression(pattern, caseSensitive ? QRegularExpression::NoPatternOption
+                                                     : QRegularExpression::CaseInsensitiveOption);
+}
+
 } // namespace
 
 McpServer::McpServer(Session *session, QObject *parent)
@@ -143,6 +162,12 @@ McpServer::McpServer(Session *session, QObject *parent)
     , m_session(session)
 {
     connect(&m_server, &QTcpServer::newConnection, this, &McpServer::onNewConnection);
+    m_waitTimer.setInterval(100);
+    connect(&m_waitTimer, &QTimer::timeout, this, [this] { checkWaitDeadlines(); });
+    if (m_session) {
+        connect(m_session, &Session::entriesReady, this,
+                [this](const QVector<TrafficEntry> &batch) { completePendingWaits(&batch); });
+    }
 }
 
 McpServer::~McpServer()
@@ -199,35 +224,36 @@ QJsonObject McpServer::handleRequest(const QJsonObject &request)
     return handleSingle(request, &isNotification);
 }
 
-QString McpServer::handleLine(const QString &line)
+QString McpServer::handleLine(const QString &line, QTcpSocket *socket)
 {
+    m_activeSocket = socket;
+    QString result;
     const QString trimmed = line.trimmed();
-    if (trimmed.isEmpty())
-        return {};
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(trimmed.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || document.isNull())
-        return QString::fromUtf8(QJsonDocument(rpcError(QJsonValue::Null, -32700, QStringLiteral("Parse error")))
-                                      .toJson(QJsonDocument::Compact));
-
-    if (document.isArray()) {
-        QJsonArray responses;
-        for (const QJsonValue &value : document.array()) {
+    if (!trimmed.isEmpty()) {
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(trimmed.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || document.isNull()) {
+            result = QString::fromUtf8(QJsonDocument(rpcError(QJsonValue::Null, -32700, QStringLiteral("Parse error")))
+                                            .toJson(QJsonDocument::Compact));
+        } else if (document.isArray()) {
+            QJsonArray responses;
+            for (const QJsonValue &value : document.array()) {
+                bool notification = false;
+                const QJsonObject response = handleSingle(value.toObject(), &notification);
+                if (!notification && !response.contains(QStringLiteral("__mcpDeferred")))
+                    responses.append(response);
+            }
+            if (!responses.isEmpty())
+                result = QString::fromUtf8(QJsonDocument(responses).toJson(QJsonDocument::Compact));
+        } else {
             bool notification = false;
-            const QJsonObject response = handleSingle(value.toObject(), &notification);
-            if (!notification)
-                responses.append(response);
+            const QJsonObject response = handleSingle(document.object(), &notification);
+            if (!notification && !response.contains(QStringLiteral("__mcpDeferred")))
+                result = QString::fromUtf8(QJsonDocument(response).toJson(QJsonDocument::Compact));
         }
-        if (responses.isEmpty())
-            return {};
-        return QString::fromUtf8(QJsonDocument(responses).toJson(QJsonDocument::Compact));
     }
-
-    bool notification = false;
-    const QJsonObject response = handleSingle(document.object(), &notification);
-    if (notification)
-        return {};
-    return QString::fromUtf8(QJsonDocument(response).toJson(QJsonDocument::Compact));
+    m_activeSocket = nullptr;
+    return result;
 }
 
 bool McpServer::startStdio()
@@ -303,7 +329,7 @@ void McpServer::writeStdioLine(const QString &line)
     std::fflush(stdout);
 }
 
-QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotification) const
+QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotification)
 {
     *isNotification = !request.contains(QStringLiteral("id"));
     const QJsonValue id = request.value(QStringLiteral("id"));
@@ -347,6 +373,43 @@ QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotifica
         const QJsonObject args = params.value(QStringLiteral("arguments")).toObject();
         if (name.isEmpty())
             return rpcError(id, -32602, QStringLiteral("tools/call requires params.name"));
+        if (name == QStringLiteral("wait_for_pattern")) {
+            const QString pattern = args.value(QStringLiteral("pattern")).toString();
+            if (pattern.trimmed().isEmpty())
+                return rpcResult(id, toolErrorResult(QStringLiteral("wait_for_pattern requires a non-empty pattern.")));
+            const bool useRegex = args.value(QStringLiteral("regex")).toBool(false);
+            const bool caseSensitive = args.value(QStringLiteral("caseSensitive")).toBool(false);
+            if (useRegex) {
+                const QRegularExpression probe(pattern,
+                                               caseSensitive ? QRegularExpression::NoPatternOption
+                                                             : QRegularExpression::CaseInsensitiveOption);
+                if (!probe.isValid())
+                    return rpcResult(id, toolErrorResult(QStringLiteral("Invalid regex: %1").arg(probe.errorString())));
+            }
+            const int limit = qBound(1, static_cast<int>(args.value(QStringLiteral("limit")).toDouble(50)), 1000);
+            const int timeoutMs = qBound(0, static_cast<int>(args.value(QStringLiteral("timeoutMs")).toDouble(10000)), 300000);
+            qint64 total = 0;
+            QJsonObject found = searchCaptureObject(pattern, useRegex, caseSensitive, limit, &total);
+            if (total > 0 || timeoutMs <= 0) {
+                found.insert(QStringLiteral("found"), total > 0);
+                found.insert(QStringLiteral("timedOut"), total == 0);
+                return rpcResult(id, toolResult(found));
+            }
+            PendingWait wait;
+            wait.socket = m_activeSocket;
+            wait.id = id;
+            wait.pattern = pattern;
+            wait.regex = useRegex;
+            wait.caseSensitive = caseSensitive;
+            wait.limit = limit;
+            wait.deadlineMs = QDateTime::currentMSecsSinceEpoch() + timeoutMs;
+            m_pendingWaits.append(wait);
+            if (!m_waitTimer.isActive())
+                m_waitTimer.start();
+            QJsonObject deferred;
+            deferred.insert(QStringLiteral("__mcpDeferred"), true);
+            return deferred;
+        }
         bool ok = false;
         QString error;
         const QJsonObject structured = callTool(name, args, &ok, &error);
@@ -358,6 +421,77 @@ QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotifica
 
     return *isNotification ? QJsonObject{}
                            : rpcError(id, -32601, QStringLiteral("Method not found: %1").arg(method));
+}
+
+QJsonObject McpServer::searchCaptureObject(const QString &pattern, bool useRegex, bool caseSensitive, int limit,
+                                            qint64 *totalOut) const
+{
+    const QRegularExpression re = useRegex ? makePatternRegex(pattern, caseSensitive) : QRegularExpression{};
+    const TrafficBuffer::AbsoluteSnapshot snap = m_session ? m_session->buffer().snapshotFrom(0)
+                                                           : TrafficBuffer::AbsoluteSnapshot{};
+    QJsonArray matches;
+    qint64 total = 0;
+    for (qsizetype i = 0; i < snap.entries.size(); ++i) {
+        const TrafficEntry &e = snap.entries.at(static_cast<int>(i));
+        if (!entryMatches(e, pattern, useRegex, caseSensitive, re))
+            continue;
+        ++total;
+        if (matches.size() < limit) {
+            QJsonObject obj = entryToJson(e);
+            obj.insert(QStringLiteral("index"), snap.firstIndex + i);
+            matches.append(obj);
+        }
+    }
+    if (totalOut)
+        *totalOut = total;
+    QJsonObject out;
+    out.insert(QStringLiteral("pattern"), pattern);
+    out.insert(QStringLiteral("totalMatches"), total);
+    out.insert(QStringLiteral("truncated"), total > limit);
+    out.insert(QStringLiteral("matches"), matches);
+    return out;
+}
+
+void McpServer::completePendingWaits(const QVector<TrafficEntry> *newEntries)
+{
+    if (m_pendingWaits.isEmpty())
+        return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (int i = m_pendingWaits.size() - 1; i >= 0; --i) {
+        PendingWait wait = m_pendingWaits.at(i);
+        bool hit = false;
+        if (newEntries) {
+            const QRegularExpression re = wait.regex ? makePatternRegex(wait.pattern, wait.caseSensitive)
+                                                     : QRegularExpression{};
+            for (const TrafficEntry &e : *newEntries) {
+                if (entryMatches(e, wait.pattern, wait.regex, wait.caseSensitive, re)) {
+                    hit = true;
+                    break;
+                }
+            }
+        }
+        const bool expired = now >= wait.deadlineMs;
+        if (!hit && !expired)
+            continue;
+        qint64 total = 0;
+        QJsonObject structured = searchCaptureObject(wait.pattern, wait.regex, wait.caseSensitive, wait.limit, &total);
+        structured.insert(QStringLiteral("found"), total > 0);
+        structured.insert(QStringLiteral("timedOut"), total == 0);
+        const QByteArray body = QJsonDocument(rpcResult(wait.id, toolResult(structured))).toJson(QJsonDocument::Compact);
+        QTcpSocket *socket = wait.socket;
+        m_pendingWaits.removeAt(i);
+        if (socket)
+            respond(socket, QStringLiteral("200 OK"), body);
+        else
+            writeStdioLine(QString::fromUtf8(body));
+    }
+    if (m_pendingWaits.isEmpty())
+        m_waitTimer.stop();
+}
+
+void McpServer::checkWaitDeadlines()
+{
+    completePendingWaits(nullptr);
 }
 
 QJsonObject McpServer::toolResult(const QJsonObject &structured)
@@ -474,6 +608,17 @@ QJsonObject McpServer::makeToolsList() const
         props.insert(QStringLiteral("limit"), intProp(QStringLiteral("Maximum matches to return"), 1, 1000, 50));
         tools.append(toolDef(QStringLiteral("search_capture"),
                              QStringLiteral("Search retained capture entries by text or hex pattern; returns matching entries."),
+                             schemaObject(props, {QStringLiteral("pattern")})));
+    }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("pattern"), prop(QStringLiteral("string"), QStringLiteral("Text or hex pattern to wait for in captured entries")));
+        props.insert(QStringLiteral("timeoutMs"), intProp(QStringLiteral("Max wait in milliseconds (0 = return immediately)"), 0, 300000, 10000));
+        props.insert(QStringLiteral("regex"), prop(QStringLiteral("boolean"), QStringLiteral("Treat pattern as a regular expression")));
+        props.insert(QStringLiteral("caseSensitive"), prop(QStringLiteral("boolean"), QStringLiteral("Case-sensitive matching (default false)")));
+        props.insert(QStringLiteral("limit"), intProp(QStringLiteral("Maximum matches to return"), 1, 1000, 50));
+        tools.append(toolDef(QStringLiteral("wait_for_pattern"),
+                             QStringLiteral("Wait until a captured entry matches the pattern (or timeout). Returns found/timedOut plus matches."),
                              schemaObject(props, {QStringLiteral("pattern")})));
     }
     tools.append(toolDef(QStringLiteral("clear_capture"),
@@ -756,44 +901,9 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         const bool useRegex = args.value(QStringLiteral("regex")).toBool(false);
         const bool caseSensitive = args.value(QStringLiteral("caseSensitive")).toBool(false);
         const int limit = qBound(1, static_cast<int>(args.value(QStringLiteral("limit")).toDouble(50)), 1000);
-        QRegularExpression re;
-        if (useRegex) {
-            re = QRegularExpression(pattern, caseSensitive ? QRegularExpression::NoPatternOption
-                                                           : QRegularExpression::CaseInsensitiveOption);
-            if (!re.isValid())
-                return fail(QStringLiteral("Invalid regex: %1").arg(re.errorString()));
-        }
-        const QString needle = caseSensitive ? pattern : pattern.toLower();
-        const TrafficBuffer::AbsoluteSnapshot snap = m_session->buffer().snapshotFrom(0);
-        QJsonArray matches;
-        qint64 total = 0;
-        for (qsizetype i = 0; i < snap.entries.size(); ++i) {
-            const TrafficEntry &e = snap.entries.at(static_cast<int>(i));
-            const QString text = QString::fromLatin1(e.payload);
-            const QString hex = HexCodec::toSpacedHex(e.payload);
-            bool hit = false;
-            if (useRegex) {
-                hit = text.contains(re) || hex.contains(re);
-            } else if (caseSensitive) {
-                hit = text.contains(pattern) || hex.contains(pattern);
-            } else {
-                hit = text.toLower().contains(needle) || hex.toLower().contains(needle);
-            }
-            if (!hit)
-                continue;
-            ++total;
-            if (matches.size() < limit) {
-                QJsonObject obj = entryToJson(e);
-                obj.insert(QStringLiteral("index"), snap.firstIndex + i);
-                matches.append(obj);
-            }
-        }
-        QJsonObject out;
-        out.insert(QStringLiteral("pattern"), pattern);
-        out.insert(QStringLiteral("totalMatches"), total);
-        out.insert(QStringLiteral("truncated"), total > limit);
-        out.insert(QStringLiteral("matches"), matches);
-        return out;
+        if (useRegex && !makePatternRegex(pattern, caseSensitive).isValid())
+            return fail(QStringLiteral("Invalid regex: %1").arg(makePatternRegex(pattern, caseSensitive).errorString()));
+        return searchCaptureObject(pattern, useRegex, caseSensitive, limit);
     }
 
     if (name == QStringLiteral("clear_capture")) {
@@ -902,6 +1012,12 @@ void McpServer::onSocketReadyRead(QTcpSocket *socket)
 
 void McpServer::onSocketDisconnected(QTcpSocket *socket)
 {
+    for (int i = m_pendingWaits.size() - 1; i >= 0; --i) {
+        if (m_pendingWaits.at(i).socket == socket)
+            m_pendingWaits.removeAt(i);
+    }
+    if (m_pendingWaits.isEmpty())
+        m_waitTimer.stop();
     m_buffers.remove(socket);
     socket->deleteLater();
 }
@@ -944,6 +1060,7 @@ void McpServer::processBuffer(QTcpSocket *socket)
         return; // body incomplete
 
     const QByteArray body = buffer.mid(static_cast<int>(bodyStart), static_cast<int>(contentLength));
+    buffer.remove(0, static_cast<int>(bodyStart + contentLength)); // consumed (deferred waits keep the socket open)
 
     if (method == QStringLiteral("GET") && path == QStringLiteral("/health")) {
         respond(socket, QStringLiteral("200 OK"),
@@ -956,11 +1073,16 @@ void McpServer::processBuffer(QTcpSocket *socket)
         return;
     }
 
-    const QString responseLine = handleLine(QString::fromUtf8(body));
-    if (responseLine.isEmpty())
-        respond(socket, QStringLiteral("204 No Content"), QByteArray());
-    else
+    const QString responseLine = handleLine(QString::fromUtf8(body), socket);
+    bool deferredForSocket = false;
+    for (const PendingWait &w : m_pendingWaits)
+        if (w.socket == socket)
+            deferredForSocket = true;
+    if (!responseLine.isEmpty())
         respond(socket, QStringLiteral("200 OK"), responseLine.toUtf8());
+    else if (!deferredForSocket)
+        respond(socket, QStringLiteral("204 No Content"), QByteArray());
+    // else: deferred wait_for_pattern — completed later by completePendingWaits().
 }
 
 void McpServer::respond(QTcpSocket *socket, const QString &status, const QByteArray &body)

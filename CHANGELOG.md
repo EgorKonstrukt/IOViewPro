@@ -62,6 +62,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- MCP `wait_for_pattern`: deferred tool that answers when a matching entry
+  arrives (or at timeout), over both HTTP and stdio — no polling needed to
+  wait for a boot banner or a sensor line.
 - MCP serial line tools: `serial_set_dtr`, `serial_set_rts`,
   `serial_send_break` and `serial_modem_lines` for acting on a connected
   serial port (reset circuits, BREAK entry) from an LLM client. The find box

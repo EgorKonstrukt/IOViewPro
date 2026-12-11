@@ -89,6 +89,10 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
 
     m_loopTimer = new QTimer(this);
     connect(m_loopTimer, &QTimer::timeout, this, &SendPanel::onLoopTimeout);
+    connect(m_loopSpin, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, [this](int ms) {
+        if (m_loopTimer->isActive())
+            m_loopTimer->start(ms);
+    });
     m_fileTimer = new QTimer(this);
     m_fileTimer->setInterval(10);
     connect(m_fileTimer, &QTimer::timeout, this, &SendPanel::onFileTimerTimeout);

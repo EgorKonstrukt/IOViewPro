@@ -52,11 +52,15 @@ bool readHttpResponse(QTcpSocket &socket, QJsonObject *out, int timeoutMs = 3000
     loop.exec();
     const QByteArray all = socket.readAll();
     const int split = all.indexOf("\r\n\r\n");
-    if (split < 0)
+    if (split < 0) {
+        qWarning() << "no complete HTTP response, raw:" << all;
         return false;
+    }
     const QJsonDocument doc = QJsonDocument::fromJson(all.mid(split + 4));
-    if (!doc.isObject())
+    if (!doc.isObject()) {
+        qWarning() << "HTTP body is not a JSON object, raw:" << all;
         return false;
+    }
     *out = doc.object();
     return true;
 }
@@ -82,6 +86,7 @@ private slots:
     void httpRoundTrip();
     void lineTransport();
     void searchCapture();
+    void waitForPattern();
     void serialLineToolsRequireSerialPort();
 };
 
@@ -279,6 +284,63 @@ void TestMcp::serialLineToolsRequireSerialPort()
         names.append(t.toObject().value(QStringLiteral("name")).toString());
     QVERIFY(names.contains(QStringLiteral("serial_set_dtr")));
     QVERIFY(names.contains(QStringLiteral("serial_modem_lines")));
+}
+
+void TestMcp::waitForPattern()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    McpServer server(&session);
+    QString error;
+    QVERIFY2(server.start(0, &error), qPrintable(error));
+
+    // Already buffered: immediate answer without waiting.
+    port->feed(QByteArray("already here"));
+    QJsonObject readyArgs;
+    readyArgs.insert(QStringLiteral("pattern"), QStringLiteral("already"));
+    readyArgs.insert(QStringLiteral("timeoutMs"), 100);
+    const QJsonObject ready = structuredOf(server.handleRequest(toolCall(1, QStringLiteral("wait_for_pattern"), readyArgs)));
+    QVERIFY(ready.value(QStringLiteral("found")).toBool());
+    QVERIFY(!ready.value(QStringLiteral("timedOut")).toBool());
+
+    // Deferred: the HTTP response arrives only after matching traffic lands.
+    {
+        QTcpSocket socket;
+        socket.connectToHost(QHostAddress::LocalHost, server.port());
+        QVERIFY(socket.waitForConnected(2000));
+        QJsonObject args;
+        args.insert(QStringLiteral("pattern"), QStringLiteral("needle"));
+        args.insert(QStringLiteral("timeoutMs"), 3000);
+        sendHttp(socket, toolCall(9, QStringLiteral("wait_for_pattern"), args));
+        QTest::qWait(250); // let the server register the pending wait first
+        port->feed(QByteArray("needle arrived"));
+        QJsonObject response;
+        QVERIFY(readHttpResponse(socket, &response, 4000));
+        const QJsonObject structured = structuredOf(response);
+        QVERIFY(structured.value(QStringLiteral("found")).toBool());
+        QVERIFY(structured.value(QStringLiteral("matches")).toArray().at(0).toObject().value(QStringLiteral("text"))
+                    .toString().contains(QStringLiteral("needle")));
+    }
+
+    // Timeout: answered with found=false after the deadline.
+    {
+        QTcpSocket socket;
+        socket.connectToHost(QHostAddress::LocalHost, server.port());
+        QVERIFY(socket.waitForConnected(2000));
+        QJsonObject args;
+        args.insert(QStringLiteral("pattern"), QStringLiteral("never-arrives"));
+        args.insert(QStringLiteral("timeoutMs"), 300);
+        sendHttp(socket, toolCall(10, QStringLiteral("wait_for_pattern"), args));
+        QJsonObject response;
+        QVERIFY(readHttpResponse(socket, &response, 4000));
+        const QJsonObject structured = structuredOf(response);
+        QVERIFY(!structured.value(QStringLiteral("found")).toBool());
+        QVERIFY(structured.value(QStringLiteral("timedOut")).toBool());
+    }
+
+    server.stop();
 }
 
 QTEST_MAIN(TestMcp)

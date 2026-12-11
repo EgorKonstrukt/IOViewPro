@@ -6,10 +6,14 @@
 // SettingsStore::mcpEnabled) because tools can drive a real port.
 #pragma once
 
+#include "core/TrafficEntry.h"
+
 #include <QByteArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QTcpServer>
+#include <QTimer>
+#include <QVector>
 
 #include <atomic>
 #include <thread>
@@ -38,8 +42,9 @@ public:
     QJsonObject handleRequest(const QJsonObject &request);
 
     /// Handle one raw JSON-RPC line (stdio transport). Returns the compact
-    /// response line, or an empty string for notifications. Exposed for tests.
-    QString handleLine(const QString &line);
+    /// response line, or an empty string for notifications and for deferred
+    /// wait_for_pattern calls (answered later). Exposed for tests.
+    QString handleLine(const QString &line, QTcpSocket *socket = nullptr);
 
     /// Serve JSON-RPC lines from stdin on a reader thread (the transport
     /// standard MCP clients launch). Responses are written to stdout by the
@@ -59,7 +64,21 @@ private slots:
     void onStdioLine(const QString &line);
 
 private:
-    QJsonObject handleSingle(const QJsonObject &request, bool *isNotification) const;
+    struct PendingWait {
+        QTcpSocket *socket = nullptr; ///< nullptr => stdio transport
+        QJsonValue id;
+        QString pattern;
+        bool regex = false;
+        bool caseSensitive = false;
+        int limit = 50;
+        qint64 deadlineMs = 0;
+    };
+
+    QJsonObject handleSingle(const QJsonObject &request, bool *isNotification);
+    QJsonObject searchCaptureObject(const QString &pattern, bool useRegex, bool caseSensitive, int limit,
+                                    qint64 *totalOut = nullptr) const;
+    void completePendingWaits(const QVector<TrafficEntry> *newEntries);
+    void checkWaitDeadlines();
     QJsonObject makeToolsList() const;
     QJsonObject callTool(const QString &name, const QJsonObject &args, bool *ok, QString *error) const;
     QJsonObject statusObject() const;
@@ -74,6 +93,9 @@ private:
 
     Session *m_session = nullptr;
     QTcpServer m_server;
+    QTimer m_waitTimer;
+    QVector<PendingWait> m_pendingWaits;
+    QTcpSocket *m_activeSocket = nullptr; ///< Socket of the request being handled (HTTP).
     QMap<QTcpSocket *, QByteArray> m_buffers;
     std::thread m_stdioThread;
     std::atomic<bool> m_stdioStop{false};
