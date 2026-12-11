@@ -184,6 +184,14 @@ void SettingsStore::setLineWrap(bool on)
 {
     m_settings.setValue(QStringLiteral("v1/view/lineWrap"), on);
 }
+bool SettingsStore::relativeTimestamp() const
+{
+    return m_settings.value(QStringLiteral("v1/view/relativeTimestamp"), false).toBool();
+}
+void SettingsStore::setRelativeTimestamp(bool on)
+{
+    m_settings.setValue(QStringLiteral("v1/view/relativeTimestamp"), on);
+}
 
 QJsonArray SettingsStore::controllerWidgets() const
 {

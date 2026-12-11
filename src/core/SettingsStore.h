@@ -62,6 +62,8 @@ public:
     void setHexBytesPerRow(int bytes);
     bool lineWrap() const;
     void setLineWrap(bool on);
+    bool relativeTimestamp() const;
+    void setRelativeTimestamp(bool on);
 
     // -- custom controller widgets ----------------------------------------------
     QJsonArray controllerWidgets() const;

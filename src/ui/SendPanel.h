@@ -76,6 +76,7 @@ private:
     qint64 m_fileTotal = 0;
     QStringList m_history;
     int m_historyPos = -1;
+    QString m_historyStash; ///< In-progress input preserved while browsing history.
 };
 
 } // namespace ioview

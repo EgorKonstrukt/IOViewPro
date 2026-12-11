@@ -46,6 +46,8 @@ public:
     void setShowTimestamp(bool on);
     bool lineWrap() const;
     void setLineWrap(bool on);
+    bool relativeTimestamp() const { return m_relative; }
+    void setRelativeTimestamp(bool on);
     QString exportText() const;
 
 signals:
@@ -53,6 +55,7 @@ signals:
     void hexBytesPerRowChanged(int bytes);
     void timestampToggled(bool on);
     void lineWrapToggled(bool on);
+    void relativeTimestampToggled(bool on);
 
 private slots:
     void onFlushTimeout();
@@ -62,6 +65,7 @@ private slots:
 
 private:
     QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
+    QString timestampPrefix(const TrafficEntry &e) const;
     bool passesFilter(const TrafficEntry &e) const;
     bool findText(const QString &needle, bool forward);
     void updateFindCount();
@@ -70,6 +74,7 @@ private:
     QComboBox *m_modeBox = nullptr;
     QComboBox *m_rowBox = nullptr;
     QCheckBox *m_tsCheck = nullptr;
+    QCheckBox *m_relCheck = nullptr;
     QCheckBox *m_rxCheck = nullptr;
     QCheckBox *m_txCheck = nullptr;
     QLineEdit *m_filterEdit = nullptr;
@@ -81,6 +86,9 @@ private:
 
     QVector<TrafficEntry> m_pending;
     int m_bytesPerRow = 16;
+    bool m_relative = false;
+    QDateTime m_firstTimestamp;
+    bool m_hasFirst = false;
     mutable quint64 m_streamOffset = 0;
     bool m_paused = false;
     QString m_filterLower;

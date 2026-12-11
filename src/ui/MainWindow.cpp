@@ -56,6 +56,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_monitor, &MonitorView::hexBytesPerRowChanged, this, [this](int b) { m_store->setHexBytesPerRow(b); });
     connect(m_monitor, &MonitorView::timestampToggled, this, [this](bool on) { m_store->setShowTimestamp(on); });
     connect(m_monitor, &MonitorView::lineWrapToggled, this, [this](bool on) { m_store->setLineWrap(on); });
+    connect(m_monitor, &MonitorView::relativeTimestampToggled, this,
+            [this](bool on) { m_store->setRelativeTimestamp(on); });
 
     // -- docks -----------------------------------------------------------------
     m_conn = new ConnectionPanel(this);
@@ -146,6 +148,7 @@ void MainWindow::restoreAll()
     m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
     m_monitor->setHexBytesPerRow(m_store->hexBytesPerRow());
     m_monitor->setLineWrap(m_store->lineWrap());
+    m_monitor->setRelativeTimestamp(m_store->relativeTimestamp());
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
     Application::applyTheme(m_store->darkTheme());

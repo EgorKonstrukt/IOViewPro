@@ -84,6 +84,8 @@ private slots:
     void monitorHexOffsetsArePerEntry();
     void monitorRxTxToggles();
     void monitorFindForwardBackwardAndWrap();
+    void monitorRelativeTimestamps();
+    void sendPanelHistoryNavigation();
     void sendPanelEncodesHexAndAscii();
     void sendPanelLoopRepeats();
     void sendPanelFileTransferStreamsAndCancels();
@@ -547,6 +549,58 @@ void TestUi::controllerPanelBuildsAndSends()
     QCOMPARE(reloaded.controllerWidgets().size(), 5);
     ControllerPanel panel2(&session, &reloaded);
     QCOMPARE(panel2.widgetCount(), 5);
+}
+
+void TestUi::monitorRelativeTimestamps()
+{
+    MonitorView view;
+    auto *text = view.findChild<QPlainTextEdit *>();
+    QVERIFY(text);
+    auto mk = [](qint64 offsetMs, const char *payload) {
+        TrafficEntry e;
+        e.direction = Direction::Rx;
+        e.payload = QByteArray(payload);
+        e.timestamp = QDateTime::fromString(QStringLiteral("2026-01-01T10:00:00.000"), Qt::ISODateWithMs).addMSecs(offsetMs);
+        return e;
+    };
+
+    view.setRelativeTimestamp(true);
+    QVERIFY(view.relativeTimestamp());
+    view.appendEntries({mk(0, "first"), mk(1500, "second")});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("[00:00:00.000] RX first")), 1000);
+    QVERIFY(text->toPlainText().contains(QStringLiteral("[00:00:01.500] RX second")));
+
+    view.setRelativeTimestamp(false);
+    view.appendEntries({mk(2000, "third")});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("[10:00:02.000] RX third")), 1000);
+}
+
+void TestUi::sendPanelHistoryNavigation()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SendPanel panel(&session);
+    QLineEdit *input = lineEditByPlaceholder(&panel, QStringLiteral("Type bytes"));
+    QPushButton *send = buttonWithText(&panel, QStringLiteral("Send"));
+    QVERIFY(input && send);
+
+    input->setText(QStringLiteral("first"));
+    send->click();
+    input->setText(QStringLiteral("second"));
+    send->click();
+
+    input->setText(QStringLiteral("draft"));
+    QTest::keyClick(input, Qt::Key_Up);
+    QCOMPARE(input->text(), QStringLiteral("second"));
+    QTest::keyClick(input, Qt::Key_Up);
+    QCOMPARE(input->text(), QStringLiteral("first"));
+    QTest::keyClick(input, Qt::Key_Down);
+    QCOMPARE(input->text(), QStringLiteral("second"));
+    // Past the newest entry the in-progress draft is restored.
+    QTest::keyClick(input, Qt::Key_Down);
+    QCOMPARE(input->text(), QStringLiteral("draft"));
 }
 
 QTEST_MAIN(TestUi)

@@ -55,7 +55,8 @@ and IOViewPro re-attaches automatically.
   per hex row (persisted).
 - RX traffic renders green, TX blue. The **Wrap** toggle switches between
   wrapped lines and horizontal scrolling (persisted).
-- **Timestamp** prefixes each rendered block with `HH:mm:ss.zzz`.
+- **Timestamp** prefixes each rendered block with `HH:mm:ss.zzz`; tick
+  **Relative** to show elapsed time since the first displayed entry instead.
 - **Filter** accepts plain text or `/regex/` (wrap in slashes). Filtering hides
   rendering only — capture and logging continue.
 - **Pause** freezes the view; **Clear** drops the ring buffer (log file keeps everything).

@@ -113,14 +113,28 @@ bool SendPanel::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == m_input && event->type() == QEvent::KeyPress) {
         const auto *ke = static_cast<QKeyEvent *>(event);
+        // History is newest-first (push_front on send): Up walks to older
+        // entries, Down walks back toward the in-progress draft.
         if (ke->key() == Qt::Key_Up && !m_history.isEmpty()) {
-            m_historyPos = qMax(0, (m_historyPos < 0 ? m_history.size() - 1 : m_historyPos - 1));
+            if (m_historyPos < 0) {
+                m_historyStash = m_input->text();
+                m_historyPos = 0;
+            } else {
+                m_historyPos = qMin(m_history.size() - 1, m_historyPos + 1);
+            }
             m_input->setText(m_history.value(m_historyPos));
+            m_input->setCursorPosition(m_input->text().size());
             return true;
         }
-        if (ke->key() == Qt::Key_Down && !m_history.isEmpty()) {
-            m_historyPos = qMin(m_history.size() - 1, m_historyPos + 1);
-            m_input->setText(m_history.value(m_historyPos));
+        if (ke->key() == Qt::Key_Down && m_historyPos >= 0) {
+            if (m_historyPos > 0) {
+                --m_historyPos;
+                m_input->setText(m_history.value(m_historyPos));
+            } else {
+                m_historyPos = -1;
+                m_input->setText(m_historyStash);
+            }
+            m_input->setCursorPosition(m_input->text().size());
             return true;
         }
     }

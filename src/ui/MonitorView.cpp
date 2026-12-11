@@ -55,6 +55,11 @@ MonitorView::MonitorView(QWidget *parent)
     connect(m_tsCheck, &QCheckBox::toggled, this, [this](bool on) { emit timestampToggled(on); });
     bar->addWidget(m_tsCheck);
 
+    m_relCheck = new QCheckBox(tr("Relative"), this);
+    m_relCheck->setToolTip(tr("Show elapsed time since the first displayed entry instead of wall-clock"));
+    connect(m_relCheck, &QCheckBox::toggled, this, [this](bool on) { setRelativeTimestamp(on); });
+    bar->addWidget(m_relCheck);
+
     m_rxCheck = new QCheckBox(QStringLiteral("RX"), this);
     m_rxCheck->setChecked(true);
     m_txCheck = new QCheckBox(QStringLiteral("TX"), this);
@@ -124,6 +129,10 @@ void MonitorView::appendEntries(const QVector<TrafficEntry> &entries)
 {
     if (entries.isEmpty())
         return;
+    if (!m_hasFirst) {
+        m_firstTimestamp = entries.first().timestamp;
+        m_hasFirst = true;
+    }
     m_pending += entries;
     // While paused the flush timer does not drain m_pending: cap it so a flood
     // cannot exhaust RAM (capture, ring buffer and log keep the authoritative data).
@@ -137,6 +146,7 @@ void MonitorView::clearView()
     m_pending.clear();
     m_text->clear();
     m_streamOffset = 0;
+    m_hasFirst = false;
     updateFindCount();
 }
 
@@ -294,8 +304,7 @@ void MonitorView::onFlushTimeout()
                 carryDir = e.direction;
                 carryOffset = entryOffset;
                 QString header;
-                if (m_tsCheck->isChecked())
-                    header += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+                header += timestampPrefix(e);
                 header += e.isRx() ? QStringLiteral("RX\n") : QStringLiteral("TX\n");
                 pushSegment(header, e.direction);
             }
@@ -405,11 +414,40 @@ bool MonitorView::passesFilter(const TrafficEntry &e) const
         || HexCodec::toSpacedHex(e.payload).toLower().contains(m_filterLower);
 }
 
+void MonitorView::setRelativeTimestamp(bool on)
+{
+    m_relative = on;
+    if (m_relCheck && m_relCheck->isChecked() != on) {
+        const QSignalBlocker blocker(m_relCheck);
+        m_relCheck->setChecked(on);
+    }
+    emit relativeTimestampToggled(on);
+}
+
+QString MonitorView::timestampPrefix(const TrafficEntry &e) const
+{
+    if (!m_tsCheck->isChecked())
+        return {};
+    if (m_relative && m_hasFirst) {
+        qint64 ms = m_firstTimestamp.msecsTo(e.timestamp);
+        if (ms < 0)
+            ms = 0;
+        const qint64 hours = ms / 3600000;
+        const qint64 minutes = (ms / 60000) % 60;
+        const qint64 seconds = (ms / 1000) % 60;
+        const qint64 millis = ms % 1000;
+        return QStringLiteral("[%1:%2:%3.%4] ")
+            .arg(hours, 2, 10, QChar(u'0'))
+            .arg(minutes, 2, 10, QChar(u'0'))
+            .arg(seconds, 2, 10, QChar(u'0'))
+            .arg(millis, 3, 10, QChar(u'0'));
+    }
+    return QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+}
+
 QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) const
 {
-    QString out;
-    if (m_tsCheck->isChecked())
-        out += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+    QString out = timestampPrefix(e);
     out += e.isRx() ? QStringLiteral("RX ") : QStringLiteral("TX ");
     switch (viewMode()) {
     case ViewMode::Text:
@@ -419,7 +457,7 @@ QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) co
         break;
     case ViewMode::Hex:
         out += QStringLiteral("(%1 bytes)\n").arg(e.payload.size());
-        out += HexCodec::toHexDump(e.payload, 16, streamOffset);
+        out += HexCodec::toHexDump(e.payload, m_bytesPerRow, streamOffset);
         break;
     case ViewMode::Mixed:
         out += HexCodec::toMixed(e.payload);

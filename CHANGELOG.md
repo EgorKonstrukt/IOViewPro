@@ -62,6 +62,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Relative timestamps in the monitor (elapsed since the first displayed
+  entry, persisted) and shell-style send-history navigation that restores
+  the in-progress draft.
 - Controller knob (QDial) widget type.
 - Serial writes now loop until every byte is accepted (partial writes at low
   baud no longer silently drop the tail).
