@@ -3,6 +3,47 @@
 All notable changes to IOViewPro are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- Build: missing brace in the SetupAPI enumeration loop broke compilation of
+  `SerialEnumerator.cpp` on Windows.
+- Serial reconnect after a device removal could crash (`std::terminate` from
+  assigning over the still-joinable reader thread) and leak the old handle/fd;
+  `open()` now reaps the reader and closes stale handles before reconnecting.
+- BREAK could touch a handle closed concurrently; `ClearCommBreak` is now
+  re-checked under the handle mutex.
+- MonitorView hex dumps ignored the stream offset (it was passed as
+  bytes-per-row) and used one batch-wide offset for every entry; each entry now
+  dumps at its own offset with a fixed 16-byte row.
+- MonitorView's pending queue is bounded while paused (a flood could exhaust
+  RAM even though the ring buffer is bounded).
+- FileLogger rotation failed permanently on Windows after the first rotation
+  (`QFile::rename` cannot overwrite the existing `.1` backup); the log could
+  grow without bound. Rows are now written in one call and rolled back on a
+  short write so the TSV never ends with a torn line.
+- TrafficBuffer/Session: when the ring dropped entries between two 50 ms
+  snapshots, the newest entries could be skipped forever. Entries now carry
+  absolute sequence numbers and the consumer advances by `firstIndex + size`.
+- SerialEnumerator: `ERROR_MORE_DATA` from `RegEnumValueW` no longer aborts the
+  COM-port scan.
+- SendPanel: macro double-click handler was re-connected on every macro reload
+  (duplicate sends); an empty macro now reports "Macro N is empty" instead of
+  "Not connected".
+- StatsPanel: a counter reset no longer renders as a negative transfer rate.
+
+### Added
+- Tests: `tst_logger` (TSV rows, source sanitisation, repeated rotation),
+  `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
+  `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),
+  and extended `tst_buffer` (byte bound, absolute sequences, concurrent
+  append+snapshot anti-loss check).
+
+### Changed
+- Dark theme now defines the full palette (tooltip, placeholder, 3D frame and
+  disabled roles) instead of a handful of colors.
+- `HexCodec::toHexDump` guards against a zero/negative row width.
+
 ## [1.1.0] — 2026-11-04
 
 ### Added
