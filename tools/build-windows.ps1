@@ -30,6 +30,9 @@ if ([string]::IsNullOrWhiteSpace($BuildDir)) {
 $DeployDir = Join-Path $BuildDir 'deploy'
 
 # --- Qt auto-detect ------------------------------------------------------------
+if ([string]::IsNullOrWhiteSpace($QtPrefix) -and $env:QT_ROOT_DIR) {
+    $QtPrefix = $env:QT_ROOT_DIR
+}
 if ([string]::IsNullOrWhiteSpace($QtPrefix)) {
     $candidates = @(Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
         Sort-Object Name -Descending |

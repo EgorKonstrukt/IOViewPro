@@ -5,6 +5,7 @@
 
 #include <QFormLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QTimer>
 
 namespace ioview {
@@ -33,6 +34,18 @@ StatsPanel::StatsPanel(Session *session, QWidget *parent)
     form->addRow(tr("Dropped"), m_dropLabel);
     form->addRow(tr("Errors"), m_errLabel);
     form->addRow(tr("Uptime"), m_upLabel);
+
+    auto *resetBtn = new QPushButton(tr("Reset counters"), this);
+    resetBtn->setToolTip(tr("Zero RX/TX counters and restart uptime (capture buffer is kept)"));
+    connect(resetBtn, &QPushButton::clicked, this, [this] {
+        if (m_session) {
+            m_session->resetStats();
+            m_lastRx = 0;
+            m_lastTx = 0;
+            refresh();
+        }
+    });
+    form->addRow(QString(), resetBtn);
 
     m_timer = new QTimer(this);
     m_timer->setInterval(500);

@@ -5,6 +5,7 @@
 #include "core/Session.h"
 #include "io/PortFactory.h"
 #include "io/SerialEnumerator.h"
+#include "io/SerialPortBackend.h"
 #include "io/UsbInfoProvider.h"
 #include "utils/HexCodec.h"
 #include "utils/Timestamp.h"
@@ -12,7 +13,17 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMap>
+#include <QRegularExpression>
 #include <QTcpSocket>
+#include <QThread>
+
+#include <cstdio>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace ioview {
 namespace {
@@ -126,6 +137,25 @@ QJsonObject entryToJson(const TrafficEntry &e)
     return obj;
 }
 
+bool entryMatches(const TrafficEntry &e, const QString &pattern, bool useRegex, bool caseSensitive,
+                  const QRegularExpression &re)
+{
+    const QString text = QString::fromLatin1(e.payload);
+    const QString hex = HexCodec::toSpacedHex(e.payload);
+    if (useRegex)
+        return text.contains(re) || hex.contains(re);
+    if (caseSensitive)
+        return text.contains(pattern) || hex.contains(pattern);
+    const QString needle = pattern.toLower();
+    return text.toLower().contains(needle) || hex.toLower().contains(needle);
+}
+
+QRegularExpression makePatternRegex(const QString &pattern, bool caseSensitive)
+{
+    return QRegularExpression(pattern, caseSensitive ? QRegularExpression::NoPatternOption
+                                                     : QRegularExpression::CaseInsensitiveOption);
+}
+
 } // namespace
 
 McpServer::McpServer(Session *session, QObject *parent)
@@ -133,6 +163,18 @@ McpServer::McpServer(Session *session, QObject *parent)
     , m_session(session)
 {
     connect(&m_server, &QTcpServer::newConnection, this, &McpServer::onNewConnection);
+    m_waitTimer.setInterval(100);
+    connect(&m_waitTimer, &QTimer::timeout, this, [this] { checkWaitDeadlines(); });
+    if (m_session) {
+        connect(m_session, &Session::entriesReady, this,
+                [this](const QVector<TrafficEntry> &batch) { completePendingWaits(&batch); });
+    }
+}
+
+McpServer::~McpServer()
+{
+    stopStdio();
+    stop();
 }
 
 bool McpServer::start(quint16 requestedPort, QString *error)
@@ -183,7 +225,112 @@ QJsonObject McpServer::handleRequest(const QJsonObject &request)
     return handleSingle(request, &isNotification);
 }
 
-QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotification) const
+QString McpServer::handleLine(const QString &line, QTcpSocket *socket)
+{
+    m_activeSocket = socket;
+    QString result;
+    const QString trimmed = line.trimmed();
+    if (!trimmed.isEmpty()) {
+        QJsonParseError parseError;
+        const QJsonDocument document = QJsonDocument::fromJson(trimmed.toUtf8(), &parseError);
+        if (parseError.error != QJsonParseError::NoError || document.isNull()) {
+            result = QString::fromUtf8(QJsonDocument(rpcError(QJsonValue::Null, -32700, QStringLiteral("Parse error")))
+                                            .toJson(QJsonDocument::Compact));
+        } else if (document.isArray()) {
+            QJsonArray responses;
+            for (const QJsonValue &value : document.array()) {
+                bool notification = false;
+                const QJsonObject response = handleSingle(value.toObject(), &notification);
+                if (!notification && !response.contains(QStringLiteral("__mcpDeferred")))
+                    responses.append(response);
+            }
+            if (!responses.isEmpty())
+                result = QString::fromUtf8(QJsonDocument(responses).toJson(QJsonDocument::Compact));
+        } else {
+            bool notification = false;
+            const QJsonObject response = handleSingle(document.object(), &notification);
+            if (!notification && !response.contains(QStringLiteral("__mcpDeferred")))
+                result = QString::fromUtf8(QJsonDocument(response).toJson(QJsonDocument::Compact));
+        }
+    }
+    m_activeSocket = nullptr;
+    return result;
+}
+
+bool McpServer::startStdio()
+{
+    if (m_stdioThread.joinable())
+        return true;
+    m_stdioStop.store(false);
+    connect(this, &McpServer::stdioLineReceived, this, &McpServer::onStdioLine, Qt::QueuedConnection);
+    m_stdioThread = std::thread(&McpServer::stdioReaderLoop, this);
+    return true;
+}
+
+void McpServer::stopStdio()
+{
+    m_stdioStop.store(true);
+    if (m_stdioThread.joinable())
+        m_stdioThread.join();
+}
+
+void McpServer::stdioReaderLoop()
+{
+    QByteArray buffer;
+    char chunk[4096];
+    while (!m_stdioStop.load()) {
+        qint64 n = 0;
+#ifdef Q_OS_WIN
+        DWORD readBytes = 0;
+        const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        if (input == INVALID_HANDLE_VALUE || input == nullptr)
+            break;
+        if (!ReadFile(input, chunk, sizeof(chunk), &readBytes, nullptr) || readBytes == 0)
+            break;
+        n = static_cast<qint64>(readBytes);
+#else
+        n = ::read(STDIN_FILENO, chunk, sizeof(chunk));
+        if (n <= 0)
+            break;
+#endif
+        buffer.append(chunk, static_cast<qsizetype>(n));
+        int newline = -1;
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+            const QString line = QString::fromUtf8(buffer.left(newline)).trimmed();
+            buffer.remove(0, newline + 1);
+            if (!line.isEmpty())
+                emit stdioLineReceived(line);
+        }
+        if (buffer.size() > kMaxRequestBytes)
+            buffer.clear();
+    }
+    emit stdioClosed();
+}
+
+void McpServer::onStdioLine(const QString &line)
+{
+    const QString response = handleLine(line);
+    if (!response.isEmpty())
+        writeStdioLine(response);
+}
+
+void McpServer::writeStdioLine(const QString &line)
+{
+    const QByteArray bytes = line.toUtf8() + '\n';
+#ifdef Q_OS_WIN
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (output != INVALID_HANDLE_VALUE && output != nullptr) {
+        DWORD written = 0;
+        if (WriteFile(output, bytes.constData(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+            && written == static_cast<DWORD>(bytes.size()))
+            return;
+    }
+#endif
+    std::fwrite(bytes.constData(), 1, static_cast<size_t>(bytes.size()), stdout);
+    std::fflush(stdout);
+}
+
+QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotification)
 {
     *isNotification = !request.contains(QStringLiteral("id"));
     const QJsonValue id = request.value(QStringLiteral("id"));
@@ -227,6 +374,43 @@ QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotifica
         const QJsonObject args = params.value(QStringLiteral("arguments")).toObject();
         if (name.isEmpty())
             return rpcError(id, -32602, QStringLiteral("tools/call requires params.name"));
+        if (name == QStringLiteral("wait_for_pattern")) {
+            const QString pattern = args.value(QStringLiteral("pattern")).toString();
+            if (pattern.trimmed().isEmpty())
+                return rpcResult(id, toolErrorResult(QStringLiteral("wait_for_pattern requires a non-empty pattern.")));
+            const bool useRegex = args.value(QStringLiteral("regex")).toBool(false);
+            const bool caseSensitive = args.value(QStringLiteral("caseSensitive")).toBool(false);
+            if (useRegex) {
+                const QRegularExpression probe(pattern,
+                                               caseSensitive ? QRegularExpression::NoPatternOption
+                                                             : QRegularExpression::CaseInsensitiveOption);
+                if (!probe.isValid())
+                    return rpcResult(id, toolErrorResult(QStringLiteral("Invalid regex: %1").arg(probe.errorString())));
+            }
+            const int limit = qBound(1, static_cast<int>(args.value(QStringLiteral("limit")).toDouble(50)), 1000);
+            const int timeoutMs = qBound(0, static_cast<int>(args.value(QStringLiteral("timeoutMs")).toDouble(10000)), 300000);
+            qint64 total = 0;
+            QJsonObject found = searchCaptureObject(pattern, useRegex, caseSensitive, limit, &total);
+            if (total > 0 || timeoutMs <= 0) {
+                found.insert(QStringLiteral("found"), total > 0);
+                found.insert(QStringLiteral("timedOut"), total == 0);
+                return rpcResult(id, toolResult(found));
+            }
+            PendingWait wait;
+            wait.socket = m_activeSocket;
+            wait.id = id;
+            wait.pattern = pattern;
+            wait.regex = useRegex;
+            wait.caseSensitive = caseSensitive;
+            wait.limit = limit;
+            wait.deadlineMs = QDateTime::currentMSecsSinceEpoch() + timeoutMs;
+            m_pendingWaits.append(wait);
+            if (!m_waitTimer.isActive())
+                m_waitTimer.start();
+            QJsonObject deferred;
+            deferred.insert(QStringLiteral("__mcpDeferred"), true);
+            return deferred;
+        }
         bool ok = false;
         QString error;
         const QJsonObject structured = callTool(name, args, &ok, &error);
@@ -238,6 +422,77 @@ QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotifica
 
     return *isNotification ? QJsonObject{}
                            : rpcError(id, -32601, QStringLiteral("Method not found: %1").arg(method));
+}
+
+QJsonObject McpServer::searchCaptureObject(const QString &pattern, bool useRegex, bool caseSensitive, int limit,
+                                            qint64 *totalOut) const
+{
+    const QRegularExpression re = useRegex ? makePatternRegex(pattern, caseSensitive) : QRegularExpression{};
+    const TrafficBuffer::AbsoluteSnapshot snap = m_session ? m_session->buffer().snapshotFrom(0)
+                                                           : TrafficBuffer::AbsoluteSnapshot{};
+    QJsonArray matches;
+    qint64 total = 0;
+    for (qsizetype i = 0; i < snap.entries.size(); ++i) {
+        const TrafficEntry &e = snap.entries.at(static_cast<int>(i));
+        if (!entryMatches(e, pattern, useRegex, caseSensitive, re))
+            continue;
+        ++total;
+        if (matches.size() < limit) {
+            QJsonObject obj = entryToJson(e);
+            obj.insert(QStringLiteral("index"), snap.firstIndex + i);
+            matches.append(obj);
+        }
+    }
+    if (totalOut)
+        *totalOut = total;
+    QJsonObject out;
+    out.insert(QStringLiteral("pattern"), pattern);
+    out.insert(QStringLiteral("totalMatches"), total);
+    out.insert(QStringLiteral("truncated"), total > limit);
+    out.insert(QStringLiteral("matches"), matches);
+    return out;
+}
+
+void McpServer::completePendingWaits(const QVector<TrafficEntry> *newEntries)
+{
+    if (m_pendingWaits.isEmpty())
+        return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (int i = m_pendingWaits.size() - 1; i >= 0; --i) {
+        PendingWait wait = m_pendingWaits.at(i);
+        bool hit = false;
+        if (newEntries) {
+            const QRegularExpression re = wait.regex ? makePatternRegex(wait.pattern, wait.caseSensitive)
+                                                     : QRegularExpression{};
+            for (const TrafficEntry &e : *newEntries) {
+                if (entryMatches(e, wait.pattern, wait.regex, wait.caseSensitive, re)) {
+                    hit = true;
+                    break;
+                }
+            }
+        }
+        const bool expired = now >= wait.deadlineMs;
+        if (!hit && !expired)
+            continue;
+        qint64 total = 0;
+        QJsonObject structured = searchCaptureObject(wait.pattern, wait.regex, wait.caseSensitive, wait.limit, &total);
+        structured.insert(QStringLiteral("found"), total > 0);
+        structured.insert(QStringLiteral("timedOut"), total == 0);
+        const QByteArray body = QJsonDocument(rpcResult(wait.id, toolResult(structured))).toJson(QJsonDocument::Compact);
+        QTcpSocket *socket = wait.socket;
+        m_pendingWaits.removeAt(i);
+        if (socket)
+            respond(socket, QStringLiteral("200 OK"), body);
+        else
+            writeStdioLine(QString::fromUtf8(body));
+    }
+    if (m_pendingWaits.isEmpty())
+        m_waitTimer.stop();
+}
+
+void McpServer::checkWaitDeadlines()
+{
+    completePendingWaits(nullptr);
 }
 
 QJsonObject McpServer::toolResult(const QJsonObject &structured)
@@ -346,6 +601,27 @@ QJsonObject McpServer::makeToolsList() const
                              QStringLiteral("Return the most recent captured traffic entries (oldest first)."),
                              schemaObject(props)));
     }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("pattern"), prop(QStringLiteral("string"), QStringLiteral("Text or hex pattern to search for in captured entries")));
+        props.insert(QStringLiteral("regex"), prop(QStringLiteral("boolean"), QStringLiteral("Treat pattern as a regular expression")));
+        props.insert(QStringLiteral("caseSensitive"), prop(QStringLiteral("boolean"), QStringLiteral("Case-sensitive matching (default false)")));
+        props.insert(QStringLiteral("limit"), intProp(QStringLiteral("Maximum matches to return"), 1, 1000, 50));
+        tools.append(toolDef(QStringLiteral("search_capture"),
+                             QStringLiteral("Search retained capture entries by text or hex pattern; returns matching entries."),
+                             schemaObject(props, {QStringLiteral("pattern")})));
+    }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("pattern"), prop(QStringLiteral("string"), QStringLiteral("Text or hex pattern to wait for in captured entries")));
+        props.insert(QStringLiteral("timeoutMs"), intProp(QStringLiteral("Max wait in milliseconds (0 = return immediately)"), 0, 300000, 10000));
+        props.insert(QStringLiteral("regex"), prop(QStringLiteral("boolean"), QStringLiteral("Treat pattern as a regular expression")));
+        props.insert(QStringLiteral("caseSensitive"), prop(QStringLiteral("boolean"), QStringLiteral("Case-sensitive matching (default false)")));
+        props.insert(QStringLiteral("limit"), intProp(QStringLiteral("Maximum matches to return"), 1, 1000, 50));
+        tools.append(toolDef(QStringLiteral("wait_for_pattern"),
+                             QStringLiteral("Wait until a captured entry matches the pattern (or timeout). Returns found/timedOut plus matches."),
+                             schemaObject(props, {QStringLiteral("pattern")})));
+    }
     tools.append(toolDef(QStringLiteral("clear_capture"),
                          QStringLiteral("Drop all retained capture entries (the log file is unaffected)."),
                          schemaObject({})));
@@ -358,6 +634,32 @@ QJsonObject McpServer::makeToolsList() const
     }
     {
         QJsonObject props;
+        props.insert(QStringLiteral("on"), prop(QStringLiteral("boolean"), QStringLiteral("Line asserted (true) or deasserted (false)")));
+        tools.append(toolDef(QStringLiteral("serial_set_dtr"),
+                             QStringLiteral("Assert or drop DTR on the connected serial port (ESP/Arduino reset circuits)."),
+                             schemaObject(props, {QStringLiteral("on")})));
+        tools.append(toolDef(QStringLiteral("serial_set_rts"),
+                             QStringLiteral("Assert or drop RTS on the connected serial port."),
+                             schemaObject(props, {QStringLiteral("on")})));
+    }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("ms"), intProp(QStringLiteral("BREAK duration in milliseconds (max 1000: the call blocks the UI thread)"), 1, 1000, 250));
+        tools.append(toolDef(QStringLiteral("serial_send_break"),
+                             QStringLiteral("Assert BREAK on the connected serial port."),
+                             schemaObject(props)));
+        tools.append(toolDef(QStringLiteral("serial_modem_lines"),
+                             QStringLiteral("Read live modem input lines (CTS/DSR/DCD/RI) of the connected serial port."),
+                             schemaObject({})));
+        tools.append(toolDef(QStringLiteral("serial_esp32_boot"),
+                             QStringLiteral("Reset a classic ESP32/ESP8266 devkit into ROM download mode (DTR=GPIO0, RTS=EN sequence)."),
+                             schemaObject({})));
+        tools.append(toolDef(QStringLiteral("serial_esp32_run"),
+                             QStringLiteral("Reset a classic ESP32/ESP8266 devkit into flashed firmware (DTR=GPIO0, RTS=EN sequence)."),
+                             schemaObject({})));
+    }
+    {
+        QJsonObject props;
         props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("TSV log file path")));
         tools.append(toolDef(QStringLiteral("start_logging"),
                              QStringLiteral("Start appending captured traffic to a TSV log file."),
@@ -366,6 +668,28 @@ QJsonObject McpServer::makeToolsList() const
     tools.append(toolDef(QStringLiteral("stop_logging"),
                          QStringLiteral("Stop TSV session logging."),
                          schemaObject({})));
+    tools.append(toolDef(QStringLiteral("reset_stats"),
+                         QStringLiteral("Zero RX/TX counters and restart uptime (capture buffer is kept)."),
+                         schemaObject({})));
+    tools.append(toolDef(QStringLiteral("list_controller_widgets"),
+                         QStringLiteral("List the user's custom controller widgets (id, type, name, state)."),
+                         schemaObject({})));
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("id"), prop(QStringLiteral("string"), QStringLiteral("Widget id or name (case-insensitive)")));
+        props.insert(QStringLiteral("value"), prop(QStringLiteral("string"), QStringLiteral("Value: number for slider/spin, 0/1/true/false/on/off for toggles, text for lineedit")));
+        tools.append(toolDef(QStringLiteral("controller_invoke"),
+                             QStringLiteral("Invoke a custom controller widget as if the user operated it."),
+                             schemaObject(props, {QStringLiteral("id")})));
+    }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("Destination file path")));
+        props.insert(QStringLiteral("format"), prop(QStringLiteral("string"), QStringLiteral("csv|tsv (default: inferred from path suffix, else csv)")));
+        tools.append(toolDef(QStringLiteral("save_capture"),
+                             QStringLiteral("Write the retained capture buffer to a CSV or TSV file."),
+                             schemaObject(props, {QStringLiteral("path")})));
+    }
 
     QJsonObject result;
     result.insert(QStringLiteral("tools"), tools);
@@ -377,6 +701,7 @@ QJsonObject McpServer::statusObject() const
     QJsonObject out;
     const bool open = m_session && m_session->isOpen();
     out.insert(QStringLiteral("connected"), open);
+    out.insert(QStringLiteral("version"), QStringLiteral(IOVIEW_VERSION));
     out.insert(QStringLiteral("uptimeMs"), m_session ? m_session->uptimeMs() : 0);
     out.insert(QStringLiteral("autoReconnect"), m_session ? m_session->autoReconnect() : false);
     out.insert(QStringLiteral("listening"), isListening());
@@ -495,8 +820,11 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         s.rts = args.value(QStringLiteral("rts")).toBool(false);
         m_session->setPort(PortFactory::createSerial(s));
         m_session->setAutoReconnect(args.value(QStringLiteral("autoReconnect")).toBool(true));
-        if (!m_session->connectPort())
-            return fail(QStringLiteral("Failed to open serial port %1.").arg(portName));
+        if (!m_session->connectPort()) {
+            const QString detail = m_session->port() ? m_session->port()->extraStatus() : QString();
+            return fail(detail.isEmpty() ? QStringLiteral("Failed to open serial port %1.").arg(portName)
+                                         : QStringLiteral("Failed to open serial port %1: %2").arg(portName, detail));
+        }
         QJsonObject out = statusObject();
         out.insert(QStringLiteral("accepted"), true);
         return out;
@@ -599,6 +927,18 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         return out;
     }
 
+    if (name == QStringLiteral("search_capture")) {
+        const QString pattern = args.value(QStringLiteral("pattern")).toString();
+        if (pattern.trimmed().isEmpty())
+            return fail(QStringLiteral("search_capture requires a non-empty pattern."));
+        const bool useRegex = args.value(QStringLiteral("regex")).toBool(false);
+        const bool caseSensitive = args.value(QStringLiteral("caseSensitive")).toBool(false);
+        const int limit = qBound(1, static_cast<int>(args.value(QStringLiteral("limit")).toDouble(50)), 1000);
+        if (useRegex && !makePatternRegex(pattern, caseSensitive).isValid())
+            return fail(QStringLiteral("Invalid regex: %1").arg(makePatternRegex(pattern, caseSensitive).errorString()));
+        return searchCaptureObject(pattern, useRegex, caseSensitive, limit);
+    }
+
     if (name == QStringLiteral("clear_capture")) {
         m_session->clear();
         QJsonObject out;
@@ -613,6 +953,146 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         m_session->setAutoReconnect(args.value(QStringLiteral("enabled")).toBool());
         QJsonObject out;
         out.insert(QStringLiteral("autoReconnect"), m_session->autoReconnect());
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_set_dtr") || name == QStringLiteral("serial_set_rts")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        if (!args.contains(QStringLiteral("on")) || !args.value(QStringLiteral("on")).isBool())
+            return fail(QStringLiteral("%1 requires boolean on.").arg(name));
+        const bool on = args.value(QStringLiteral("on")).toBool();
+        const bool okLine = name == QStringLiteral("serial_set_dtr") ? serialPort->setDtr(on) : serialPort->setRts(on);
+        if (!okLine)
+            return fail(QStringLiteral("%1 failed (driver refused).").arg(name));
+        QJsonObject out;
+        out.insert(QStringLiteral("line"), name == QStringLiteral("serial_set_dtr") ? QStringLiteral("dtr") : QStringLiteral("rts"));
+        out.insert(QStringLiteral("on"), on);
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_send_break")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        const int ms = qBound(1, static_cast<int>(args.value(QStringLiteral("ms")).toDouble(250)), 1000);
+        if (!serialPort->sendBreak(ms))
+            return fail(QStringLiteral("serial_send_break failed (driver refused)."));
+        QJsonObject out;
+        out.insert(QStringLiteral("breakMs"), ms);
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_modem_lines")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        const SerialPortBackend::ModemLines lines = serialPort->modemLines();
+        QJsonObject out;
+        out.insert(QStringLiteral("cts"), lines.cts);
+        out.insert(QStringLiteral("dsr"), lines.dsr);
+        out.insert(QStringLiteral("dcd"), lines.dcd);
+        out.insert(QStringLiteral("ri"), lines.ri);
+        out.insert(QStringLiteral("valid"), lines.valid);
+        return out;
+    }
+
+    if (name == QStringLiteral("save_capture")) {
+        const QString path = args.value(QStringLiteral("path")).toString().trimmed();
+        if (path.isEmpty())
+            return fail(QStringLiteral("save_capture requires a file path."));
+        QString format = args.value(QStringLiteral("format")).toString().trimmed().toLower();
+        if (format.isEmpty())
+            format = path.endsWith(QStringLiteral(".tsv"), Qt::CaseInsensitive) ? QStringLiteral("tsv")
+                                                                                 : QStringLiteral("csv");
+        if (format != QStringLiteral("csv") && format != QStringLiteral("tsv"))
+            return fail(QStringLiteral("save_capture format must be csv or tsv."));
+        QString saveError;
+        const bool saved = format == QStringLiteral("csv") ? m_session->saveCaptureCsv(path, &saveError)
+                                                            : m_session->saveCaptureTsv(path, &saveError);
+        if (!saved)
+            return fail(saveError.isEmpty() ? QStringLiteral("Cannot write capture file.") : saveError);
+        QJsonObject out;
+        out.insert(QStringLiteral("saved"), true);
+        out.insert(QStringLiteral("path"), path);
+        out.insert(QStringLiteral("format"), format);
+        out.insert(QStringLiteral("entries"), m_session->bufferedEntries());
+        return out;
+    }
+
+    if (name == QStringLiteral("list_controller_widgets")) {
+        if (!m_controllerLister)
+            return fail(QStringLiteral("No controller is configured in the GUI."));
+        QJsonObject out;
+        out.insert(QStringLiteral("widgets"), m_controllerLister());
+        return out;
+    }
+
+    if (name == QStringLiteral("controller_invoke")) {
+        const QString id = args.value(QStringLiteral("id")).toString().trimmed();
+        if (id.isEmpty())
+            return fail(QStringLiteral("controller_invoke requires a widget id or name."));
+        if (!m_controllerInvoker)
+            return fail(QStringLiteral("No controller is configured in the GUI."));
+        const QString value = args.value(QStringLiteral("value")).toString();
+        QString invokeError;
+        if (!m_controllerInvoker(id, value, &invokeError))
+            return fail(invokeError.isEmpty() ? QStringLiteral("Controller widget invocation failed.") : invokeError);
+        QJsonObject out;
+        out.insert(QStringLiteral("invoked"), true);
+        out.insert(QStringLiteral("id"), id);
+        return out;
+    }
+
+    if (name == QStringLiteral("reset_stats")) {
+        m_session->resetStats();
+        QJsonObject out;
+        out.insert(QStringLiteral("reset"), true);
+        out.insert(QStringLiteral("stats"), statsObject());
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_esp32_boot") || name == QStringLiteral("serial_esp32_run")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        const bool boot = name == QStringLiteral("serial_esp32_boot");
+        // Canonical esptool auto-reset sequences (blocking ~200 ms total,
+        // like serial_send_break). Re-check openness between steps: the
+        // cable may have been yanked mid-sequence.
+        bool ok = true;
+        auto step = [&serialPort, &ok](bool dtr) {
+            ok = serialPort->setDtr(dtr) && ok;
+        };
+        if (boot) {
+            step(false); // GPIO0 = HIGH (idle)
+            ok = serialPort->setRts(true) && ok; // EN = LOW (hold reset)
+            QThread::msleep(100);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            step(true); // GPIO0 = LOW (sampled on reset release -> download)
+            ok = serialPort->setRts(false) && ok; // EN = HIGH (boot)
+            QThread::msleep(50);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            step(false); // release GPIO0 for the flasher
+        } else {
+            step(false); // GPIO0 = HIGH (normal boot from flash)
+            QThread::msleep(50);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            ok = serialPort->setRts(true) && ok; // EN = LOW (hold reset)
+            QThread::msleep(100);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            ok = serialPort->setRts(false) && ok; // EN = HIGH (run firmware)
+        }
+        if (!ok)
+            return fail(QStringLiteral("ESP32 sequence failed (driver refused)."));
+        QJsonObject out;
+        out.insert(QStringLiteral("mode"), boot ? QStringLiteral("boot") : QStringLiteral("run"));
+        out.insert(QStringLiteral("ok"), true);
         return out;
     }
 
@@ -663,6 +1143,12 @@ void McpServer::onSocketReadyRead(QTcpSocket *socket)
 
 void McpServer::onSocketDisconnected(QTcpSocket *socket)
 {
+    for (int i = m_pendingWaits.size() - 1; i >= 0; --i) {
+        if (m_pendingWaits.at(i).socket == socket)
+            m_pendingWaits.removeAt(i);
+    }
+    if (m_pendingWaits.isEmpty())
+        m_waitTimer.stop();
     m_buffers.remove(socket);
     socket->deleteLater();
 }
@@ -705,6 +1191,7 @@ void McpServer::processBuffer(QTcpSocket *socket)
         return; // body incomplete
 
     const QByteArray body = buffer.mid(static_cast<int>(bodyStart), static_cast<int>(contentLength));
+    buffer.remove(0, static_cast<int>(bodyStart + contentLength)); // consumed (deferred waits keep the socket open)
 
     if (method == QStringLiteral("GET") && path == QStringLiteral("/health")) {
         respond(socket, QStringLiteral("200 OK"),
@@ -717,35 +1204,16 @@ void McpServer::processBuffer(QTcpSocket *socket)
         return;
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
-    if (parseError.error != QJsonParseError::NoError || document.isNull()) {
-        respond(socket, QStringLiteral("200 OK"),
-                QJsonDocument(rpcError(QJsonValue::Null, -32700, QStringLiteral("Parse error"))).toJson(QJsonDocument::Compact));
-        return;
-    }
-
-    if (document.isArray()) {
-        QJsonArray responses;
-        for (const QJsonValue &value : document.array()) {
-            bool notification = false;
-            const QJsonObject response = handleSingle(value.toObject(), &notification);
-            if (!notification)
-                responses.append(response);
-        }
-        if (responses.isEmpty())
-            respond(socket, QStringLiteral("204 No Content"), QByteArray());
-        else
-            respond(socket, QStringLiteral("200 OK"), QJsonDocument(responses).toJson(QJsonDocument::Compact));
-        return;
-    }
-
-    bool notification = false;
-    const QJsonObject response = handleSingle(document.object(), &notification);
-    if (notification)
+    const QString responseLine = handleLine(QString::fromUtf8(body), socket);
+    bool deferredForSocket = false;
+    for (const PendingWait &w : m_pendingWaits)
+        if (w.socket == socket)
+            deferredForSocket = true;
+    if (!responseLine.isEmpty())
+        respond(socket, QStringLiteral("200 OK"), responseLine.toUtf8());
+    else if (!deferredForSocket)
         respond(socket, QStringLiteral("204 No Content"), QByteArray());
-    else
-        respond(socket, QStringLiteral("200 OK"), QJsonDocument(response).toJson(QJsonDocument::Compact));
+    // else: deferred wait_for_pattern — completed later by completePendingWaits().
 }
 
 void McpServer::respond(QTcpSocket *socket, const QString &status, const QByteArray &body)

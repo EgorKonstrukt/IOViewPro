@@ -18,7 +18,7 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
       - name: Build + test + deploy
         shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release
+        run: powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release -QtPrefix "$env:QT_ROOT_DIR"
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
         with:

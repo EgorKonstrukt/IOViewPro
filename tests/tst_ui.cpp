@@ -1,23 +1,32 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — offscreen widget tests for the UI layer.
 #include "core/Session.h"
+#include "core/SettingsStore.h"
 #include "ui/ConnectionPanel.h"
+#include "ui/ControllerPanel.h"
 #include "ui/IconLoader.h"
 #include "ui/MainWindow.h"
 #include "ui/MonitorView.h"
 #include "ui/SendPanel.h"
+#include "ui/StatsPanel.h"
 
 #include "FakePort.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QTextCursor>
 #include <QSpinBox>
+#include <QDial>
+#include <QSignalSpy>
+#include <QSlider>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 
 using namespace ioview;
@@ -75,8 +84,13 @@ private slots:
     void monitorHexOffsetsArePerEntry();
     void monitorRxTxToggles();
     void monitorFindForwardBackwardAndWrap();
+    void monitorRelativeTimestamps();
+    void sendPanelHistoryNavigation();
     void sendPanelEncodesHexAndAscii();
     void sendPanelLoopRepeats();
+    void sendPanelFileTransferStreamsAndCancels();
+    void statsPanelResetCounters();
+    void controllerPanelBuildsAndSends();
     void connectionPanelRoundTripAndConnectedState();
     void iconsLoadFromResources();
     void mainWindowStartupOptions();
@@ -92,6 +106,20 @@ void TestUi::monitorRendersAndFilters()
 
     view.appendEntries({rx(QByteArray("Hello"))});
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("RX Hello")), 1000);
+
+    // RX/TX are colored per entry (green / blue char formats).
+    auto colorAt = [&text](const QString &needle) {
+        const int pos = text->toPlainText().indexOf(needle);
+        if (pos < 0)
+            return QColor();
+        QTextCursor cursor = text->textCursor();
+        cursor.setPosition(pos);
+        return cursor.charFormat().foreground().color();
+    };
+    QCOMPARE(colorAt(QStringLiteral("Hello")), QColor(QStringLiteral("#1fae5f")));
+    view.appendEntries({tx(QByteArray("outgoing"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("outgoing")), 1000);
+    QCOMPARE(colorAt(QStringLiteral("outgoing")), QColor(QStringLiteral("#2f8fe8")));
 
     // Plain-text filter hides rendering only.
     view.clearView();
@@ -143,6 +171,13 @@ void TestUi::monitorHexOffsetsArePerEntry()
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000004")), 1000);
     QVERIFY(text->toPlainText().contains(QStringLiteral("00000000")));
     QVERIFY(!text->toPlainText().contains(QStringLiteral("22")));
+
+    // Bytes-per-row is selectable (8/16/32/64) and drives the dump layout.
+    view.clearView();
+    view.setHexBytesPerRow(8);
+    QCOMPARE(view.hexBytesPerRow(), 8);
+    view.appendEntries({rx(QByteArray("ABCDEFGHIJ"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000008  49 4A")), 1000);
 }
 
 void TestUi::monitorRxTxToggles()
@@ -164,6 +199,32 @@ void TestUi::monitorRxTxToggles()
     QVERIFY(!text->toPlainText().contains(QStringLiteral("outgoing")));
     view.appendEntries({rx(QByteArray("incoming"))});
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("incoming")), 1000);
+
+    // Line wrap toggle switches the plain-text edit mode.
+    QVERIFY(view.lineWrap());
+    view.setLineWrap(false);
+    QVERIFY(!view.lineWrap());
+    QCOMPARE(text->lineWrapMode(), QPlainTextEdit::NoWrap);
+    view.setLineWrap(true);
+    QCOMPARE(text->lineWrapMode(), QPlainTextEdit::WidgetWidth);
+}
+
+void TestUi::statsPanelResetCounters()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("data"));
+    QVERIFY(session.rxBytes() > 0);
+
+    StatsPanel panel(&session);
+    QPushButton *reset = buttonWithText(&panel, QStringLiteral("Reset counters"));
+    QVERIFY(reset);
+    reset->click();
+    QCOMPARE(session.rxBytes(), qint64(0));
+    QCOMPARE(session.rxPackets(), qint64(0));
+    QCOMPARE(session.errors(), qint64(0));
 }
 
 void TestUi::monitorFindForwardBackwardAndWrap()
@@ -176,6 +237,12 @@ void TestUi::monitorFindForwardBackwardAndWrap()
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().count(QStringLiteral("alpha")) == 2, 1000);
 
     find->setText(QStringLiteral("alpha"));
+    // Match counter reflects the visible document.
+    QString foundText;
+    for (auto *label : view.findChildren<QLabel *>())
+        if (label->text().contains(QStringLiteral("found")))
+            foundText = label->text();
+    QCOMPARE(foundText, QStringLiteral("2 found"));
     QTest::keyClick(find, Qt::Key_Return);
     const int first = text->textCursor().position();
     QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
@@ -190,6 +257,24 @@ void TestUi::monitorFindForwardBackwardAndWrap()
     QTest::keyClick(find, Qt::Key_Return, Qt::ShiftModifier);
     QVERIFY(text->textCursor().position() != beforeBack);
     QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
+
+    // /regex/ search syntax, including the match counter.
+    find->setText(QStringLiteral("/alph+a/"));
+    QString regexCount;
+    for (auto *label : view.findChildren<QLabel *>())
+        if (label->text().contains(QStringLiteral("found")))
+            regexCount = label->text();
+    QCOMPARE(regexCount, QStringLiteral("2 found"));
+    QTest::keyClick(find, Qt::Key_Return);
+    QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
+
+    // Invalid regex is reported in the counter instead of searching.
+    find->setText(QStringLiteral("/[/"));
+    QString invalidText;
+    for (auto *label : view.findChildren<QLabel *>())
+        if (label->text() == QStringLiteral("invalid regex"))
+            invalidText = label->text();
+    QCOMPARE(invalidText, QStringLiteral("invalid regex"));
 }
 
 void TestUi::sendPanelLoopRepeats()
@@ -241,6 +326,48 @@ void TestUi::sendPanelEncodesHexAndAscii()
     QCOMPARE(port->written, QByteArray("HelloAB"));
 }
 
+void TestUi::sendPanelFileTransferStreamsAndCancels()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SendPanel panel(&session);
+
+    QByteArray content;
+    content.resize(10000);
+    for (int i = 0; i < content.size(); ++i)
+        content[i] = static_cast<char>(i % 251);
+    QTemporaryFile file;
+    QVERIFY(file.open());
+    QCOMPARE(file.write(content), qint64(content.size()));
+    file.close();
+
+    QSignalSpy finished(&panel, &SendPanel::fileTransferFinished);
+    QVERIFY(panel.startFileTransfer(file.fileName()));
+    QTRY_VERIFY_WITH_TIMEOUT(port->written.size() == content.size(), 5000);
+    QCOMPARE(port->written, content);
+    QTRY_VERIFY_WITH_TIMEOUT(finished.count() == 1, 2000);
+    QVERIFY(finished.first().at(0).toBool());
+    QVERIFY(!panel.isFileTransferActive());
+
+    // Cancel stops the stream and reports failure exactly once.
+    QTemporaryFile big;
+    QVERIFY(big.open());
+    QCOMPARE(big.write(QByteArray(5 * 1024 * 1024, 'y')), qint64(5 * 1024 * 1024));
+    big.close();
+    port->written.clear();
+    finished.clear();
+    QVERIFY(panel.startFileTransfer(big.fileName()));
+    panel.cancelFileTransfer();
+    QVERIFY(!panel.isFileTransferActive());
+    const int afterCancel = port->written.size();
+    QTest::qWait(200);
+    QCOMPARE(port->written.size(), afterCancel);
+    QCOMPARE(finished.count(), 1);
+    QVERIFY(!finished.first().at(0).toBool());
+}
+
 void TestUi::connectionPanelRoundTripAndConnectedState()
 {
     ConnectionPanel conn;
@@ -249,6 +376,15 @@ void TestUi::connectionPanelRoundTripAndConnectedState()
     const SerialSettings s = conn.serialSettings();
     QCOMPARE(s.portName, QStringLiteral("COM42"));
     QCOMPARE(s.baudRate, 921600);
+
+    // The port combo is editable: a not-yet-enumerated name can be typed in.
+    QComboBox *portBox = nullptr;
+    for (auto *cb : conn.findChildren<QComboBox *>())
+        if (cb->findData(QStringLiteral("COM42")) >= 0)
+            portBox = cb;
+    QVERIFY(portBox);
+    portBox->setCurrentText(QStringLiteral("COM55"));
+    QCOMPARE(conn.serialSettings().portName, QStringLiteral("COM55"));
 
     // Live line buttons are only usable while a serial connection is open.
     QPushButton *dtr = buttonWithText(&conn, QStringLiteral("DTR"));
@@ -295,6 +431,176 @@ void TestUi::mainWindowStartupOptions()
     QVERIFY2(logText.contains(QStringLiteral("# IOViewPro session log")),
              qPrintable(QStringLiteral("whileOpen=%1 afterClose=%2 content=%3")
                             .arg(sizeWhileOpen).arg(sizeAfterClose).arg(logText.left(120))));
+}
+
+void TestUi::controllerPanelBuildsAndSends()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+    QSettings(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro")).clear();
+
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SettingsStore store;
+    ControllerPanel panel(&session, &store);
+    QCOMPARE(panel.widgetCount(), 0);
+
+    ControllerWidget button;
+    button.id = QStringLiteral("t-button");
+    button.type = QStringLiteral("button");
+    button.name = QStringLiteral("PingBtn");
+    button.payload = QStringLiteral("PING");
+    button.ending = 1;
+    QVERIFY(panel.addWidget(button));
+    QCOMPARE(panel.widgetCount(), 1);
+
+    QPushButton *ping = buttonWithText(&panel, QStringLiteral("PingBtn"));
+    QVERIFY(ping);
+    ping->click();
+    QCOMPARE(port->written, QByteArray("PING\n"));
+
+    ControllerWidget slider;
+    slider.id = QStringLiteral("t-slider");
+    slider.type = QStringLiteral("slider");
+    slider.name = QStringLiteral("SpeedCtl");
+    slider.payload = QStringLiteral("SPEED=%v");
+    slider.ending = 0;
+    slider.minValue = 0;
+    slider.maxValue = 100;
+    slider.value = 50;
+    QVERIFY(panel.addWidget(slider));
+    auto *sliderWidget = panel.findChild<QSlider *>();
+    QVERIFY(sliderWidget);
+    sliderWidget->setValue(75);
+    emit sliderWidget->sliderReleased();
+    QCOMPARE(port->written, QByteArray("PING\nSPEED=75"));
+
+    ControllerWidget led;
+    led.id = QStringLiteral("t-led");
+    led.type = QStringLiteral("led");
+    led.name = QStringLiteral("ReadyLamp");
+    led.payload = QStringLiteral("ready");
+    QVERIFY(panel.addWidget(led));
+    panel.onEntries({rx(QByteArray("device ready"))});
+    QString ledStyle;
+    for (auto *label : panel.findChildren<QLabel *>())
+        if (label->text() == QStringLiteral("●"))
+            ledStyle = label->styleSheet();
+    QVERIFY(ledStyle.contains(QStringLiteral("#2fbf71")));
+
+    // Programmatic activation by name/id (the path MCP uses).
+    port->written.clear();
+    QVERIFY(panel.activateWidget(QStringLiteral("pingbtn"), QString()));
+    QCOMPARE(port->written, QByteArray("PING\n"));
+    port->written.clear();
+    QVERIFY(panel.activateWidget(QStringLiteral("t-slider"), QStringLiteral("33")));
+    QCOMPARE(port->written, QByteArray("SPEED=33"));
+    QString invokeError;
+    QVERIFY(!panel.activateWidget(QStringLiteral("no-such-widget"), QString(), &invokeError));
+    QVERIFY(!invokeError.isEmpty());
+    QVERIFY(!panel.activateWidget(QStringLiteral("t-led"), QString(), &invokeError));
+    QVERIFY(!invokeError.isEmpty());
+
+    // Spin boxes coalesce rapid steps into one settled-value command.
+    ControllerWidget spinW;
+    spinW.id = QStringLiteral("t-spin");
+    spinW.type = QStringLiteral("spin");
+    spinW.name = QStringLiteral("PosCtl");
+    spinW.payload = QStringLiteral("POS=%v");
+    spinW.ending = 0;
+    spinW.minValue = 0;
+    spinW.maxValue = 100;
+    QVERIFY(panel.addWidget(spinW));
+    auto *spinBox = panel.findChild<QSpinBox *>();
+    QVERIFY(spinBox);
+    port->written.clear();
+    spinBox->setValue(10);
+    spinBox->setValue(20);
+    spinBox->setValue(30);
+    QTRY_COMPARE_WITH_TIMEOUT(port->written, QByteArray("POS=30"), 2000);
+
+    // Knob (QDial) sends its settled value on release, like the slider.
+    ControllerWidget dial;
+    dial.id = QStringLiteral("t-dial");
+    dial.type = QStringLiteral("dial");
+    dial.name = QStringLiteral("VolCtl");
+    dial.payload = QStringLiteral("VOL=%v");
+    dial.ending = 0;
+    dial.minValue = 0;
+    dial.maxValue = 100;
+    dial.value = 50;
+    QVERIFY(panel.addWidget(dial));
+    auto *dialWidget = panel.findChild<QDial *>();
+    QVERIFY(dialWidget);
+    port->written.clear();
+    dialWidget->setValue(66);
+    emit dialWidget->sliderReleased();
+    QCOMPARE(port->written, QByteArray("VOL=66"));
+    port->written.clear();
+    QVERIFY(panel.activateWidget(QStringLiteral("t-dial"), QStringLiteral("20")));
+    QCOMPARE(port->written, QByteArray("VOL=20"));
+
+    // The layout persists through SettingsStore into a fresh panel instance.
+    SettingsStore reloaded;
+    QCOMPARE(reloaded.controllerWidgets().size(), 5);
+    ControllerPanel panel2(&session, &reloaded);
+    QCOMPARE(panel2.widgetCount(), 5);
+}
+
+void TestUi::monitorRelativeTimestamps()
+{
+    MonitorView view;
+    auto *text = view.findChild<QPlainTextEdit *>();
+    QVERIFY(text);
+    auto mk = [](qint64 offsetMs, const char *payload) {
+        TrafficEntry e;
+        e.direction = Direction::Rx;
+        e.payload = QByteArray(payload);
+        e.timestamp = QDateTime::fromString(QStringLiteral("2026-01-01T10:00:00.000"), Qt::ISODateWithMs).addMSecs(offsetMs);
+        return e;
+    };
+
+    view.setRelativeTimestamp(true);
+    QVERIFY(view.relativeTimestamp());
+    view.appendEntries({mk(0, "first"), mk(1500, "second")});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("[00:00:00.000] RX first")), 1000);
+    QVERIFY(text->toPlainText().contains(QStringLiteral("[00:00:01.500] RX second")));
+
+    view.setRelativeTimestamp(false);
+    view.appendEntries({mk(2000, "third")});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("[10:00:02.000] RX third")), 1000);
+}
+
+void TestUi::sendPanelHistoryNavigation()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SendPanel panel(&session);
+    QLineEdit *input = lineEditByPlaceholder(&panel, QStringLiteral("Type bytes"));
+    QPushButton *send = buttonWithText(&panel, QStringLiteral("Send"));
+    QVERIFY(input && send);
+
+    input->setText(QStringLiteral("first"));
+    send->click();
+    input->setText(QStringLiteral("second"));
+    send->click();
+
+    input->setText(QStringLiteral("draft"));
+    QTest::keyClick(input, Qt::Key_Up);
+    QCOMPARE(input->text(), QStringLiteral("second"));
+    QTest::keyClick(input, Qt::Key_Up);
+    QCOMPARE(input->text(), QStringLiteral("first"));
+    QTest::keyClick(input, Qt::Key_Down);
+    QCOMPARE(input->text(), QStringLiteral("second"));
+    // Past the newest entry the in-progress draft is restored.
+    QTest::keyClick(input, Qt::Key_Down);
+    QCOMPARE(input->text(), QStringLiteral("draft"));
 }
 
 QTEST_MAIN(TestUi)

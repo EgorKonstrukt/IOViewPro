@@ -204,5 +204,25 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: IOViewPro ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}
-          generate_release_notes: true
+          body: |
+            Professional low-level debugger for **serial/COM (USB-UART), USB inspection, TCP and UDP** — built for firmware and hardware engineers.
+
+            ## Downloads
+
+            | File | Platform |
+            |---|---|
+            | `IOViewPro-<version>-windows10-x64-portable.zip` | Windows 10+ (x64), Qt 6.8 / MSVC portable build |
+            | `IOViewPro-<version>-windows7-x64-portable.zip` | Windows 7 SP1 (x64) legacy build, Qt 5.15 / MinGW — for old PCs |
+            | `IOViewPro-<version>-linux-x64-portable.tar.gz` | Linux (x64): extract and run `./bin/IOViewPro` |
+
+            All archives are portable: unpack anywhere and run — no installation required.
+
+            ## Highlights
+
+            - **MCP server for LLM clients** — opt-in localhost HTTP (`--mcp`, 127.0.0.1:4721) or headless stdio (`--mcp-stdio`): status, port/USB enumeration, connect/disconnect, send text/hex, `wait_for_pattern`, `search_capture`, `save_capture`, serial line tools (DTR/RTS/BREAK, ESP32 BOOT/RUN sequences), statistics reset, logging and custom-controller invocation.
+            - **Custom controller builder** — compose your own control surface in the Controller dock (buttons, toggles, sliders, knobs, spin boxes, checkboxes, text senders, RX-watch LEDs) with editable command templates; the layout persists.
+            - **Windows 7 legacy build** (`-DIOVIEW_QT_VERSION=5`) for old PCs, alongside the modern Qt 6 build.
+            - Continuous hex dump across chunks, RX/TX coloring, regex find, relative timestamps, background file streaming with progress/cancel.
+
+            License: MPL-2.0. See `CHANGELOG.md` for the full change list and `docs/USER_GUIDE.md` for usage.
           files: dist/*

@@ -51,13 +51,18 @@ and IOViewPro re-attaches automatically.
 ## 2. Watch traffic
 
 - **Text** mode for line protocols (AT, NMEA, logs). **Hex dump** for binary
-  framing, **Mixed** for both.
-- **Timestamp** prefixes each rendered block with `HH:mm:ss.zzz`.
+  framing, **Mixed** for both. The row-width selector picks 8/16/32/64 bytes
+  per hex row (persisted).
+- RX traffic renders green, TX blue. The **Wrap** toggle switches between
+  wrapped lines and horizontal scrolling (persisted).
+- **Timestamp** prefixes each rendered block with `HH:mm:ss.zzz`; tick
+  **Relative** to show elapsed time since the first displayed entry instead.
 - **Filter** accepts plain text or `/regex/` (wrap in slashes). Filtering hides
   rendering only — capture and logging continue.
 - **Pause** freezes the view; **Clear** drops the ring buffer (log file keeps everything).
-- **Find** (`Ctrl+F`) searches the visible buffer; `Shift+Enter` in the find
-  box searches backwards.
+- **Find** (`Ctrl+F`) searches the visible buffer with a live match count;
+  `Shift+Enter` in the find box searches backwards. Wrap the needle in
+  slashes (`/regex/`) for a regular-expression search.
 
 ## 3. Transmit
 
@@ -66,7 +71,24 @@ and IOViewPro re-attaches automatically.
 - Pick the line ending (None/LF/CR/CRLF) — appended after encoding.
 - **Loop** re-sends every N ms (useful for polling a sensor).
 - **Macros**: 8 slots with names; double-click Send or use `Ctrl+1…8`.
-- **Send file** streams any file verbatim (firmware blobs, test vectors).
+- **Send file** streams any file verbatim (firmware blobs, test vectors) in
+  the background with progress in the status bar; click **Cancel send** (or
+  disconnect) to abort. The port list is editable — type a name such as
+  `COM99` when the adapter is not enumerated yet.
+
+## 3b. Build your own controller
+
+The **Controller** dock lets you assemble a small custom control surface
+from Qt widgets: push buttons, toggle buttons, sliders, knobs (dials),
+spin boxes, check boxes, text senders and LED indicators that light up when a chosen
+RX pattern arrives. Pick a type, press **Add**, then set its name and
+command template in the editor — `%v` is replaced by the widget value
+(`1`/`0` for toggles, the number for sliders/spins, the typed text for
+text senders), ASCII templates understand `\\r \\n \\t \\\\ \\xNN`, HEX
+templates accept `48 65…`. Each widget can be edited or deleted from its
+header, and the whole layout (including values) is saved automatically.
+LLM clients can operate the same widgets via MCP `list_controller_widgets`
+and `controller_invoke` (by id or case-insensitive name).
 
 ## 4. TCP / UDP
 
@@ -95,12 +117,30 @@ Enable **Tools → MCP server (127.0.0.1)** (or launch with `--mcp` /
 `--mcp-port 4721`). The status bar shows `MCP :<port>` while listening.
 The server is **off by default** and binds to loopback only.
 
+For MCP clients that launch servers over stdio, use the headless mode —
+no window appears, JSON-RPC lines go over stdin/stdout, and the process
+exits when stdin closes:
+
+```json
+{
+  "mcpServers": {
+    "ioviewpro": { "command": "IOViewPro.exe", "args": ["--mcp-stdio"] }
+  }
+}
+```
+
 Endpoint: `http://127.0.0.1:4721/mcp` (JSON-RPC 2.0 over HTTP POST:
 `initialize`, `ping`, `tools/list`, `tools/call`; `GET /health` returns
 status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `connect_serial`, `connect_tcp_client`, `connect_tcp_server`,
 `connect_udp`, `disconnect`, `send_text`, `send_hex`, `read_recent`,
-`clear_capture`, `set_auto_reconnect`, `start_logging`, `stop_logging`.
+`wait_for_pattern` (answers when matching traffic arrives or at timeout),
+`search_capture`, `save_capture`, `clear_capture`, `reset_stats`,
+`set_auto_reconnect`, `start_logging`,
+`stop_logging`, plus serial line control on an open serial port:
+`serial_set_dtr`, `serial_set_rts`, `serial_send_break`,
+`serial_modem_lines`, plus one-call ESP32 sequences `serial_esp32_boot`
+(ROM download mode) and `serial_esp32_run` (back to firmware).
 
 Example:
 

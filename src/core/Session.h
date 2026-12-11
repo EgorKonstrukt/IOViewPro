@@ -39,6 +39,8 @@ public:
     qint64 txPackets() const { return m_txPackets.load(); }
     qint64 errors() const { return m_errors.load(); }
     qint64 uptimeMs() const;
+    /// Zero all counters (and restart the uptime clock when connected).
+    void resetStats();
 
     TrafficBuffer &buffer() { return m_buffer; }
     /// Capture-state readouts for the statistics panel (thread-safe).

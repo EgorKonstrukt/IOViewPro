@@ -39,6 +39,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   absolute sequence numbers and the consumer advances by `firstIndex + size`.
 - SerialEnumerator: `ERROR_MORE_DATA` from `RegEnumValueW` no longer aborts the
   COM-port scan.
+- POSIX serial reader now reports device removal (EIO/ENXIO) and emits
+  `closed()` like the Windows path, so auto-reconnect works on Linux instead
+  of spinning silently on a dead descriptor.
+- TCP server broadcast prunes already-disconnected peers first.
 - HexCodec: `validateHex()` and `hexDigitCount()` skipped one hex digit after
   every `0x` prefix, so `validateHex("0x48")` disagreed with `parse("0x48")`.
 - Linux link failure: `SerialEnumerator::chipLabelFor()` was defined only
@@ -58,6 +62,48 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Relative timestamps in the monitor (elapsed since the first displayed
+  entry, persisted) and shell-style send-history navigation that restores
+  the in-progress draft.
+- Controller knob (QDial) widget type.
+- Serial writes now loop until every byte is accepted (partial writes at low
+  baud no longer silently drop the tail).
+- Controller spin boxes coalesce rapid steps (120 ms) into a single settled
+  command instead of flooding the device; MCP `get_status` now reports the
+  app version.
+- MCP `serial_esp32_boot` / `serial_esp32_run` tools: one-call ESP32/ESP8266
+  auto-reset sequences (verified against a real ESP8266 on COM26).
+- MCP controller tools: `list_controller_widgets` and `controller_invoke`
+  drive the user's custom Controller widgets by id or name from an LLM client.
+- Custom controller builder (**Controller** dock): compose your own control
+  surface from buttons, toggles, sliders, spin boxes, checkboxes, text
+  senders and RX-watch LEDs. Each widget has an editable command template
+  (`%v` = value, ASCII escapes or HEX, line ending), and the whole layout
+  persists across restarts.
+- Line-wrap toggle in the monitor (persisted), Reset counters button in
+  Statistics plus an MCP `reset_stats` tool; MCP serial-open failures now
+  include the backend error detail.
+- MCP `save_capture` tool (CSV/TSV from the ring buffer), regex find in the
+  monitor (`/pattern/` syntax with a live match count and invalid-regex
+  feedback), and Modbus RTU + GPS/NMEA serial presets.
+- MCP `wait_for_pattern`: deferred tool that answers when a matching entry
+  arrives (or at timeout), over both HTTP and stdio — no polling needed to
+  wait for a boot banner or a sensor line.
+- MCP serial line tools: `serial_set_dtr`, `serial_set_rts`,
+  `serial_send_break` and `serial_modem_lines` for acting on a connected
+  serial port (reset circuits, BREAK entry) from an LLM client. The find box
+  shows a live match count.
+- File sending is now asynchronous: time-sliced background streaming with
+  progress in the status bar and cancel (click "Cancel send", or on
+  disconnect) — the UI no longer freezes on large files at low baud rates.
+- MCP `search_capture` tool: find retained entries by text/hex pattern or
+  regular expression.
+- The serial port picker is editable, so a port that is not enumerated yet
+  can be typed in (e.g. Bluetooth SPP or a just-plugged bridge).
+- MCP stdio transport: `IOViewPro --mcp-stdio` runs headless (no window) and
+  serves JSON-RPC lines on stdin/stdout for standard MCP clients, exiting on
+  stdin EOF. MonitorView gained RX/TX coloring and a persisted hex
+  bytes-per-row selector (8/16/32/64).
 - Save capture as CSV/TSV from the ring buffer (File menu), independent of the
   filtered view; serial port entries carry full tooltips (description,
   hardware ID, chip label, VID:PID).

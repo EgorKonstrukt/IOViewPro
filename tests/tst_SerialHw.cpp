@@ -5,10 +5,12 @@
 // against a real device. IOVIEW_TEST_BAUD overrides 115200. The device just
 // has to emit bytes (any MCU log output); the test resets it via RTS and
 // checks that the reader thread delivers what the device prints.
+#include "core/McpServer.h"
 #include "core/Session.h"
 #include "io/SerialPortBackend.h"
 
 #include <QFile>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -78,6 +80,89 @@ private slots:
         QVERIFY(port.setRts(false));
         QVERIFY(port.sendBreak(50));
         port.close();
+    }
+
+    void mcpSerialLineToolsOnDevice()
+    {
+        Session session;
+        auto *port = new SerialPortBackend(settings());
+        session.setPort(port);
+        QVERIFY(session.connectPort());
+        McpServer server(&session);
+        auto call = [&server](int id, const QString &name, const QJsonObject &args) {
+            QJsonObject params;
+            params.insert(QStringLiteral("name"), name);
+            params.insert(QStringLiteral("arguments"), args);
+            QJsonObject req;
+            req.insert(QStringLiteral("jsonrpc"), QStringLiteral("2.0"));
+            req.insert(QStringLiteral("id"), id);
+            req.insert(QStringLiteral("method"), QStringLiteral("tools/call"));
+            req.insert(QStringLiteral("params"), params);
+            return server.handleRequest(req).value(QStringLiteral("result")).toObject();
+        };
+
+        QJsonObject dtrArgs;
+        dtrArgs.insert(QStringLiteral("on"), false);
+        const QJsonObject dtr = call(1, QStringLiteral("serial_set_dtr"), dtrArgs);
+        QVERIFY(!dtr.value(QStringLiteral("isError")).toBool());
+        QVERIFY(!dtr.value(QStringLiteral("structuredContent")).toObject().value(QStringLiteral("on")).toBool());
+
+        const QJsonObject lines = call(2, QStringLiteral("serial_modem_lines"), {});
+        QVERIFY(!lines.value(QStringLiteral("isError")).toBool());
+        QVERIFY(lines.value(QStringLiteral("structuredContent")).toObject().value(QStringLiteral("valid")).toBool());
+
+        QJsonObject breakArgs;
+        breakArgs.insert(QStringLiteral("ms"), 50);
+        const QJsonObject brk = call(3, QStringLiteral("serial_send_break"), breakArgs);
+        QVERIFY(!brk.value(QStringLiteral("isError")).toBool());
+
+        session.disconnectPort();
+    }
+
+    void largeSendDeliversAllBytes()
+    {
+        Session session;
+        auto *port = new SerialPortBackend(settings());
+        session.setPort(port);
+        QVERIFY(session.connectPort());
+        QByteArray payload;
+        payload.resize(16384);
+        for (int i = 0; i < payload.size(); ++i)
+            payload[i] = static_cast<char>(i % 251);
+        QVERIFY(session.send(payload));
+        QCOMPARE(session.txBytes(), qint64(payload.size()));
+        session.disconnectPort();
+    }
+
+    void mcpEsp32SequencesOnDevice()
+    {
+        Session session;
+        auto *port = new SerialPortBackend(settings());
+        session.setPort(port);
+        QVERIFY(session.connectPort());
+        McpServer server(&session);
+        auto call = [&server](int id, const QString &name) {
+            QJsonObject params;
+            params.insert(QStringLiteral("name"), name);
+            params.insert(QStringLiteral("arguments"), QJsonObject{});
+            QJsonObject req;
+            req.insert(QStringLiteral("jsonrpc"), QStringLiteral("2.0"));
+            req.insert(QStringLiteral("id"), id);
+            req.insert(QStringLiteral("method"), QStringLiteral("tools/call"));
+            req.insert(QStringLiteral("params"), params);
+            return server.handleRequest(req).value(QStringLiteral("result")).toObject();
+        };
+
+        // boot -> download mode, then run -> back to firmware (leave device sane).
+        const QJsonObject boot = call(1, QStringLiteral("serial_esp32_boot"));
+        QVERIFY(!boot.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(boot.value(QStringLiteral("structuredContent")).toObject().value(QStringLiteral("mode")).toString(),
+                 QStringLiteral("boot"));
+        const QJsonObject run = call(2, QStringLiteral("serial_esp32_run"));
+        QVERIFY(!run.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(run.value(QStringLiteral("structuredContent")).toObject().value(QStringLiteral("mode")).toString(),
+                 QStringLiteral("run"));
+        session.disconnectPort();
     }
 
     void autoReconnectsAfterUnexpectedClose()

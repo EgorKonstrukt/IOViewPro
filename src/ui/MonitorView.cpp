@@ -10,11 +10,13 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTimer>
@@ -38,10 +40,25 @@ MonitorView::MonitorView(QWidget *parent)
     connect(m_modeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &MonitorView::viewModeChanged);
     bar->addWidget(m_modeBox);
 
+    m_rowBox = new QComboBox(this);
+    m_rowBox->addItem(tr("16/row"), 16);
+    m_rowBox->addItem(tr("8/row"), 8);
+    m_rowBox->addItem(tr("32/row"), 32);
+    m_rowBox->addItem(tr("64/row"), 64);
+    m_rowBox->setToolTip(tr("Hex dump bytes per row"));
+    connect(m_rowBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
+            [this](int) { setHexBytesPerRow(m_rowBox->currentData().toInt()); });
+    bar->addWidget(m_rowBox);
+
     m_tsCheck = new QCheckBox(tr("Timestamp"), this);
     m_tsCheck->setChecked(true);
     connect(m_tsCheck, &QCheckBox::toggled, this, [this](bool on) { emit timestampToggled(on); });
     bar->addWidget(m_tsCheck);
+
+    m_relCheck = new QCheckBox(tr("Relative"), this);
+    m_relCheck->setToolTip(tr("Show elapsed time since the first displayed entry instead of wall-clock"));
+    connect(m_relCheck, &QCheckBox::toggled, this, [this](bool on) { setRelativeTimestamp(on); });
+    bar->addWidget(m_relCheck);
 
     m_rxCheck = new QCheckBox(QStringLiteral("RX"), this);
     m_rxCheck->setChecked(true);
@@ -57,10 +74,15 @@ MonitorView::MonitorView(QWidget *parent)
     bar->addWidget(m_filterEdit, 1);
 
     m_findEdit = new QLineEdit(this);
-    m_findEdit->setPlaceholderText(tr("Find… (Shift+Enter = back)"));
-    m_findEdit->setMaximumWidth(180);
+    m_findEdit->setPlaceholderText(tr("Find… (Shift+Enter = back, /regex/)"));
+    m_findEdit->setMaximumWidth(220);
     connect(m_findEdit, &QLineEdit::returnPressed, this, &MonitorView::onFindNext);
+    connect(m_findEdit, &QLineEdit::textChanged, this, [this](const QString &) { updateFindCount(); });
     bar->addWidget(m_findEdit);
+    m_findCount = new QLabel(this);
+    m_findCount->setMinimumWidth(64);
+    m_findCount->setStyleSheet(QStringLiteral("color: #848d97;"));
+    bar->addWidget(m_findCount);
     // Ctrl+F focuses the find box; Shift+Enter searches backwards.
     auto *findShortcut = new QShortcut(QKeySequence::Find, this);
     connect(findShortcut, &QShortcut::activated, this, [this] {
@@ -79,6 +101,13 @@ MonitorView::MonitorView(QWidget *parent)
         m_pauseBtn->setIcon(IconLoader::icon(on ? QStringLiteral("play") : QStringLiteral("pause")));
     });
     bar->addWidget(m_pauseBtn);
+
+    m_wrapBtn = new QPushButton(tr("Wrap"), this);
+    m_wrapBtn->setCheckable(true);
+    m_wrapBtn->setChecked(true);
+    m_wrapBtn->setToolTip(tr("Wrap long lines (off = horizontal scrolling)"));
+    connect(m_wrapBtn, &QPushButton::toggled, this, [this](bool on) { setLineWrap(on); });
+    bar->addWidget(m_wrapBtn);
     root->addLayout(bar);
 
     m_text = new QPlainTextEdit(this);
@@ -100,6 +129,10 @@ void MonitorView::appendEntries(const QVector<TrafficEntry> &entries)
 {
     if (entries.isEmpty())
         return;
+    if (!m_hasFirst) {
+        m_firstTimestamp = entries.first().timestamp;
+        m_hasFirst = true;
+    }
     m_pending += entries;
     // While paused the flush timer does not drain m_pending: cap it so a flood
     // cannot exhaust RAM (capture, ring buffer and log keep the authoritative data).
@@ -113,6 +146,37 @@ void MonitorView::clearView()
     m_pending.clear();
     m_text->clear();
     m_streamOffset = 0;
+    m_hasFirst = false;
+    updateFindCount();
+}
+
+void MonitorView::updateFindCount()
+{
+    if (!m_findCount || !m_findEdit)
+        return;
+    const QString needle = m_findEdit->text().trimmed();
+    if (needle.isEmpty()) {
+        m_findCount->clear();
+        return;
+    }
+    const QString plain = m_text->toPlainText();
+    const bool isRegex = needle.size() >= 2 && needle.startsWith(QChar(u'/')) && needle.endsWith(QChar(u'/'));
+    if (isRegex) {
+        const QRegularExpression re(needle.mid(1, needle.size() - 2), QRegularExpression::CaseInsensitiveOption);
+        if (!re.isValid()) {
+            m_findCount->setText(tr("invalid regex"));
+            return;
+        }
+        int count = 0;
+        QRegularExpressionMatchIterator it = re.globalMatch(plain);
+        while (it.hasNext()) {
+            it.next();
+            ++count;
+        }
+        m_findCount->setText(tr("%1 found").arg(count));
+        return;
+    }
+    m_findCount->setText(tr("%1 found").arg(plain.count(needle)));
 }
 
 void MonitorView::setPaused(bool paused)
@@ -140,6 +204,36 @@ void MonitorView::setViewMode(ViewMode mode)
     m_modeBox->setCurrentIndex(static_cast<int>(mode));
 }
 
+void MonitorView::setHexBytesPerRow(int bytes)
+{
+    const int valid = (bytes == 8 || bytes == 16 || bytes == 32 || bytes == 64) ? bytes : 16;
+    const bool changed = valid != m_bytesPerRow;
+    m_bytesPerRow = valid;
+    if (m_rowBox) {
+        const QSignalBlocker blocker(m_rowBox);
+        const int idx = m_rowBox->findData(valid);
+        if (idx >= 0)
+            m_rowBox->setCurrentIndex(idx);
+    }
+    if (changed)
+        emit hexBytesPerRowChanged(valid);
+}
+
+bool MonitorView::lineWrap() const
+{
+    return m_text->lineWrapMode() == QPlainTextEdit::WidgetWidth;
+}
+
+void MonitorView::setLineWrap(bool on)
+{
+    m_text->setLineWrapMode(on ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+    if (m_wrapBtn && m_wrapBtn->isChecked() != on) {
+        const QSignalBlocker blocker(m_wrapBtn);
+        m_wrapBtn->setChecked(on);
+    }
+    emit lineWrapToggled(on);
+}
+
 bool MonitorView::showTimestamp() const
 {
     return m_tsCheck->isChecked();
@@ -165,8 +259,18 @@ void MonitorView::onFlushTimeout()
     const bool txOn = m_txCheck->isChecked();
     const ViewMode mode = viewMode();
 
-    QString chunk;
-    chunk.reserve(batch.size() * 96);
+    // Rendered text is queued as direction-tagged segments so RX/TX coloring
+    // costs one char format per entry, not per byte.
+    struct Segment {
+        QString text;
+        Direction dir;
+    };
+    QVector<Segment> segments;
+    segments.reserve(batch.size());
+    auto pushSegment = [&segments](QString text, Direction dir) {
+        if (!text.isEmpty())
+            segments.push_back({std::move(text), dir});
+    };
 
     // Hex mode renders one continuous dump: consecutive entries of the same
     // direction share rows. A direction change or a hidden/filtered entry
@@ -177,7 +281,7 @@ void MonitorView::onFlushTimeout()
     auto flushCarry = [&] {
         if (carry.isEmpty())
             return;
-        chunk += HexCodec::toHexDump(carry, 16, carryOffset);
+        pushSegment(HexCodec::toHexDump(carry, m_bytesPerRow, carryOffset), carryDir);
         carryOffset += static_cast<quint64>(carry.size());
         carry.clear();
     };
@@ -199,34 +303,54 @@ void MonitorView::onFlushTimeout()
             if (carry.isEmpty()) {
                 carryDir = e.direction;
                 carryOffset = entryOffset;
-                if (m_tsCheck->isChecked())
-                    chunk += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
-                chunk += e.isRx() ? QStringLiteral("RX\n") : QStringLiteral("TX\n");
+                QString header;
+                header += timestampPrefix(e);
+                header += e.isRx() ? QStringLiteral("RX\n") : QStringLiteral("TX\n");
+                pushSegment(header, e.direction);
             }
             carry += e.payload;
-            while (carry.size() >= 16) {
-                chunk += HexCodec::toHexDump(carry.left(16), 16, carryOffset);
-                carryOffset += 16;
-                carry.remove(0, 16);
+            while (carry.size() >= m_bytesPerRow) {
+                pushSegment(HexCodec::toHexDump(carry.left(m_bytesPerRow), m_bytesPerRow, carryOffset), carryDir);
+                carryOffset += static_cast<quint64>(m_bytesPerRow);
+                carry.remove(0, m_bytesPerRow);
             }
             continue;
         }
 
         if (!visible)
             continue;
-        chunk += formatEntry(e, entryOffset);
+        pushSegment(formatEntry(e, entryOffset), e.direction);
     }
     if (mode == ViewMode::Hex)
         flushCarry();
-    if (chunk.isEmpty())
+    if (segments.isEmpty())
         return;
+
     const bool atBottom = autoScroll();
-    // Plain append keeps syntax-free fast path; color via extra formats is
-    // intentionally skipped for throughput (direction shown as prefix).
+    QTextCharFormat rxFormat;
+    rxFormat.setForeground(QColor(QStringLiteral("#1fae5f")));
+    QTextCharFormat txFormat;
+    txFormat.setForeground(QColor(QStringLiteral("#2f8fe8")));
     m_text->moveCursor(QTextCursor::End);
-    m_text->insertPlainText(chunk);
+    QTextCursor cursor = m_text->textCursor();
+    for (const Segment &seg : segments)
+        cursor.insertText(seg.text, seg.dir == Direction::Rx ? rxFormat : txFormat);
+    m_text->setTextCursor(cursor);
+    updateFindCount();
     if (atBottom)
         m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->maximum());
+}
+
+bool MonitorView::findText(const QString &needle, bool forward)
+{
+    const QString t = needle.trimmed();
+    if (t.size() >= 2 && t.startsWith(QChar(u'/')) && t.endsWith(QChar(u'/'))) {
+        const QRegularExpression re(t.mid(1, t.size() - 2), QRegularExpression::CaseInsensitiveOption);
+        if (!re.isValid())
+            return false;
+        return m_text->find(re, forward ? QTextDocument::FindFlags() : QTextDocument::FindBackward);
+    }
+    return forward ? m_text->find(needle) : m_text->find(needle, QTextDocument::FindBackward);
 }
 
 void MonitorView::onFindNext()
@@ -235,9 +359,9 @@ void MonitorView::onFindNext()
     if (needle.isEmpty())
         return;
     // Wrap to the top when the cursor is already at the end.
-    if (!m_text->find(needle)) {
+    if (!findText(needle, true)) {
         m_text->moveCursor(QTextCursor::Start);
-        m_text->find(needle);
+        findText(needle, true);
     }
 }
 
@@ -246,9 +370,9 @@ void MonitorView::onFindPrev()
     const QString needle = m_findEdit->text();
     if (needle.isEmpty())
         return;
-    if (!m_text->find(needle, QTextDocument::FindBackward)) {
+    if (!findText(needle, false)) {
         m_text->moveCursor(QTextCursor::End);
-        m_text->find(needle, QTextDocument::FindBackward);
+        findText(needle, false);
     }
 }
 
@@ -290,11 +414,40 @@ bool MonitorView::passesFilter(const TrafficEntry &e) const
         || HexCodec::toSpacedHex(e.payload).toLower().contains(m_filterLower);
 }
 
+void MonitorView::setRelativeTimestamp(bool on)
+{
+    m_relative = on;
+    if (m_relCheck && m_relCheck->isChecked() != on) {
+        const QSignalBlocker blocker(m_relCheck);
+        m_relCheck->setChecked(on);
+    }
+    emit relativeTimestampToggled(on);
+}
+
+QString MonitorView::timestampPrefix(const TrafficEntry &e) const
+{
+    if (!m_tsCheck->isChecked())
+        return {};
+    if (m_relative && m_hasFirst) {
+        qint64 ms = m_firstTimestamp.msecsTo(e.timestamp);
+        if (ms < 0)
+            ms = 0;
+        const qint64 hours = ms / 3600000;
+        const qint64 minutes = (ms / 60000) % 60;
+        const qint64 seconds = (ms / 1000) % 60;
+        const qint64 millis = ms % 1000;
+        return QStringLiteral("[%1:%2:%3.%4] ")
+            .arg(hours, 2, 10, QChar(u'0'))
+            .arg(minutes, 2, 10, QChar(u'0'))
+            .arg(seconds, 2, 10, QChar(u'0'))
+            .arg(millis, 3, 10, QChar(u'0'));
+    }
+    return QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+}
+
 QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) const
 {
-    QString out;
-    if (m_tsCheck->isChecked())
-        out += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+    QString out = timestampPrefix(e);
     out += e.isRx() ? QStringLiteral("RX ") : QStringLiteral("TX ");
     switch (viewMode()) {
     case ViewMode::Text:
@@ -304,7 +457,7 @@ QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) co
         break;
     case ViewMode::Hex:
         out += QStringLiteral("(%1 bytes)\n").arg(e.payload.size());
-        out += HexCodec::toHexDump(e.payload, 16, streamOffset);
+        out += HexCodec::toHexDump(e.payload, m_bytesPerRow, streamOffset);
         break;
     case ViewMode::Mixed:
         out += HexCodec::toMixed(e.payload);

@@ -12,6 +12,7 @@ class QTimer;
 namespace ioview {
 
 class ConnectionPanel;
+class ControllerPanel;
 class McpServer;
 class MonitorView;
 class SendPanel;
@@ -91,6 +92,7 @@ private:
     QAction *m_mcpAction = nullptr;
     QAction *m_themeAction = nullptr;
     ConnectionPanel *m_conn = nullptr;
+    ControllerPanel *m_controller = nullptr;
     MonitorView *m_monitor = nullptr;
     SendPanel *m_send = nullptr;
     StatsPanel *m_stats = nullptr;

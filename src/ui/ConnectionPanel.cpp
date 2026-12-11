@@ -73,14 +73,18 @@ PortType ConnectionPanel::currentType() const
 SerialSettings ConnectionPanel::serialSettings() const
 {
     SerialSettings s;
-    s.portName = m_portBox->currentData().toString();
-    if (s.portName.isEmpty()) {
-        // Guard against placeholder "(no ports found)" — extracting first word would give "(no" garbage
-        const QString text = m_portBox->currentText();
-        if (!text.startsWith(QChar(u'(')))  // placeholder indicator check
-            s.portName = text.section(QChar(u' '), 0, 0);
-        // else: placeholder detected, portName stays empty — PortFactory won't create garbage port
+    // The combo is editable: the visible text is authoritative. An exact item
+    // match resolves through its data; free text contributes its first word.
+    // The "(no ports found)" placeholder yields an empty name on purpose.
+    const QString typed = m_portBox->lineEdit() ? m_portBox->lineEdit()->text().trimmed()
+                                                : m_portBox->currentText().trimmed();
+    if (!typed.isEmpty() && !typed.startsWith(QChar(u'('))) {
+        const int idx = m_portBox->findText(typed);
+        s.portName = idx >= 0 ? m_portBox->itemData(idx).toString()
+                              : typed.section(QChar(u' '), 0, 0);
     }
+    if (s.portName.isEmpty())
+        s.portName = m_portBox->currentData().toString();
     s.baudRate = m_baudBox->currentText().toInt();
     s.dataBits = m_dataBox->currentData().toInt();
     s.parity = m_parityBox->currentData().toInt();
@@ -267,7 +271,10 @@ void ConnectionPanel::buildSerialPage()
         m_rtsBox->setChecked(p.rts);
     });
     m_portBox = new QComboBox(page);
-    m_portBox->setEditable(false);
+    // Editable so a port that is not enumerated right now (/Bluetooth SPP,
+    // just-plugged bridge) can still be typed in verbatim.
+    m_portBox->setEditable(true);
+    m_portBox->setToolTip(tr("Serial port — pick from the list or type a name (e.g. COM99)"));
     m_baudBox = new QComboBox(page);
     m_baudBox->setEditable(true);
     for (int b : {9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600})

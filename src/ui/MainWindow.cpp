@@ -9,6 +9,7 @@
 #include "io/PortFactory.h"
 #include "io/SerialPortBackend.h"
 #include "ui/ConnectionPanel.h"
+#include "ui/ControllerPanel.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
 #include "ui/MonitorView.h"
@@ -23,6 +24,8 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QIcon>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -50,7 +53,11 @@ MainWindow::MainWindow(QWidget *parent)
     setCentralWidget(m_monitor);
     connect(m_session, &Session::entriesReady, m_monitor, &MonitorView::appendEntries);
     connect(m_monitor, &MonitorView::viewModeChanged, this, [this](int m) { m_store->setViewMode(m); });
+    connect(m_monitor, &MonitorView::hexBytesPerRowChanged, this, [this](int b) { m_store->setHexBytesPerRow(b); });
     connect(m_monitor, &MonitorView::timestampToggled, this, [this](bool on) { m_store->setShowTimestamp(on); });
+    connect(m_monitor, &MonitorView::lineWrapToggled, this, [this](bool on) { m_store->setLineWrap(on); });
+    connect(m_monitor, &MonitorView::relativeTimestampToggled, this,
+            [this](bool on) { m_store->setRelativeTimestamp(on); });
 
     // -- docks -----------------------------------------------------------------
     m_conn = new ConnectionPanel(this);
@@ -76,6 +83,13 @@ MainWindow::MainWindow(QWidget *parent)
     sendDock->setWidget(m_send);
     addDockWidget(Qt::BottomDockWidgetArea, sendDock);
     connect(m_send, &SendPanel::transmitError, this, &MainWindow::onTransmitError);
+    connect(m_send, &SendPanel::fileTransferProgress, this, [this](qint64 sent, qint64 total) {
+        statusBar()->showMessage(tr("Sending file… %1 / %2 bytes").arg(sent).arg(total), 3000);
+    });
+    connect(m_send, &SendPanel::fileTransferFinished, this, [this](bool ok, qint64 sent) {
+        if (ok)
+            onStatusMessage(tr("File sent (%1 bytes).").arg(sent));
+    });
 
     m_stats = new StatsPanel(m_session, this);
     auto *statsDock = new QDockWidget(tr("Statistics"), this);
@@ -88,6 +102,30 @@ MainWindow::MainWindow(QWidget *parent)
     usbDock->setObjectName(QStringLiteral("dockUsb"));
     usbDock->setWidget(m_usb);
     addDockWidget(Qt::RightDockWidgetArea, usbDock);
+
+    m_controller = new ControllerPanel(m_session, m_store, this);
+    auto *controllerDock = new QDockWidget(tr("Controller"), this);
+    controllerDock->setObjectName(QStringLiteral("dockController"));
+    controllerDock->setWidget(m_controller);
+    addDockWidget(Qt::RightDockWidgetArea, controllerDock);
+    connect(m_controller, &ControllerPanel::transmitError, this, &MainWindow::onTransmitError);
+    connect(m_session, &Session::entriesReady, m_controller, &ControllerPanel::onEntries);
+    m_mcp->setControllerLister([this] {
+        QJsonArray arr;
+        for (const ControllerWidget &w : m_controller->widgets()) {
+            QJsonObject obj;
+            obj.insert(QStringLiteral("id"), w.id);
+            obj.insert(QStringLiteral("type"), w.type);
+            obj.insert(QStringLiteral("name"), w.name);
+            obj.insert(QStringLiteral("value"), w.value);
+            obj.insert(QStringLiteral("checked"), w.checked);
+            arr.append(obj);
+        }
+        return arr;
+    });
+    m_mcp->setControllerInvoker([this](const QString &id, const QString &value, QString *error) {
+        return m_controller->activateWidget(id, value, error);
+    });
 
     connect(m_session, &Session::connectionChanged, this, &MainWindow::onConnectionChanged);
     connect(m_session, &Session::statusMessage, this, &MainWindow::onStatusMessage);
@@ -108,6 +146,9 @@ void MainWindow::restoreAll()
     m_conn->loadFromStore(m_store->serial(), m_store->tcpClient(), m_store->tcpServer(),
                           m_store->udp(), m_store->lastPortType(), m_store->autoReconnect());
     m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
+    m_monitor->setHexBytesPerRow(m_store->hexBytesPerRow());
+    m_monitor->setLineWrap(m_store->lineWrap());
+    m_monitor->setRelativeTimestamp(m_store->relativeTimestamp());
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
     Application::applyTheme(m_store->darkTheme());

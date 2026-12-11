@@ -28,7 +28,10 @@ Qt modules required.
 - **Views**: Text / Hex dump / Mixed, per-line timestamps, RX/TX coloring,
   regex filter, find, throttled rendering (never blocks the port thread).
 - **Transmit**: ASCII / HEX, CR/LF suffixes, history, loop-send with interval,
-  8 macro slots, send file.
+  8 macro slots, background file streaming with progress/cancel.
+- **Custom controller**: build your own control surface in the Controller
+  dock — buttons, toggles, sliders, spin boxes, checkboxes, text senders
+  and RX-watch LEDs with editable command templates; layout persists.
 - **TCP client / TCP server / UDP**: full duplex, server shows client list.
 - **USB inspector**: VID/PID/serial/manufacturer tree (SetupAPI on Windows,
   sysfs on Linux). Raw bulk/interrupt transfers behind `IOVIEW_ENABLE_LIBUSB`.
@@ -36,7 +39,8 @@ Qt modules required.
 - **Tools**: CRC-8/16/32 + checksums, text⇄hex converter.
 - **MCP server**: opt-in localhost (127.0.0.1) Model Context Protocol endpoint
   for LLM clients — status, port/USB enumeration, connect/disconnect,
-  send text/hex, read recent capture, logging control.
+  send text/hex, read recent capture, logging control. Also available as a
+  headless stdio server (`IOViewPro --mcp-stdio`) for standard MCP clients.
 - **Icons**: [qlementine-icons](https://github.com/oclero/qlementine-icons)
   (see `assets/icons/README.md` + `tools/fetch-icons.*`).
 

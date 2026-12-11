@@ -193,12 +193,25 @@ qint64 SerialPortBackend::write(const QByteArray &data)
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_handle == INVALID_HANDLE_VALUE || !m_open.load())
             return -1;
-        DWORD n = 0;
-        if (!WriteFile(m_handle, data.constData(), static_cast<DWORD>(data.size()), &n, nullptr)) {
-            written = -1; // report after the lock is released
-        } else {
-            written = static_cast<qint64>(n);
+        // WriteFile may accept only part of the buffer when the per-call
+        // write timeout expires at low baud rates. Loop until everything is
+        // out (or no progress is possible) instead of silently dropping the
+        // tail; report after the lock is released.
+        qint64 total = 0;
+        bool failed = false;
+        while (total < data.size()) {
+            DWORD n = 0;
+            if (!WriteFile(m_handle, data.constData() + total, static_cast<DWORD>(data.size() - total), &n, nullptr)) {
+                failed = true;
+                break;
+            }
+            if (n == 0) {
+                failed = total == 0;
+                break;
+            }
+            total += n;
         }
+        written = (failed && total == 0) ? -1 : total;
     }
     if (written < 0) {
         fail(QCoreApplication::translate("Serial", "Write failed (device unplugged?)."));
@@ -476,13 +489,23 @@ qint64 SerialPortBackend::write(const QByteArray &data)
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_fd < 0 || !m_open.load())
             return -1;
-        const ssize_t n = ::write(m_fd, data.constData(), static_cast<size_t>(data.size()));
-        if (n < 0)
-            error = QString::fromLocal8Bit(strerror(errno));
-        else
-            written = n;
+        // Loop like the Windows path: partial writes must not drop the tail.
+        qint64 total = 0;
+        while (total < data.size()) {
+            const ssize_t n = ::write(m_fd, data.constData() + total, static_cast<size_t>(data.size() - total));
+            if (n < 0) {
+                if (errno == EINTR)
+                    continue;
+                error = QString::fromLocal8Bit(strerror(errno));
+                break;
+            }
+            if (n == 0)
+                break;
+            total += n;
+        }
+        written = total;
     }
-    if (!error.isEmpty()) {
+    if (written == 0 && !error.isEmpty()) {
         fail(QCoreApplication::translate("Serial", "Write failed: %1.").arg(error));
         return -1;
     }
@@ -552,12 +575,20 @@ void SerialPortBackend::readerLoop()
         if (fd < 0)
             break;
         const ssize_t n = ::read(fd, buf, sizeof(buf));
+        const int savedErrno = errno;
         if (m_stop.load())
             break;
-        if (n > 0)
+        if (n > 0) {
             emit bytesReceived(QByteArray(buf, static_cast<int>(n)), m_settings.portName);
-        else if (n < 0 && errno != EAGAIN)
-            QThread::msleep(10);
+        } else if (n < 0 && savedErrno != EINTR && savedErrno != EAGAIN) {
+            // EIO/ENXIO/EBADF: the device is gone. Mirror the Windows path —
+            // report and emit closed() so Session auto-reconnect can react,
+            // instead of spinning forever on a dead descriptor.
+            fail(QCoreApplication::translate("Serial", "Device removed."));
+            m_open.store(false);
+            emit closed();
+            return;
+        }
     }
 }
 

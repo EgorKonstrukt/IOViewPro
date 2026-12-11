@@ -103,6 +103,8 @@ QVector<SerialPreset> serialPresets()
         {QStringLiteral("STM32 Virtual COM"), 115200, 8, 0, 1, 0, true},
         {QStringLiteral("nRF52 (HWFC)"), 115200, 8, 0, 1, 1, true},
         {QStringLiteral("Generic 8-N-1"), 115200, 8, 0, 1, 0, true},
+        {QStringLiteral("Modbus RTU (9600 8E1)"), 9600, 8, 2, 1, 0, true, false},
+        {QStringLiteral("GPS / NMEA (4800 8N1)"), 4800, 8, 0, 1, 0, true, false},
     };
 }
 

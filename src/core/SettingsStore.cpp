@@ -2,6 +2,7 @@
 #include "core/SettingsStore.h"
 
 #include <QDebug>
+#include <QJsonDocument>
 
 namespace ioview {
 
@@ -164,6 +165,47 @@ bool SettingsStore::showTimestamp() const
 void SettingsStore::setShowTimestamp(bool on)
 {
     m_settings.setValue(QStringLiteral("v1/view/timestamp"), on);
+}
+int SettingsStore::hexBytesPerRow() const
+{
+    const int raw = m_settings.value(QStringLiteral("v1/view/hexBytesPerRow"), 16).toInt();
+    return (raw == 8 || raw == 16 || raw == 32 || raw == 64) ? raw : 16;
+}
+void SettingsStore::setHexBytesPerRow(int bytes)
+{
+    const int valid = (bytes == 8 || bytes == 16 || bytes == 32 || bytes == 64) ? bytes : 16;
+    m_settings.setValue(QStringLiteral("v1/view/hexBytesPerRow"), valid);
+}
+bool SettingsStore::lineWrap() const
+{
+    return m_settings.value(QStringLiteral("v1/view/lineWrap"), true).toBool();
+}
+void SettingsStore::setLineWrap(bool on)
+{
+    m_settings.setValue(QStringLiteral("v1/view/lineWrap"), on);
+}
+bool SettingsStore::relativeTimestamp() const
+{
+    return m_settings.value(QStringLiteral("v1/view/relativeTimestamp"), false).toBool();
+}
+void SettingsStore::setRelativeTimestamp(bool on)
+{
+    m_settings.setValue(QStringLiteral("v1/view/relativeTimestamp"), on);
+}
+
+QJsonArray SettingsStore::controllerWidgets() const
+{
+    const QByteArray raw = m_settings.value(QStringLiteral("v1/controller/widgets")).toByteArray();
+    if (raw.isEmpty())
+        return {};
+    const QJsonDocument doc = QJsonDocument::fromJson(raw);
+    return doc.isArray() ? doc.array() : QJsonArray{};
+}
+
+void SettingsStore::setControllerWidgets(const QJsonArray &widgets)
+{
+    m_settings.setValue(QStringLiteral("v1/controller/widgets"),
+                        QJsonDocument(widgets).toJson(QJsonDocument::Compact));
 }
 
 QVector<Macro> SettingsStore::macros() const

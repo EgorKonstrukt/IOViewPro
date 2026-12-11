@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — entry point. Minimal: bootstrap, restore theme, show MainWindow.
 #include "app/Application.h"
+#include "core/McpServer.h"
+#include "core/Session.h"
 #include "ui/MainWindow.h"
 
 #include <QCommandLineParser>
+#include <QCoreApplication>
 
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -51,7 +54,29 @@ void writeCliText(const QString &text, bool toError = false)
 
 int main(int argc, char *argv[])
 {
+    // Headless MCP stdio mode: no window, JSON-RPC lines on stdin/stdout.
+    // Detected before QApplication exists so it also works without a display.
+    // AttachConsole is skipped here: it would replace the inherited
+    // stdin/stdout pipe handles the MCP client gave us.
+    bool stdioMode = false;
+    for (int i = 1; i < argc; ++i) {
+        if (QString::fromLocal8Bit(argv[i]) == QStringLiteral("--mcp-stdio"))
+            stdioMode = true;
+    }
+    if (stdioMode) {
+        QCoreApplication core(argc, argv);
+        core.setOrganizationName(QStringLiteral("IOViewPro"));
+        core.setApplicationName(QStringLiteral("IOViewPro"));
+        core.setApplicationVersion(QStringLiteral(IOVIEW_VERSION));
+        ioview::Session session;
+        ioview::McpServer server(&session);
+        QObject::connect(&server, &ioview::McpServer::stdioClosed, &core, &QCoreApplication::quit);
+        server.startStdio();
+        return core.exec();
+    }
+
     attachParentConsole();
+
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     // Qt 6 enables HiDPI scaling by default; Qt 5 (Windows 7 legacy build)
     // needs it requested before QApplication is constructed.
@@ -91,7 +116,10 @@ int main(int argc, char *argv[])
         {QStringLiteral("mcp-port")},
         QStringLiteral("MCP server port on 127.0.0.1 (implies --mcp)."),
         QStringLiteral("port"));
-    parser.addOptions({portOpt, baudOpt, connectOpt, logOpt, mcpOpt, mcpPortOpt});
+    const QCommandLineOption mcpStdioOpt(
+        {QStringLiteral("mcp-stdio")},
+        QStringLiteral("Run headless: serve MCP JSON-RPC lines on stdin/stdout (no window)."));
+    parser.addOptions({portOpt, baudOpt, connectOpt, logOpt, mcpOpt, mcpPortOpt, mcpStdioOpt});
     // Handle help/version/errors as plain text. QCommandLineParser::process()
     // opens a modal message box when no console is attached, which hangs
     // scripted launches forever - and with stdout redirected the text is
