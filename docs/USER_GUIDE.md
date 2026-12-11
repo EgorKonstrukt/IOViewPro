@@ -118,7 +118,9 @@ status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `connect_serial`, `connect_tcp_client`, `connect_tcp_server`,
 `connect_udp`, `disconnect`, `send_text`, `send_hex`, `read_recent`,
 `search_capture`, `clear_capture`, `set_auto_reconnect`, `start_logging`,
-`stop_logging`.
+`stop_logging`, plus serial line control on an open serial port:
+`serial_set_dtr`, `serial_set_rts`, `serial_send_break`,
+`serial_modem_lines`.
 
 Example:
 

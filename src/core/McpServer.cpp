@@ -5,6 +5,7 @@
 #include "core/Session.h"
 #include "io/PortFactory.h"
 #include "io/SerialEnumerator.h"
+#include "io/SerialPortBackend.h"
 #include "io/UsbInfoProvider.h"
 #include "utils/HexCodec.h"
 #include "utils/Timestamp.h"
@@ -487,6 +488,26 @@ QJsonObject McpServer::makeToolsList() const
     }
     {
         QJsonObject props;
+        props.insert(QStringLiteral("on"), prop(QStringLiteral("boolean"), QStringLiteral("Line asserted (true) or deasserted (false)")));
+        tools.append(toolDef(QStringLiteral("serial_set_dtr"),
+                             QStringLiteral("Assert or drop DTR on the connected serial port (ESP/Arduino reset circuits)."),
+                             schemaObject(props, {QStringLiteral("on")})));
+        tools.append(toolDef(QStringLiteral("serial_set_rts"),
+                             QStringLiteral("Assert or drop RTS on the connected serial port."),
+                             schemaObject(props, {QStringLiteral("on")})));
+    }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("ms"), intProp(QStringLiteral("BREAK duration in milliseconds (max 1000: the call blocks the UI thread)"), 1, 1000, 250));
+        tools.append(toolDef(QStringLiteral("serial_send_break"),
+                             QStringLiteral("Assert BREAK on the connected serial port."),
+                             schemaObject(props)));
+        tools.append(toolDef(QStringLiteral("serial_modem_lines"),
+                             QStringLiteral("Read live modem input lines (CTS/DSR/DCD/RI) of the connected serial port."),
+                             schemaObject({})));
+    }
+    {
+        QJsonObject props;
         props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("TSV log file path")));
         tools.append(toolDef(QStringLiteral("start_logging"),
                              QStringLiteral("Start appending captured traffic to a TSV log file."),
@@ -789,6 +810,48 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         m_session->setAutoReconnect(args.value(QStringLiteral("enabled")).toBool());
         QJsonObject out;
         out.insert(QStringLiteral("autoReconnect"), m_session->autoReconnect());
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_set_dtr") || name == QStringLiteral("serial_set_rts")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        if (!args.contains(QStringLiteral("on")) || !args.value(QStringLiteral("on")).isBool())
+            return fail(QStringLiteral("%1 requires boolean on.").arg(name));
+        const bool on = args.value(QStringLiteral("on")).toBool();
+        const bool okLine = name == QStringLiteral("serial_set_dtr") ? serialPort->setDtr(on) : serialPort->setRts(on);
+        if (!okLine)
+            return fail(QStringLiteral("%1 failed (driver refused).").arg(name));
+        QJsonObject out;
+        out.insert(QStringLiteral("line"), name == QStringLiteral("serial_set_dtr") ? QStringLiteral("dtr") : QStringLiteral("rts"));
+        out.insert(QStringLiteral("on"), on);
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_send_break")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        const int ms = qBound(1, static_cast<int>(args.value(QStringLiteral("ms")).toDouble(250)), 1000);
+        if (!serialPort->sendBreak(ms))
+            return fail(QStringLiteral("serial_send_break failed (driver refused)."));
+        QJsonObject out;
+        out.insert(QStringLiteral("breakMs"), ms);
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_modem_lines")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        const SerialPortBackend::ModemLines lines = serialPort->modemLines();
+        QJsonObject out;
+        out.insert(QStringLiteral("cts"), lines.cts);
+        out.insert(QStringLiteral("dsr"), lines.dsr);
+        out.insert(QStringLiteral("dcd"), lines.dcd);
+        out.insert(QStringLiteral("ri"), lines.ri);
+        out.insert(QStringLiteral("valid"), lines.valid);
         return out;
     }
 

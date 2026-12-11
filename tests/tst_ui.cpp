@@ -12,6 +12,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFile>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -201,6 +202,12 @@ void TestUi::monitorFindForwardBackwardAndWrap()
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().count(QStringLiteral("alpha")) == 2, 1000);
 
     find->setText(QStringLiteral("alpha"));
+    // Match counter reflects the visible document.
+    QString foundText;
+    for (auto *label : view.findChildren<QLabel *>())
+        if (label->text().contains(QStringLiteral("found")))
+            foundText = label->text();
+    QCOMPARE(foundText, QStringLiteral("2 found"));
     QTest::keyClick(find, Qt::Key_Return);
     const int first = text->textCursor().position();
     QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));

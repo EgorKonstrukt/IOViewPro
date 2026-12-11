@@ -56,6 +56,15 @@ void TcpServerBackend::close()
 
 qint64 TcpServerBackend::write(const QByteArray &data)
 {
+    // Drop peers that already went away but whose disconnected() has not been
+    // delivered yet, so the count and the broadcast stay truthful.
+    for (int i = m_clients.size() - 1; i >= 0; --i) {
+        if (m_clients.at(i)->state() == QAbstractSocket::UnconnectedState) {
+            QTcpSocket *dead = m_clients.takeAt(i);
+            dead->disconnect(this);
+            dead->deleteLater();
+        }
+    }
     if (m_clients.isEmpty())
         return -1;
     qint64 total = 0;

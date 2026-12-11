@@ -10,6 +10,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -71,7 +72,12 @@ MonitorView::MonitorView(QWidget *parent)
     m_findEdit->setPlaceholderText(tr("Find… (Shift+Enter = back)"));
     m_findEdit->setMaximumWidth(180);
     connect(m_findEdit, &QLineEdit::returnPressed, this, &MonitorView::onFindNext);
+    connect(m_findEdit, &QLineEdit::textChanged, this, [this](const QString &) { updateFindCount(); });
     bar->addWidget(m_findEdit);
+    m_findCount = new QLabel(this);
+    m_findCount->setMinimumWidth(64);
+    m_findCount->setStyleSheet(QStringLiteral("color: #848d97;"));
+    bar->addWidget(m_findCount);
     // Ctrl+F focuses the find box; Shift+Enter searches backwards.
     auto *findShortcut = new QShortcut(QKeySequence::Find, this);
     connect(findShortcut, &QShortcut::activated, this, [this] {
@@ -124,6 +130,20 @@ void MonitorView::clearView()
     m_pending.clear();
     m_text->clear();
     m_streamOffset = 0;
+    updateFindCount();
+}
+
+void MonitorView::updateFindCount()
+{
+    if (!m_findCount || !m_findEdit)
+        return;
+    const QString needle = m_findEdit->text();
+    if (needle.isEmpty()) {
+        m_findCount->clear();
+        return;
+    }
+    const int count = m_text->toPlainText().count(needle);
+    m_findCount->setText(tr("%1 found").arg(count));
 }
 
 void MonitorView::setPaused(bool paused)
@@ -269,6 +289,7 @@ void MonitorView::onFlushTimeout()
     for (const Segment &seg : segments)
         cursor.insertText(seg.text, seg.dir == Direction::Rx ? rxFormat : txFormat);
     m_text->setTextCursor(cursor);
+    updateFindCount();
     if (atBottom)
         m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->maximum());
 }

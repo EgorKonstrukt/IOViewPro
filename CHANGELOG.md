@@ -39,6 +39,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   absolute sequence numbers and the consumer advances by `firstIndex + size`.
 - SerialEnumerator: `ERROR_MORE_DATA` from `RegEnumValueW` no longer aborts the
   COM-port scan.
+- POSIX serial reader now reports device removal (EIO/ENXIO) and emits
+  `closed()` like the Windows path, so auto-reconnect works on Linux instead
+  of spinning silently on a dead descriptor.
+- TCP server broadcast prunes already-disconnected peers first.
 - HexCodec: `validateHex()` and `hexDigitCount()` skipped one hex digit after
   every `0x` prefix, so `validateHex("0x48")` disagreed with `parse("0x48")`.
 - Linux link failure: `SerialEnumerator::chipLabelFor()` was defined only
@@ -58,6 +62,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- MCP serial line tools: `serial_set_dtr`, `serial_set_rts`,
+  `serial_send_break` and `serial_modem_lines` for acting on a connected
+  serial port (reset circuits, BREAK entry) from an LLM client. The find box
+  shows a live match count.
 - File sending is now asynchronous: time-sliced background streaming with
   progress in the status bar and cancel (click "Cancel send", or on
   disconnect) — the UI no longer freezes on large files at low baud rates.

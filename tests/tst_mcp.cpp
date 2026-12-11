@@ -82,6 +82,7 @@ private slots:
     void httpRoundTrip();
     void lineTransport();
     void searchCapture();
+    void serialLineToolsRequireSerialPort();
 };
 
 void TestMcp::initializeAndPing()
@@ -252,6 +253,32 @@ void TestMcp::searchCapture()
     badRegex.insert(QStringLiteral("regex"), true);
     const QJsonObject bad = server.handleRequest(toolCall(1, QStringLiteral("search_capture"), badRegex));
     QVERIFY(bad.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+}
+
+void TestMcp::serialLineToolsRequireSerialPort()
+{
+    Session session;
+    auto *port = new FakePort; // not a SerialPortBackend
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    McpServer server(&session);
+
+    QJsonObject dtrArgs;
+    dtrArgs.insert(QStringLiteral("on"), true);
+    const QJsonObject dtr = server.handleRequest(toolCall(1, QStringLiteral("serial_set_dtr"), dtrArgs));
+    QVERIFY(dtr.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+
+    const QJsonObject lines = server.handleRequest(toolCall(2, QStringLiteral("serial_modem_lines")));
+    QVERIFY(lines.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+
+    // ...and the tools are advertised.
+    const QJsonObject listed = server.handleRequest(request(3, QStringLiteral("tools/list")));
+    const QJsonArray tools = listed.value(QStringLiteral("result")).toObject().value(QStringLiteral("tools")).toArray();
+    QStringList names;
+    for (const QJsonValue &t : tools)
+        names.append(t.toObject().value(QStringLiteral("name")).toString());
+    QVERIFY(names.contains(QStringLiteral("serial_set_dtr")));
+    QVERIFY(names.contains(QStringLiteral("serial_modem_lines")));
 }
 
 QTEST_MAIN(TestMcp)

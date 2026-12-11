@@ -12,6 +12,7 @@
 
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 
@@ -59,6 +60,7 @@ private slots:
 private:
     QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
     bool passesFilter(const TrafficEntry &e) const;
+    void updateFindCount();
 
     QPlainTextEdit *m_text = nullptr;
     QComboBox *m_modeBox = nullptr;
@@ -68,6 +70,7 @@ private:
     QCheckBox *m_txCheck = nullptr;
     QLineEdit *m_filterEdit = nullptr;
     QLineEdit *m_findEdit = nullptr;
+    QLabel *m_findCount = nullptr;
     QPushButton *m_pauseBtn = nullptr;
     QTimer *m_flushTimer = nullptr;
 

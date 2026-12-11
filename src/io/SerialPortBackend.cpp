@@ -552,12 +552,20 @@ void SerialPortBackend::readerLoop()
         if (fd < 0)
             break;
         const ssize_t n = ::read(fd, buf, sizeof(buf));
+        const int savedErrno = errno;
         if (m_stop.load())
             break;
-        if (n > 0)
+        if (n > 0) {
             emit bytesReceived(QByteArray(buf, static_cast<int>(n)), m_settings.portName);
-        else if (n < 0 && errno != EAGAIN)
-            QThread::msleep(10);
+        } else if (n < 0 && savedErrno != EINTR && savedErrno != EAGAIN) {
+            // EIO/ENXIO/EBADF: the device is gone. Mirror the Windows path —
+            // report and emit closed() so Session auto-reconnect can react,
+            // instead of spinning forever on a dead descriptor.
+            fail(QCoreApplication::translate("Serial", "Device removed."));
+            m_open.store(false);
+            emit closed();
+            return;
+        }
     }
 }
 
