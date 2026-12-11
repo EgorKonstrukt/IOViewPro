@@ -41,6 +41,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   COM-port scan.
 - HexCodec: `validateHex()` and `hexDigitCount()` skipped one hex digit after
   every `0x` prefix, so `validateHex("0x48")` disagreed with `parse("0x48")`.
+- Linux link failure: `SerialEnumerator::chipLabelFor()` was defined only
+  inside the Windows branch while the POSIX enumerator calls it; it is now
+  defined for every OS (found by the first Linux CI build).
 - SendPanel: macro double-click handler was re-connected on every macro reload
   (duplicate sends); an empty macro now reports "Macro N is empty" instead of
   "Not connected".
