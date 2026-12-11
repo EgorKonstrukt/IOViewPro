@@ -11,8 +11,9 @@ namespace ioview {
 
 class Session;
 
-/// Compact statistics dock: totals, 1-second rates, session uptime, errors.
-/// Polls Session on a 500 ms timer — no per-byte signal traffic.
+/// Compact statistics dock: totals, rates, ring-buffer occupancy/drops,
+/// session uptime and errors. Polls Session on a 500 ms timer — no per-byte
+/// signal traffic.
 class StatsPanel : public QWidget {
     Q_OBJECT
 public:
@@ -29,6 +30,8 @@ private:
     QLabel *m_txLabel = nullptr;
     QLabel *m_rateLabel = nullptr;
     QLabel *m_pktLabel = nullptr;
+    QLabel *m_bufLabel = nullptr;  ///< Ring-buffer entries / bytes.
+    QLabel *m_dropLabel = nullptr; ///< Entries evicted by the ring bound.
     QLabel *m_errLabel = nullptr;
     QLabel *m_upLabel = nullptr;
     QTimer *m_timer = nullptr;

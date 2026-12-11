@@ -41,6 +41,10 @@ public:
     qint64 uptimeMs() const;
 
     TrafficBuffer &buffer() { return m_buffer; }
+    /// Capture-state readouts for the statistics panel (thread-safe).
+    qint64 bufferedEntries() const { return m_buffer.size(); }
+    qint64 bufferedBytes() const { return m_buffer.retainedBytes(); }
+    qint64 droppedEntries() const { return m_buffer.droppedCount(); }
 
     void setAutoReconnect(bool on) { m_autoReconnect = on; }
     bool autoReconnect() const { return m_autoReconnect; }

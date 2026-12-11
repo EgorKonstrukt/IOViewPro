@@ -19,14 +19,18 @@ StatsPanel::StatsPanel(Session *session, QWidget *parent)
     m_txLabel = new QLabel(QStringLiteral("—"), this);
     m_rateLabel = new QLabel(QStringLiteral("—"), this);
     m_pktLabel = new QLabel(QStringLiteral("—"), this);
+    m_bufLabel = new QLabel(QStringLiteral("—"), this);
+    m_dropLabel = new QLabel(QStringLiteral("—"), this);
     m_errLabel = new QLabel(QStringLiteral("—"), this);
     m_upLabel = new QLabel(QStringLiteral("—"), this);
-    for (QLabel *l : {m_rxLabel, m_txLabel, m_rateLabel, m_pktLabel, m_errLabel, m_upLabel})
+    for (QLabel *l : {m_rxLabel, m_txLabel, m_rateLabel, m_pktLabel, m_bufLabel, m_dropLabel, m_errLabel, m_upLabel})
         l->setTextInteractionFlags(Qt::TextSelectableByMouse);
     form->addRow(tr("Received"), m_rxLabel);
     form->addRow(tr("Sent"), m_txLabel);
     form->addRow(tr("Rate RX/TX"), m_rateLabel);
     form->addRow(tr("Packets RX/TX"), m_pktLabel);
+    form->addRow(tr("Buffered"), m_bufLabel);
+    form->addRow(tr("Dropped"), m_dropLabel);
     form->addRow(tr("Errors"), m_errLabel);
     form->addRow(tr("Uptime"), m_upLabel);
 
@@ -64,6 +68,9 @@ void StatsPanel::refresh()
     m_lastTx = tx;
     m_rateLabel->setText(tr("%1/s / %2/s").arg(humanBytes(rxRate), humanBytes(txRate)));
     m_pktLabel->setText(tr("%1 / %2").arg(m_session->rxPackets()).arg(m_session->txPackets()));
+    // Ring-buffer state: "Dropped" > 0 means the capture was lossy (oldest entries evicted).
+    m_bufLabel->setText(tr("%1 entries / %2").arg(m_session->bufferedEntries()).arg(humanBytes(m_session->bufferedBytes())));
+    m_dropLabel->setText(QString::number(m_session->droppedEntries()));
     m_errLabel->setText(QString::number(m_session->errors()));
     const qint64 up = m_session->uptimeMs() / 1000;
     m_upLabel->setText(m_session->isOpen() ? tr("%1:%2:%3").arg(up / 3600, 2, 10, QChar(u'0')).arg((up / 60) % 60, 2, 10, QChar(u'0')).arg(up % 60, 2, 10, QChar(u'0')) : tr("—"));

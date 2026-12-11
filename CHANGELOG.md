@@ -89,6 +89,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dark theme now defines the full palette (tooltip, placeholder, 3D frame and
   disabled roles) instead of a handful of colors.
 - `HexCodec::toHexDump` guards against a zero/negative row width.
+- MonitorView keeps the hex stream offset across view-mode switches (old text
+  stays visible, so restarting at 0 mislabeled new dumps), `setPaused()` syncs
+  the pause button, and the dead `appendHtmlChunk`/`m_autoScroll` hooks are gone.
+- The Statistics dock now shows ring-buffer occupancy (entries / bytes) and the
+  dropped-entry count, so a lossy capture is visible instead of silent.
 
 ## [1.1.0] — 2026-11-04
 

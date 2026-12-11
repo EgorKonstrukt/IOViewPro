@@ -35,7 +35,7 @@ public:
     void appendEntries(const QVector<TrafficEntry> &entries);
     void clearView();
     bool autoScroll() const;
-    void setPaused(bool paused) { m_paused = paused; }
+    void setPaused(bool paused);
     bool isPaused() const { return m_paused; }
     ViewMode viewMode() const;
     void setViewMode(ViewMode mode);
@@ -56,7 +56,6 @@ private slots:
 private:
     QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
     bool passesFilter(const TrafficEntry &e) const;
-    void appendHtmlChunk(const QString &text, bool isRx);
 
     QPlainTextEdit *m_text = nullptr;
     QComboBox *m_modeBox = nullptr;
@@ -71,7 +70,6 @@ private:
     QVector<TrafficEntry> m_pending;
     mutable quint64 m_streamOffset = 0;
     bool m_paused = false;
-    bool m_autoScroll = true;
     QString m_filterLower;
     bool m_filterIsRegex = false;
     QRegularExpression m_filterRe;

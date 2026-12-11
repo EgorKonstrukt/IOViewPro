@@ -33,10 +33,9 @@ MonitorView::MonitorView(QWidget *parent)
     m_modeBox = new QComboBox(this);
     m_modeBox->addItems({tr("Text"), tr("Hex dump"), tr("Mixed")});
     m_modeBox->setToolTip(tr("Rendering mode (does not affect capture or log)"));
-    connect(m_modeBox, &QComboBox::currentIndexChanged, this, [this](int i) {
-        m_streamOffset = 0;
-        emit viewModeChanged(i);
-    });
+    // The stream offset intentionally keeps counting across mode switches:
+    // old text stays in the view, so restarting at 0 would mislabel new dumps.
+    connect(m_modeBox, &QComboBox::currentIndexChanged, this, &MonitorView::viewModeChanged);
     bar->addWidget(m_modeBox);
 
     m_tsCheck = new QCheckBox(tr("Timestamp"), this);
@@ -114,6 +113,16 @@ void MonitorView::clearView()
     m_pending.clear();
     m_text->clear();
     m_streamOffset = 0;
+}
+
+void MonitorView::setPaused(bool paused)
+{
+    if (m_pauseBtn->isChecked() != paused) {
+        const QSignalBlocker blocker(m_pauseBtn);
+        m_pauseBtn->setChecked(paused);
+        m_pauseBtn->setIcon(IconLoader::icon(paused ? QStringLiteral("play") : QStringLiteral("pause")));
+    }
+    m_paused = paused;
 }
 
 bool MonitorView::autoScroll() const
@@ -264,14 +273,6 @@ QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) co
     // Stream offset is now advanced separately in onFlushTimeout for every entry (filtered or not),
     // so formatEntry no longer advances it — avoids double-counting rendered entries.
     return out;
-}
-
-void MonitorView::appendHtmlChunk(const QString &text, bool isRx)
-{
-    Q_UNUSED(text);
-    Q_UNUSED(isRx);
-    // Reserved: direction coloring via QTextCharFormat. Currently plain text is
-    // used for throughput; keep the hook for a future rich-text pass.
 }
 
 } // namespace ioview
