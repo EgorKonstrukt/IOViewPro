@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — offscreen widget tests for the UI layer.
 #include "core/Session.h"
 #include "ui/ConnectionPanel.h"

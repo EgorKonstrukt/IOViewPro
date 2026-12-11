@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — entry point. Minimal: bootstrap, restore theme, show MainWindow.
 #include "app/Application.h"
 #include "ui/MainWindow.h"

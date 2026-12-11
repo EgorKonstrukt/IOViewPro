@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — icon access: qlementine SVG bundle with QStyle fallback.
 //
 // Logical names (not file names) keep call sites stable while the artwork can

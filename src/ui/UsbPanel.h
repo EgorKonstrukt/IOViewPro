@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — UsbPanel: read-only USB device tree (no drivers needed).
 #pragma once
 

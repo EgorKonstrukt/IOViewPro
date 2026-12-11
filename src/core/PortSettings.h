@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — backend-agnostic connection settings (value types, QSettings-serializable).
 #pragma once
 

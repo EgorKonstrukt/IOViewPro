@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — native serial backend implementation.
 #include "io/SerialPortBackend.h"
 

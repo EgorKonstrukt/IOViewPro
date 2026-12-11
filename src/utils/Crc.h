@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — CRC / checksum toolbox (firmware framing verification).
 #pragma once
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MainWindow: docks, menus, session wiring, persistence.
 #pragma once
 

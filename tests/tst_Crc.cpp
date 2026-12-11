@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — CRC reference vectors (Modbus manual, IEEE 802.3 check value).
 #include "utils/Crc.h"
 

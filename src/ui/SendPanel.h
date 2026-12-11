@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — SendPanel: single-shot + loop + macro transmitter.
 #pragma once
 

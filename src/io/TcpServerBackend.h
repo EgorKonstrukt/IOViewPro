@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — TCP server transport (device connects to us; N clients multiplexed).
 #pragma once
 

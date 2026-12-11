@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — native serial backend (Win32 overlapped-free reader + POSIX termios).
 #pragma once
 

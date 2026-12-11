@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — PortSettings (de)serialisation for QSettings persistence.
 #include "core/PortSettings.h"
 

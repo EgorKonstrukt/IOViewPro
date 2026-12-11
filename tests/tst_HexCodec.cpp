@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — unit tests for HexCodec (ASCII/HEX edge cases from real MCU logs).
 #include "utils/HexCodec.h"
 

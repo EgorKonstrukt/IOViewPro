@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MainWindow implementation.
 #include "ui/MainWindow.h"
 
@@ -408,7 +408,7 @@ void MainWindow::onShowAbout()
         tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
            "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
            "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
-           "License: MIT.")
+           "License: MPL-2.0.")
             .arg(QStringLiteral(IOVIEW_VERSION)));
 }
 

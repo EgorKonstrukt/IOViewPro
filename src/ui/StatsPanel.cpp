@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 #include "ui/StatsPanel.h"
 
 #include "core/Session.h"

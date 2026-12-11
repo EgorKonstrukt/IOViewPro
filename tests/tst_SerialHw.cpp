@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — hardware-in-the-loop serial backend test.
 //
 // Skipped by default: set IOVIEW_TEST_PORT (e.g. COM26 or /dev/ttyUSB0) to run
