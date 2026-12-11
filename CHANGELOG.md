@@ -27,6 +27,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   absolute sequence numbers and the consumer advances by `firstIndex + size`.
 - SerialEnumerator: `ERROR_MORE_DATA` from `RegEnumValueW` no longer aborts the
   COM-port scan.
+- HexCodec: `validateHex()` and `hexDigitCount()` skipped one hex digit after
+  every `0x` prefix, so `validateHex("0x48")` disagreed with `parse("0x48")`.
 - SendPanel: macro double-click handler was re-connected on every macro reload
   (duplicate sends); an empty macro now reports "Macro N is empty" instead of
   "Not connected".
@@ -56,8 +58,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
   `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),
   `tst_network` (UDP round trip via IP literal and host name, TCP
-  client/server round trip) and extended `tst_buffer` (byte bound, absolute
-  sequences, concurrent append+snapshot anti-loss check).
+  client/server round trip), extended `tst_buffer` (byte bound, absolute
+  sequences, concurrent append+snapshot anti-loss check) and extended
+  `tst_hexcodec` (dump rows/offsets/width guard, mixed view, all escapes, and a
+  parse-vs-validate consistency property that caught the `0x` bug above).
 
 ### Changed
 - TCP client connects asynchronously: `open()` no longer blocks the GUI thread

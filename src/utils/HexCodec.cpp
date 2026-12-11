@@ -85,7 +85,7 @@ bool HexCodec::validateHex(const QString &text, QString *error)
         const QChar c = text.at(i);
         if (c == QChar(u'0') && i + 1 < text.size()
             && (text.at(i + 1) == QChar(u'x') || text.at(i + 1) == QChar(u'X'))) {
-            i += 2;
+            ++i; // skip 'x'; the for-loop increment skips the '0'
             hasPrefix = true;
             continue;
         }
@@ -120,7 +120,7 @@ int HexCodec::hexDigitCount(const QString &text)
         const QChar c = text.at(i);
         if (c == QChar(u'0') && i + 1 < text.size()
             && (text.at(i + 1) == QChar(u'x') || text.at(i + 1) == QChar(u'X'))) {
-            i += 2;
+            ++i; // skip 'x'; the for-loop increment skips the '0'
             continue;
         }
         if (isHexDigit(c))
