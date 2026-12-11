@@ -51,7 +51,9 @@ and IOViewPro re-attaches automatically.
 ## 2. Watch traffic
 
 - **Text** mode for line protocols (AT, NMEA, logs). **Hex dump** for binary
-  framing, **Mixed** for both.
+  framing, **Mixed** for both. The row-width selector picks 8/16/32/64 bytes
+  per hex row (persisted).
+- RX traffic renders green, TX blue.
 - **Timestamp** prefixes each rendered block with `HH:mm:ss.zzz`.
 - **Filter** accepts plain text or `/regex/` (wrap in slashes). Filtering hides
   rendering only — capture and logging continue.
@@ -94,6 +96,18 @@ driver) and is intentionally out of the default installer.
 Enable **Tools → MCP server (127.0.0.1)** (or launch with `--mcp` /
 `--mcp-port 4721`). The status bar shows `MCP :<port>` while listening.
 The server is **off by default** and binds to loopback only.
+
+For MCP clients that launch servers over stdio, use the headless mode —
+no window appears, JSON-RPC lines go over stdin/stdout, and the process
+exits when stdin closes:
+
+```json
+{
+  "mcpServers": {
+    "ioviewpro": { "command": "IOViewPro.exe", "args": ["--mcp-stdio"] }
+  }
+}
+```
 
 Endpoint: `http://127.0.0.1:4721/mcp` (JSON-RPC 2.0 over HTTP POST:
 `initialize`, `ping`, `tools/list`, `tools/call`; `GET /health` returns

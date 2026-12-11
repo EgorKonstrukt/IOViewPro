@@ -2,6 +2,7 @@
 // IOViewPro — unit tests for HexCodec (ASCII/HEX edge cases from real MCU logs).
 #include "utils/HexCodec.h"
 
+#include <QRandomGenerator>
 #include <QTest>
 
 using namespace ioview;
@@ -22,6 +23,7 @@ private slots:
     void parseAndValidateAgree_data();
     void parseAndValidateAgree();
     void emptyAndPrefixOnly();
+    void randomRoundTrip();
 };
 
 void TestHexCodec::parseSpaced()
@@ -149,6 +151,23 @@ void TestHexCodec::emptyAndPrefixOnly()
     const auto prefix = HexCodec::parse(QStringLiteral("0x"));
     QVERIFY(!prefix.ok);
     QVERIFY(prefix.errorPos > 0);
+}
+
+void TestHexCodec::randomRoundTrip()
+{
+    QRandomGenerator rng(42);
+    for (int iter = 0; iter < 200; ++iter) {
+        const int size = rng.bounded(65);
+        QByteArray raw;
+        raw.resize(size);
+        for (int i = 0; i < size; ++i)
+            raw[i] = static_cast<char>(rng.bounded(256));
+        const QString spaced = HexCodec::toSpacedHex(raw);
+        QVERIFY(HexCodec::validateHex(spaced));
+        QCOMPARE(HexCodec::parse(spaced).bytes, raw);
+        QCOMPARE(HexCodec::hexDigitCount(spaced), size * 2);
+        QCOMPARE(HexCodec::parse(HexCodec::toHex(raw, QChar(u','))).bytes, raw);
+    }
 }
 
 QTEST_MAIN(TestHexCodec)

@@ -139,14 +139,19 @@ void TestSettings::themeAndMcpDefaultsAndRoundTrip()
         QVERIFY(store.darkTheme());
         QVERIFY(!store.mcpEnabled());
         QCOMPARE(store.mcpPort(), quint16(4721));
+        QCOMPARE(store.hexBytesPerRow(), 16);
         store.setDarkTheme(false);
         store.setMcpEnabled(true);
         store.setMcpPort(14721);
+        store.setHexBytesPerRow(32);
     }
     SettingsStore reloaded;
     QVERIFY(!reloaded.darkTheme());
     QVERIFY(reloaded.mcpEnabled());
     QCOMPARE(reloaded.mcpPort(), quint16(14721));
+    QCOMPARE(reloaded.hexBytesPerRow(), 32);
+    reloaded.setHexBytesPerRow(7); // invalid widths fall back to 16
+    QCOMPARE(reloaded.hexBytesPerRow(), 16);
     reloaded.setMcpPort(0); // clamped back into the valid listen range
     QCOMPARE(reloaded.mcpPort(), quint16(1));
 }

@@ -14,6 +14,14 @@
 #include <QMap>
 #include <QTcpSocket>
 
+#include <cstdio>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#else
+#include <unistd.h>
+#endif
+
 namespace ioview {
 namespace {
 
@@ -135,6 +143,12 @@ McpServer::McpServer(Session *session, QObject *parent)
     connect(&m_server, &QTcpServer::newConnection, this, &McpServer::onNewConnection);
 }
 
+McpServer::~McpServer()
+{
+    stopStdio();
+    stop();
+}
+
 bool McpServer::start(quint16 requestedPort, QString *error)
 {
     if (m_server.isListening())
@@ -181,6 +195,110 @@ QJsonObject McpServer::handleRequest(const QJsonObject &request)
 {
     bool isNotification = false;
     return handleSingle(request, &isNotification);
+}
+
+QString McpServer::handleLine(const QString &line)
+{
+    const QString trimmed = line.trimmed();
+    if (trimmed.isEmpty())
+        return {};
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(trimmed.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || document.isNull())
+        return QString::fromUtf8(QJsonDocument(rpcError(QJsonValue::Null, -32700, QStringLiteral("Parse error")))
+                                      .toJson(QJsonDocument::Compact));
+
+    if (document.isArray()) {
+        QJsonArray responses;
+        for (const QJsonValue &value : document.array()) {
+            bool notification = false;
+            const QJsonObject response = handleSingle(value.toObject(), &notification);
+            if (!notification)
+                responses.append(response);
+        }
+        if (responses.isEmpty())
+            return {};
+        return QString::fromUtf8(QJsonDocument(responses).toJson(QJsonDocument::Compact));
+    }
+
+    bool notification = false;
+    const QJsonObject response = handleSingle(document.object(), &notification);
+    if (notification)
+        return {};
+    return QString::fromUtf8(QJsonDocument(response).toJson(QJsonDocument::Compact));
+}
+
+bool McpServer::startStdio()
+{
+    if (m_stdioThread.joinable())
+        return true;
+    m_stdioStop.store(false);
+    connect(this, &McpServer::stdioLineReceived, this, &McpServer::onStdioLine, Qt::QueuedConnection);
+    m_stdioThread = std::thread(&McpServer::stdioReaderLoop, this);
+    return true;
+}
+
+void McpServer::stopStdio()
+{
+    m_stdioStop.store(true);
+    if (m_stdioThread.joinable())
+        m_stdioThread.join();
+}
+
+void McpServer::stdioReaderLoop()
+{
+    QByteArray buffer;
+    char chunk[4096];
+    while (!m_stdioStop.load()) {
+        qint64 n = 0;
+#ifdef Q_OS_WIN
+        DWORD readBytes = 0;
+        const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        if (input == INVALID_HANDLE_VALUE || input == nullptr)
+            break;
+        if (!ReadFile(input, chunk, sizeof(chunk), &readBytes, nullptr) || readBytes == 0)
+            break;
+        n = static_cast<qint64>(readBytes);
+#else
+        n = ::read(STDIN_FILENO, chunk, sizeof(chunk));
+        if (n <= 0)
+            break;
+#endif
+        buffer.append(chunk, static_cast<qsizetype>(n));
+        int newline = -1;
+        while ((newline = buffer.indexOf('\n')) >= 0) {
+            const QString line = QString::fromUtf8(buffer.left(newline)).trimmed();
+            buffer.remove(0, newline + 1);
+            if (!line.isEmpty())
+                emit stdioLineReceived(line);
+        }
+        if (buffer.size() > kMaxRequestBytes)
+            buffer.clear();
+    }
+    emit stdioClosed();
+}
+
+void McpServer::onStdioLine(const QString &line)
+{
+    const QString response = handleLine(line);
+    if (!response.isEmpty())
+        writeStdioLine(response);
+}
+
+void McpServer::writeStdioLine(const QString &line)
+{
+    const QByteArray bytes = line.toUtf8() + '\n';
+#ifdef Q_OS_WIN
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (output != INVALID_HANDLE_VALUE && output != nullptr) {
+        DWORD written = 0;
+        if (WriteFile(output, bytes.constData(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+            && written == static_cast<DWORD>(bytes.size()))
+            return;
+    }
+#endif
+    std::fwrite(bytes.constData(), 1, static_cast<size_t>(bytes.size()), stdout);
+    std::fflush(stdout);
 }
 
 QJsonObject McpServer::handleSingle(const QJsonObject &request, bool *isNotification) const
@@ -717,35 +835,11 @@ void McpServer::processBuffer(QTcpSocket *socket)
         return;
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(body, &parseError);
-    if (parseError.error != QJsonParseError::NoError || document.isNull()) {
-        respond(socket, QStringLiteral("200 OK"),
-                QJsonDocument(rpcError(QJsonValue::Null, -32700, QStringLiteral("Parse error"))).toJson(QJsonDocument::Compact));
-        return;
-    }
-
-    if (document.isArray()) {
-        QJsonArray responses;
-        for (const QJsonValue &value : document.array()) {
-            bool notification = false;
-            const QJsonObject response = handleSingle(value.toObject(), &notification);
-            if (!notification)
-                responses.append(response);
-        }
-        if (responses.isEmpty())
-            respond(socket, QStringLiteral("204 No Content"), QByteArray());
-        else
-            respond(socket, QStringLiteral("200 OK"), QJsonDocument(responses).toJson(QJsonDocument::Compact));
-        return;
-    }
-
-    bool notification = false;
-    const QJsonObject response = handleSingle(document.object(), &notification);
-    if (notification)
+    const QString responseLine = handleLine(QString::fromUtf8(body));
+    if (responseLine.isEmpty())
         respond(socket, QStringLiteral("204 No Content"), QByteArray());
     else
-        respond(socket, QStringLiteral("200 OK"), QJsonDocument(response).toJson(QJsonDocument::Compact));
+        respond(socket, QStringLiteral("200 OK"), responseLine.toUtf8());
 }
 
 void McpServer::respond(QTcpSocket *socket, const QString &status, const QByteArray &body)

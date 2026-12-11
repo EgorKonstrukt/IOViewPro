@@ -80,6 +80,7 @@ private slots:
     void unknownToolIsError();
     void notificationHasNoResponse();
     void httpRoundTrip();
+    void lineTransport();
 };
 
 void TestMcp::initializeAndPing()
@@ -182,6 +183,33 @@ void TestMcp::httpRoundTrip()
 
     server.stop();
     QVERIFY(!server.isListening());
+}
+
+void TestMcp::lineTransport()
+{
+    Session session;
+    McpServer server(&session);
+
+    const QString ping = server.handleLine(QStringLiteral(R"({"jsonrpc":"2.0","id":5,"method":"ping"})"));
+    const QJsonObject pingObj = QJsonDocument::fromJson(ping.toUtf8()).object();
+    QCOMPARE(pingObj.value(QStringLiteral("id")).toInt(), 5);
+    QVERIFY(pingObj.contains(QStringLiteral("result")));
+
+    // Notifications and blank lines produce no output.
+    QVERIFY(server.handleLine(QStringLiteral(R"({"jsonrpc":"2.0","method":"notifications/initialized"})")).isEmpty());
+    QVERIFY(server.handleLine(QString()).isEmpty());
+
+    // Invalid JSON is a parse error, not silence.
+    const QString bad = server.handleLine(QStringLiteral("{not json"));
+    const QJsonObject badObj = QJsonDocument::fromJson(bad.toUtf8()).object();
+    QCOMPARE(badObj.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toInt(), -32700);
+
+    // Batches answer with an array (notifications omitted).
+    const QString batch = server.handleLine(
+        QStringLiteral(R"([{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"}])"));
+    const QJsonArray batchArr = QJsonDocument::fromJson(batch.toUtf8()).array();
+    QCOMPARE(batchArr.size(), 1);
+    QCOMPARE(batchArr.at(0).toObject().value(QStringLiteral("id")).toInt(), 1);
 }
 
 QTEST_MAIN(TestMcp)

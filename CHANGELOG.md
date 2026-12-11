@@ -58,6 +58,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- MCP stdio transport: `IOViewPro --mcp-stdio` runs headless (no window) and
+  serves JSON-RPC lines on stdin/stdout for standard MCP clients, exiting on
+  stdin EOF. MonitorView gained RX/TX coloring and a persisted hex
+  bytes-per-row selector (8/16/32/64).
 - Save capture as CSV/TSV from the ring buffer (File menu), independent of the
   filtered view; serial port entries carry full tooltips (description,
   hardware ID, chip label, VID:PID).

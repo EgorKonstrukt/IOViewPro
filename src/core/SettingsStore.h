@@ -57,6 +57,8 @@ public:
     void setViewMode(int m);
     bool showTimestamp() const;
     void setShowTimestamp(bool on);
+    int hexBytesPerRow() const;
+    void setHexBytesPerRow(int bytes);
 
     // -- macros --------------------------------------------------------------
     QVector<Macro> macros() const;
