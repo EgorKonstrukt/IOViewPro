@@ -4,6 +4,7 @@
 
 #include "core/PortSettings.h"
 
+#include <QJsonArray>
 #include <QSettings>
 #include <QStringList>
 
@@ -61,6 +62,10 @@ public:
     void setHexBytesPerRow(int bytes);
     bool lineWrap() const;
     void setLineWrap(bool on);
+
+    // -- custom controller widgets ----------------------------------------------
+    QJsonArray controllerWidgets() const;
+    void setControllerWidgets(const QJsonArray &widgets);
 
     // -- macros --------------------------------------------------------------
     QVector<Macro> macros() const;

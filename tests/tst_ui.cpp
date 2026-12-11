@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — offscreen widget tests for the UI layer.
 #include "core/Session.h"
+#include "core/SettingsStore.h"
 #include "ui/ConnectionPanel.h"
+#include "ui/ControllerPanel.h"
 #include "ui/IconLoader.h"
 #include "ui/MainWindow.h"
 #include "ui/MonitorView.h"
@@ -21,6 +23,7 @@
 #include <QTextCursor>
 #include <QSpinBox>
 #include <QSignalSpy>
+#include <QSlider>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
@@ -84,6 +87,7 @@ private slots:
     void sendPanelLoopRepeats();
     void sendPanelFileTransferStreamsAndCancels();
     void statsPanelResetCounters();
+    void controllerPanelBuildsAndSends();
     void connectionPanelRoundTripAndConnectedState();
     void iconsLoadFromResources();
     void mainWindowStartupOptions();
@@ -424,6 +428,72 @@ void TestUi::mainWindowStartupOptions()
     QVERIFY2(logText.contains(QStringLiteral("# IOViewPro session log")),
              qPrintable(QStringLiteral("whileOpen=%1 afterClose=%2 content=%3")
                             .arg(sizeWhileOpen).arg(sizeAfterClose).arg(logText.left(120))));
+}
+
+void TestUi::controllerPanelBuildsAndSends()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+    QSettings(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro")).clear();
+
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SettingsStore store;
+    ControllerPanel panel(&session, &store);
+    QCOMPARE(panel.widgetCount(), 0);
+
+    ControllerWidget button;
+    button.id = QStringLiteral("t-button");
+    button.type = QStringLiteral("button");
+    button.name = QStringLiteral("PingBtn");
+    button.payload = QStringLiteral("PING");
+    button.ending = 1;
+    QVERIFY(panel.addWidget(button));
+    QCOMPARE(panel.widgetCount(), 1);
+
+    QPushButton *ping = buttonWithText(&panel, QStringLiteral("PingBtn"));
+    QVERIFY(ping);
+    ping->click();
+    QCOMPARE(port->written, QByteArray("PING\n"));
+
+    ControllerWidget slider;
+    slider.id = QStringLiteral("t-slider");
+    slider.type = QStringLiteral("slider");
+    slider.name = QStringLiteral("SpeedCtl");
+    slider.payload = QStringLiteral("SPEED=%v");
+    slider.ending = 0;
+    slider.minValue = 0;
+    slider.maxValue = 100;
+    slider.value = 50;
+    QVERIFY(panel.addWidget(slider));
+    auto *sliderWidget = panel.findChild<QSlider *>();
+    QVERIFY(sliderWidget);
+    sliderWidget->setValue(75);
+    emit sliderWidget->sliderReleased();
+    QCOMPARE(port->written, QByteArray("PING\nSPEED=75"));
+
+    ControllerWidget led;
+    led.id = QStringLiteral("t-led");
+    led.type = QStringLiteral("led");
+    led.name = QStringLiteral("ReadyLamp");
+    led.payload = QStringLiteral("ready");
+    QVERIFY(panel.addWidget(led));
+    panel.onEntries({rx(QByteArray("device ready"))});
+    QString ledStyle;
+    for (auto *label : panel.findChildren<QLabel *>())
+        if (label->text() == QStringLiteral("●"))
+            ledStyle = label->styleSheet();
+    QVERIFY(ledStyle.contains(QStringLiteral("#2fbf71")));
+
+    // The layout persists through SettingsStore into a fresh panel instance.
+    SettingsStore reloaded;
+    QCOMPARE(reloaded.controllerWidgets().size(), 3);
+    ControllerPanel panel2(&session, &reloaded);
+    QCOMPARE(panel2.widgetCount(), 3);
 }
 
 QTEST_MAIN(TestUi)

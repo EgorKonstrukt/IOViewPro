@@ -28,7 +28,10 @@ Qt modules required.
 - **Views**: Text / Hex dump / Mixed, per-line timestamps, RX/TX coloring,
   regex filter, find, throttled rendering (never blocks the port thread).
 - **Transmit**: ASCII / HEX, CR/LF suffixes, history, loop-send with interval,
-  8 macro slots, send file.
+  8 macro slots, background file streaming with progress/cancel.
+- **Custom controller**: build your own control surface in the Controller
+  dock — buttons, toggles, sliders, spin boxes, checkboxes, text senders
+  and RX-watch LEDs with editable command templates; layout persists.
 - **TCP client / TCP server / UDP**: full duplex, server shows client list.
 - **USB inspector**: VID/PID/serial/manufacturer tree (SetupAPI on Windows,
   sysfs on Linux). Raw bulk/interrupt transfers behind `IOVIEW_ENABLE_LIBUSB`.

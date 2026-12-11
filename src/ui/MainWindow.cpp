@@ -9,6 +9,7 @@
 #include "io/PortFactory.h"
 #include "io/SerialPortBackend.h"
 #include "ui/ConnectionPanel.h"
+#include "ui/ControllerPanel.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
 #include "ui/MonitorView.h"
@@ -97,6 +98,14 @@ MainWindow::MainWindow(QWidget *parent)
     usbDock->setObjectName(QStringLiteral("dockUsb"));
     usbDock->setWidget(m_usb);
     addDockWidget(Qt::RightDockWidgetArea, usbDock);
+
+    m_controller = new ControllerPanel(m_session, m_store, this);
+    auto *controllerDock = new QDockWidget(tr("Controller"), this);
+    controllerDock->setObjectName(QStringLiteral("dockController"));
+    controllerDock->setWidget(m_controller);
+    addDockWidget(Qt::RightDockWidgetArea, controllerDock);
+    connect(m_controller, &ControllerPanel::transmitError, this, &MainWindow::onTransmitError);
+    connect(m_session, &Session::entriesReady, m_controller, &ControllerPanel::onEntries);
 
     connect(m_session, &Session::connectionChanged, this, &MainWindow::onConnectionChanged);
     connect(m_session, &Session::statusMessage, this, &MainWindow::onStatusMessage);

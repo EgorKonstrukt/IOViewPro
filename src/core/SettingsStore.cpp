@@ -2,6 +2,7 @@
 #include "core/SettingsStore.h"
 
 #include <QDebug>
+#include <QJsonDocument>
 
 namespace ioview {
 
@@ -182,6 +183,21 @@ bool SettingsStore::lineWrap() const
 void SettingsStore::setLineWrap(bool on)
 {
     m_settings.setValue(QStringLiteral("v1/view/lineWrap"), on);
+}
+
+QJsonArray SettingsStore::controllerWidgets() const
+{
+    const QByteArray raw = m_settings.value(QStringLiteral("v1/controller/widgets")).toByteArray();
+    if (raw.isEmpty())
+        return {};
+    const QJsonDocument doc = QJsonDocument::fromJson(raw);
+    return doc.isArray() ? doc.array() : QJsonArray{};
+}
+
+void SettingsStore::setControllerWidgets(const QJsonArray &widgets)
+{
+    m_settings.setValue(QStringLiteral("v1/controller/widgets"),
+                        QJsonDocument(widgets).toJson(QJsonDocument::Compact));
 }
 
 QVector<Macro> SettingsStore::macros() const

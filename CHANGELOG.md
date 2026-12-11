@@ -62,6 +62,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Custom controller builder (**Controller** dock): compose your own control
+  surface from buttons, toggles, sliders, spin boxes, checkboxes, text
+  senders and RX-watch LEDs. Each widget has an editable command template
+  (`%v` = value, ASCII escapes or HEX, line ending), and the whole layout
+  persists across restarts.
 - Line-wrap toggle in the monitor (persisted), Reset counters button in
   Statistics plus an MCP `reset_stats` tool; MCP serial-open failures now
   include the backend error detail.

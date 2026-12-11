@@ -75,6 +75,18 @@ and IOViewPro re-attaches automatically.
   disconnect) to abort. The port list is editable — type a name such as
   `COM99` when the adapter is not enumerated yet.
 
+## 3b. Build your own controller
+
+The **Controller** dock lets you assemble a small custom control surface
+from Qt widgets: push buttons, toggle buttons, sliders, spin boxes,
+check boxes, text senders and LED indicators that light up when a chosen
+RX pattern arrives. Pick a type, press **Add**, then set its name and
+command template in the editor — `%v` is replaced by the widget value
+(`1`/`0` for toggles, the number for sliders/spins, the typed text for
+text senders), ASCII templates understand `\\r \\n \\t \\\\ \\xNN`, HEX
+templates accept `48 65…`. Each widget can be edited or deleted from its
+header, and the whole layout (including values) is saved automatically.
+
 ## 4. TCP / UDP
 
 - **TCP client**: host + port, e.g. an ESP32 running a socket server.
