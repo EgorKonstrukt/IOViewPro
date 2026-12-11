@@ -55,6 +55,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- MCP server for LLM clients: opt-in localhost server (`--mcp`, `--mcp-port`,
+  Tools menu, persisted in settings) speaking JSON-RPC over HTTP at
+  `http://127.0.0.1:4721/mcp` with `get_status`, port/USB enumeration,
+  transport connect/disconnect, `send_text`, `send_hex`, `read_recent`,
+  capture clear, auto-reconnect toggle and TSV logging control. It is bound
+  to 127.0.0.1 only and disabled by default.
 - Command-line startup options: `--port <name>`, `--baud <rate>`, `--connect`
   and `--log <file>` (plus `--help`/`--version`), so a session can be scripted:
   `IOViewPro --port COM26 --baud 115200 --connect --log capture.tsv`.
@@ -88,6 +94,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - The window title shows the live port ("IOViewPro — COM26 @ 115200") while
   connected, and returns to "IOViewPro" when disconnected.
+- Windows 7 legacy build: `IOVIEW_QT_VERSION=5` builds the same sources
+  against Qt 5.15.2 (MinGW 8.1) for Windows 7 SP1 on old PCs; the modern
+  build remains Qt 6 / Windows 10+. `tools/build-windows.ps1` is fixed
+  (unclosed quotes in the CMake/VsDevCmd command lines and a single-result
+  array bug in Qt auto-detection made it fail before configuring).
 - `--help`, `--version` and option errors are written as text with exit codes
   0/0/2 instead of going through `QCommandLineParser::process()`, whose modal
   message box could block scripted launches forever. On Windows the app

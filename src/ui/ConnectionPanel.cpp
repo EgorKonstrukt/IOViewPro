@@ -27,7 +27,7 @@ ConnectionPanel::ConnectionPanel(QWidget *parent)
     auto *top = new QHBoxLayout();
     m_typeBox = new QComboBox(this);
     m_typeBox->addItems({tr("Serial / COM"), tr("TCP client"), tr("TCP server"), tr("UDP")});
-    connect(m_typeBox, &QComboBox::currentIndexChanged, this, [this](int i) { m_stack->setCurrentIndex(i); });
+    connect(m_typeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, [this](int i) { m_stack->setCurrentIndex(i); });
     m_refreshBtn = new QPushButton(this);
     m_refreshBtn->setIcon(IconLoader::icon(QStringLiteral("refresh")));
     m_refreshBtn->setToolTip(tr("Rescan serial ports"));
@@ -238,7 +238,7 @@ void ConnectionPanel::buildSerialPage()
     m_presetBox->setToolTip(tr("One-click line profile for known MCUs and bridges"));
     for (const SerialPreset &p : serialPresets())
         m_presetBox->addItem(p.name);
-    connect(m_presetBox, &QComboBox::currentIndexChanged, this, [this](int i) {
+    connect(m_presetBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, [this](int i) {
         const auto presets = serialPresets();
         if (i < 0 || i >= presets.size())
             return;

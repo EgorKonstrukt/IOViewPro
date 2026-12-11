@@ -5,12 +5,14 @@
 #include <QMainWindow>
 #include <QVector>
 
+class QAction;
 class QLabel;
 class QTimer;
 
 namespace ioview {
 
 class ConnectionPanel;
+class McpServer;
 class MonitorView;
 class SendPanel;
 class SerialPortBackend;
@@ -32,7 +34,13 @@ public:
 
     /// Apply command-line startup options (empty/false values are ignored):
     /// preselect a serial port, optionally connect and start logging at once.
-    void applyStartupOptions(const QString &portName, int baud, bool connectNow, const QString &logPath);
+    void applyStartupOptions(const QString &portName, int baud, bool connectNow, const QString &logPath,
+                             bool mcpOn = false, int mcpPort = 0);
+
+    /// Start/stop the localhost MCP server and persist the preference.
+    void setMcpEnabled(bool enabled);
+    bool mcpListening() const;
+    QString mcpEndpoint() const;
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -64,6 +72,7 @@ private:
     void restoreAll();
     void rebuildPortFromPanel();
     void startLoggingTo(const QString &path);
+    void updateMcpUi();
 
     /// One DTR/RTS state applied after `delayMs` before the next step.
     struct LineStep {
@@ -75,6 +84,8 @@ private:
 
     Session *m_session = nullptr;
     SettingsStore *m_store = nullptr;
+    McpServer *m_mcp = nullptr;
+    QAction *m_mcpAction = nullptr;
     ConnectionPanel *m_conn = nullptr;
     MonitorView *m_monitor = nullptr;
     SendPanel *m_send = nullptr;
@@ -84,6 +95,7 @@ private:
     QLabel *m_statusText = nullptr;
     QLabel *m_statusStats = nullptr;
     QLabel *m_logLabel = nullptr; ///< Persistent "● REC <file>" while logging.
+    QLabel *m_mcpLabel = nullptr; ///< Persistent "MCP :4721" while the MCP server listens.
     QTimer *m_modemTimer = nullptr;
     QTimer *m_espTimer = nullptr; ///< Drives the non-blocking ESP32 reset sequences.
     QVector<LineStep> m_espSteps;

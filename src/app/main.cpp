@@ -78,7 +78,14 @@ int main(int argc, char *argv[])
         {QStringLiteral("l"), QStringLiteral("log")},
         QStringLiteral("Start TSV session logging to this file."),
         QStringLiteral("file"));
-    parser.addOptions({portOpt, baudOpt, connectOpt, logOpt});
+    const QCommandLineOption mcpOpt(
+        {QStringLiteral("mcp")},
+        QStringLiteral("Start the localhost MCP server for LLM clients."));
+    const QCommandLineOption mcpPortOpt(
+        {QStringLiteral("mcp-port")},
+        QStringLiteral("MCP server port on 127.0.0.1 (implies --mcp)."),
+        QStringLiteral("port"));
+    parser.addOptions({portOpt, baudOpt, connectOpt, logOpt, mcpOpt, mcpPortOpt});
     // Handle help/version/errors as plain text. QCommandLineParser::process()
     // opens a modal message box when no console is attached, which hangs
     // scripted launches forever - and with stdout redirected the text is
@@ -98,7 +105,9 @@ int main(int argc, char *argv[])
 
     ioview::MainWindow window;
     window.applyStartupOptions(parser.value(portOpt), parser.value(baudOpt).toInt(),
-                               parser.isSet(connectOpt), parser.value(logOpt));
+                               parser.isSet(connectOpt), parser.value(logOpt),
+                               parser.isSet(mcpOpt) || parser.isSet(mcpPortOpt),
+                               parser.value(mcpPortOpt).toInt());
     window.show();
     return app.exec();
 }

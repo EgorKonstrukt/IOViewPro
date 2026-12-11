@@ -118,6 +118,26 @@ void SettingsStore::setAutoReconnect(bool on)
     m_settings.setValue(QStringLiteral("v1/conn/autoReconnect"), on);
 }
 
+bool SettingsStore::mcpEnabled() const
+{
+    return m_settings.value(QStringLiteral("v1/mcp/enabled"), false).toBool();
+}
+void SettingsStore::setMcpEnabled(bool on)
+{
+    m_settings.setValue(QStringLiteral("v1/mcp/enabled"), on);
+    m_settings.sync();
+}
+quint16 SettingsStore::mcpPort() const
+{
+    const int raw = m_settings.value(QStringLiteral("v1/mcp/port"), 4721).toInt();
+    return static_cast<quint16>(qBound(1, raw, 65535));
+}
+void SettingsStore::setMcpPort(quint16 port)
+{
+    m_settings.setValue(QStringLiteral("v1/mcp/port"), static_cast<int>(qBound(1, static_cast<int>(port), 65535)));
+    m_settings.sync();
+}
+
 int SettingsStore::viewMode() const
 {
     // Clamp to valid range {0,1,2} to prevent invalid modes reaching UI
