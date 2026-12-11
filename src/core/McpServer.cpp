@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMap>
+#include <QRegularExpression>
 #include <QTcpSocket>
 
 #include <cstdio>
@@ -464,6 +465,16 @@ QJsonObject McpServer::makeToolsList() const
                              QStringLiteral("Return the most recent captured traffic entries (oldest first)."),
                              schemaObject(props)));
     }
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("pattern"), prop(QStringLiteral("string"), QStringLiteral("Text or hex pattern to search for in captured entries")));
+        props.insert(QStringLiteral("regex"), prop(QStringLiteral("boolean"), QStringLiteral("Treat pattern as a regular expression")));
+        props.insert(QStringLiteral("caseSensitive"), prop(QStringLiteral("boolean"), QStringLiteral("Case-sensitive matching (default false)")));
+        props.insert(QStringLiteral("limit"), intProp(QStringLiteral("Maximum matches to return"), 1, 1000, 50));
+        tools.append(toolDef(QStringLiteral("search_capture"),
+                             QStringLiteral("Search retained capture entries by text or hex pattern; returns matching entries."),
+                             schemaObject(props, {QStringLiteral("pattern")})));
+    }
     tools.append(toolDef(QStringLiteral("clear_capture"),
                          QStringLiteral("Drop all retained capture entries (the log file is unaffected)."),
                          schemaObject({})));
@@ -714,6 +725,53 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         out.insert(QStringLiteral("firstIndex"), snap.firstIndex);
         out.insert(QStringLiteral("count"), entries.size());
         out.insert(QStringLiteral("entries"), entries);
+        return out;
+    }
+
+    if (name == QStringLiteral("search_capture")) {
+        const QString pattern = args.value(QStringLiteral("pattern")).toString();
+        if (pattern.trimmed().isEmpty())
+            return fail(QStringLiteral("search_capture requires a non-empty pattern."));
+        const bool useRegex = args.value(QStringLiteral("regex")).toBool(false);
+        const bool caseSensitive = args.value(QStringLiteral("caseSensitive")).toBool(false);
+        const int limit = qBound(1, static_cast<int>(args.value(QStringLiteral("limit")).toDouble(50)), 1000);
+        QRegularExpression re;
+        if (useRegex) {
+            re = QRegularExpression(pattern, caseSensitive ? QRegularExpression::NoPatternOption
+                                                           : QRegularExpression::CaseInsensitiveOption);
+            if (!re.isValid())
+                return fail(QStringLiteral("Invalid regex: %1").arg(re.errorString()));
+        }
+        const QString needle = caseSensitive ? pattern : pattern.toLower();
+        const TrafficBuffer::AbsoluteSnapshot snap = m_session->buffer().snapshotFrom(0);
+        QJsonArray matches;
+        qint64 total = 0;
+        for (qsizetype i = 0; i < snap.entries.size(); ++i) {
+            const TrafficEntry &e = snap.entries.at(static_cast<int>(i));
+            const QString text = QString::fromLatin1(e.payload);
+            const QString hex = HexCodec::toSpacedHex(e.payload);
+            bool hit = false;
+            if (useRegex) {
+                hit = text.contains(re) || hex.contains(re);
+            } else if (caseSensitive) {
+                hit = text.contains(pattern) || hex.contains(pattern);
+            } else {
+                hit = text.toLower().contains(needle) || hex.toLower().contains(needle);
+            }
+            if (!hit)
+                continue;
+            ++total;
+            if (matches.size() < limit) {
+                QJsonObject obj = entryToJson(e);
+                obj.insert(QStringLiteral("index"), snap.firstIndex + i);
+                matches.append(obj);
+            }
+        }
+        QJsonObject out;
+        out.insert(QStringLiteral("pattern"), pattern);
+        out.insert(QStringLiteral("totalMatches"), total);
+        out.insert(QStringLiteral("truncated"), total > limit);
+        out.insert(QStringLiteral("matches"), matches);
         return out;
     }
 

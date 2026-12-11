@@ -77,6 +77,13 @@ MainWindow::MainWindow(QWidget *parent)
     sendDock->setWidget(m_send);
     addDockWidget(Qt::BottomDockWidgetArea, sendDock);
     connect(m_send, &SendPanel::transmitError, this, &MainWindow::onTransmitError);
+    connect(m_send, &SendPanel::fileTransferProgress, this, [this](qint64 sent, qint64 total) {
+        statusBar()->showMessage(tr("Sending file… %1 / %2 bytes").arg(sent).arg(total), 3000);
+    });
+    connect(m_send, &SendPanel::fileTransferFinished, this, [this](bool ok, qint64 sent) {
+        if (ok)
+            onStatusMessage(tr("File sent (%1 bytes).").arg(sent));
+    });
 
     m_stats = new StatsPanel(m_session, this);
     auto *statsDock = new QDockWidget(tr("Statistics"), this);

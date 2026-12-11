@@ -81,6 +81,7 @@ private slots:
     void notificationHasNoResponse();
     void httpRoundTrip();
     void lineTransport();
+    void searchCapture();
 };
 
 void TestMcp::initializeAndPing()
@@ -210,6 +211,47 @@ void TestMcp::lineTransport()
     const QJsonArray batchArr = QJsonDocument::fromJson(batch.toUtf8()).array();
     QCOMPARE(batchArr.size(), 1);
     QCOMPARE(batchArr.at(0).toObject().value(QStringLiteral("id")).toInt(), 1);
+}
+
+void TestMcp::searchCapture()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("hello world"));
+    QVERIFY(session.send(QByteArray("AB")));
+    McpServer server(&session);
+
+    auto search = [&server](const QJsonObject &args) {
+        return structuredOf(server.handleRequest(toolCall(1, QStringLiteral("search_capture"), args)));
+    };
+
+    QJsonObject byText;
+    byText.insert(QStringLiteral("pattern"), QStringLiteral("ELL")); // case-insensitive by default
+    const QJsonObject textHit = search(byText);
+    QCOMPARE(textHit.value(QStringLiteral("totalMatches")).toInt(), 1);
+    QCOMPARE(textHit.value(QStringLiteral("matches")).toArray().at(0).toObject().value(QStringLiteral("text")).toString(),
+             QStringLiteral("hello world"));
+
+    QJsonObject byRegex;
+    byRegex.insert(QStringLiteral("pattern"), QStringLiteral("h.*o"));
+    byRegex.insert(QStringLiteral("regex"), true);
+    QCOMPARE(search(byRegex).value(QStringLiteral("totalMatches")).toInt(), 1);
+
+    QJsonObject byHex;
+    byHex.insert(QStringLiteral("pattern"), QStringLiteral("41 42"));
+    const QJsonObject hexHit = search(byHex);
+    QCOMPARE(hexHit.value(QStringLiteral("totalMatches")).toInt(), 1);
+    QCOMPARE(hexHit.value(QStringLiteral("matches")).toArray().at(0).toObject().value(QStringLiteral("direction")).toString(),
+             QStringLiteral("tx"));
+
+    // Invalid regex is reported as a tool error, not a crash or silence.
+    QJsonObject badRegex;
+    badRegex.insert(QStringLiteral("pattern"), QStringLiteral("["));
+    badRegex.insert(QStringLiteral("regex"), true);
+    const QJsonObject bad = server.handleRequest(toolCall(1, QStringLiteral("search_capture"), badRegex));
+    QVERIFY(bad.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
 }
 
 QTEST_MAIN(TestMcp)

@@ -18,7 +18,9 @@
 #include <QSettings>
 #include <QTextCursor>
 #include <QSpinBox>
+#include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTest>
 
 using namespace ioview;
@@ -78,6 +80,7 @@ private slots:
     void monitorFindForwardBackwardAndWrap();
     void sendPanelEncodesHexAndAscii();
     void sendPanelLoopRepeats();
+    void sendPanelFileTransferStreamsAndCancels();
     void connectionPanelRoundTripAndConnectedState();
     void iconsLoadFromResources();
     void mainWindowStartupOptions();
@@ -263,6 +266,48 @@ void TestUi::sendPanelEncodesHexAndAscii()
     QCOMPARE(port->written, QByteArray("HelloAB"));
 }
 
+void TestUi::sendPanelFileTransferStreamsAndCancels()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SendPanel panel(&session);
+
+    QByteArray content;
+    content.resize(10000);
+    for (int i = 0; i < content.size(); ++i)
+        content[i] = static_cast<char>(i % 251);
+    QTemporaryFile file;
+    QVERIFY(file.open());
+    QCOMPARE(file.write(content), qint64(content.size()));
+    file.close();
+
+    QSignalSpy finished(&panel, &SendPanel::fileTransferFinished);
+    QVERIFY(panel.startFileTransfer(file.fileName()));
+    QTRY_VERIFY_WITH_TIMEOUT(port->written.size() == content.size(), 5000);
+    QCOMPARE(port->written, content);
+    QTRY_VERIFY_WITH_TIMEOUT(finished.count() == 1, 2000);
+    QVERIFY(finished.first().at(0).toBool());
+    QVERIFY(!panel.isFileTransferActive());
+
+    // Cancel stops the stream and reports failure exactly once.
+    QTemporaryFile big;
+    QVERIFY(big.open());
+    QCOMPARE(big.write(QByteArray(5 * 1024 * 1024, 'y')), qint64(5 * 1024 * 1024));
+    big.close();
+    port->written.clear();
+    finished.clear();
+    QVERIFY(panel.startFileTransfer(big.fileName()));
+    panel.cancelFileTransfer();
+    QVERIFY(!panel.isFileTransferActive());
+    const int afterCancel = port->written.size();
+    QTest::qWait(200);
+    QCOMPARE(port->written.size(), afterCancel);
+    QCOMPARE(finished.count(), 1);
+    QVERIFY(!finished.first().at(0).toBool());
+}
+
 void TestUi::connectionPanelRoundTripAndConnectedState()
 {
     ConnectionPanel conn;
@@ -271,6 +316,15 @@ void TestUi::connectionPanelRoundTripAndConnectedState()
     const SerialSettings s = conn.serialSettings();
     QCOMPARE(s.portName, QStringLiteral("COM42"));
     QCOMPARE(s.baudRate, 921600);
+
+    // The port combo is editable: a not-yet-enumerated name can be typed in.
+    QComboBox *portBox = nullptr;
+    for (auto *cb : conn.findChildren<QComboBox *>())
+        if (cb->findData(QStringLiteral("COM42")) >= 0)
+            portBox = cb;
+    QVERIFY(portBox);
+    portBox->setCurrentText(QStringLiteral("COM55"));
+    QCOMPARE(conn.serialSettings().portName, QStringLiteral("COM55"));
 
     // Live line buttons are only usable while a serial connection is open.
     QPushButton *dtr = buttonWithText(&conn, QStringLiteral("DTR"));

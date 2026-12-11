@@ -68,7 +68,10 @@ and IOViewPro re-attaches automatically.
 - Pick the line ending (None/LF/CR/CRLF) — appended after encoding.
 - **Loop** re-sends every N ms (useful for polling a sensor).
 - **Macros**: 8 slots with names; double-click Send or use `Ctrl+1…8`.
-- **Send file** streams any file verbatim (firmware blobs, test vectors).
+- **Send file** streams any file verbatim (firmware blobs, test vectors) in
+  the background with progress in the status bar; click **Cancel send** (or
+  disconnect) to abort. The port list is editable — type a name such as
+  `COM99` when the adapter is not enumerated yet.
 
 ## 4. TCP / UDP
 
@@ -114,7 +117,8 @@ Endpoint: `http://127.0.0.1:4721/mcp` (JSON-RPC 2.0 over HTTP POST:
 status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `connect_serial`, `connect_tcp_client`, `connect_tcp_server`,
 `connect_udp`, `disconnect`, `send_text`, `send_hex`, `read_recent`,
-`clear_capture`, `set_auto_reconnect`, `start_logging`, `stop_logging`.
+`search_capture`, `clear_capture`, `set_auto_reconnect`, `start_logging`,
+`stop_logging`.
 
 Example:
 

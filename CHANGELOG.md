@@ -58,6 +58,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- File sending is now asynchronous: time-sliced background streaming with
+  progress in the status bar and cancel (click "Cancel send", or on
+  disconnect) — the UI no longer freezes on large files at low baud rates.
+- MCP `search_capture` tool: find retained entries by text/hex pattern or
+  regular expression.
+- The serial port picker is editable, so a port that is not enumerated yet
+  can be typed in (e.g. Bluetooth SPP or a just-plugged bridge).
 - MCP stdio transport: `IOViewPro --mcp-stdio` runs headless (no window) and
   serves JSON-RPC lines on stdin/stdout for standard MCP clients, exiting on
   stdin EOF. MonitorView gained RX/TX coloring and a persisted hex

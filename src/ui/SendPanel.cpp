@@ -9,6 +9,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
 #include <QHBoxLayout>
@@ -64,13 +65,14 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
     m_loopSpin->setValue(1000);
     m_loopSpin->setSuffix(tr(" ms"));
     connect(m_loopCheck, &QCheckBox::toggled, this, &SendPanel::onLoopToggled);
-    auto *fileBtn = new QPushButton(tr("Send file…"), this);
-    fileBtn->setIcon(IconLoader::icon(QStringLiteral("folder-open")));
-    connect(fileBtn, &QPushButton::clicked, this, &SendPanel::onSendFile);
+    m_fileBtn = new QPushButton(tr("Send file…"), this);
+    m_fileBtn->setIcon(IconLoader::icon(QStringLiteral("folder-open")));
+    m_fileBtn->setToolTip(tr("Stream a file in the background — click again during transfer to cancel"));
+    connect(m_fileBtn, &QPushButton::clicked, this, &SendPanel::onSendFile);
     row2->addWidget(m_loopCheck);
     row2->addWidget(m_loopSpin);
     row2->addStretch(1);
-    row2->addWidget(fileBtn);
+    row2->addWidget(m_fileBtn);
     root->addLayout(row2);
 
     m_macroTable = new QTableWidget(8, 3, this);
@@ -87,6 +89,15 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
 
     m_loopTimer = new QTimer(this);
     connect(m_loopTimer, &QTimer::timeout, this, &SendPanel::onLoopTimeout);
+    m_fileTimer = new QTimer(this);
+    m_fileTimer->setInterval(10);
+    connect(m_fileTimer, &QTimer::timeout, this, &SendPanel::onFileTimerTimeout);
+    if (m_session) {
+        connect(m_session, &Session::connectionChanged, this, [this](bool open) {
+            if (!open)
+                cancelFileTransfer();
+        });
+    }
     // Ctrl+1…8 fire macro slots, matching the user guide.
     for (int i = 0; i < 8; ++i) {
         auto *sc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+%1").arg(i + 1)), this);
@@ -200,22 +211,80 @@ void SendPanel::onLoopTimeout()
 
 void SendPanel::onSendFile()
 {
+    if (isFileTransferActive()) {
+        cancelFileTransfer();
+        return;
+    }
     const QString path = QFileDialog::getOpenFileName(this, tr("Send file"));
-    if (path.isEmpty() || !m_session) {
-        if (!m_session)
-            emit transmitError(tr("Not connected — cannot send file."));
-        return;
+    if (!path.isEmpty())
+        startFileTransfer(path);
+}
+
+bool SendPanel::startFileTransfer(const QString &path)
+{
+    if (!m_session) {
+        emit transmitError(tr("Not connected — cannot send file."));
+        return false;
     }
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) {
+    cancelFileTransfer();
+    m_file.setFileName(path);
+    if (!m_file.open(QIODevice::ReadOnly)) {
         emit transmitError(tr("Cannot read %1").arg(path));
-        return;
+        return false;
     }
-    // Stream in 4 KiB chunks so multi-megabyte firmware images do not spike RAM.
-    while (!f.atEnd()) {
-        const QByteArray chunk = f.read(4096);
+    m_fileSent = 0;
+    m_fileTotal = m_file.size();
+    if (m_fileBtn)
+        m_fileBtn->setText(tr("Cancel send"));
+    emit fileTransferProgress(0, m_fileTotal);
+    m_fileTimer->start();
+    return true;
+}
+
+void SendPanel::cancelFileTransfer()
+{
+    if (!isFileTransferActive())
+        return;
+    finishFileTransfer(false);
+}
+
+void SendPanel::finishFileTransfer(bool ok)
+{
+    m_fileTimer->stop();
+    m_file.close();
+    if (m_fileBtn)
+        m_fileBtn->setText(tr("Send file…"));
+    emit fileTransferFinished(ok, m_fileSent);
+}
+
+void SendPanel::onFileTimerTimeout()
+{
+    if (!isFileTransferActive())
+        return;
+    // Time-sliced: at most ~8 ms of writes per tick so the UI (and RX
+    // rendering) stay responsive even at 9600 baud with megabyte files.
+    QElapsedTimer budget;
+    budget.start();
+    while (budget.elapsed() < 8) {
+        const QByteArray chunk = m_file.read(4096);
+        if (chunk.isEmpty()) {
+            if (m_file.error() != QFileDevice::NoError) {
+                emit transmitError(tr("Send aborted — cannot read file."));
+                finishFileTransfer(false);
+            } else {
+                finishFileTransfer(true);
+            }
+            return;
+        }
         if (!m_session->send(chunk)) {
             emit transmitError(tr("Send aborted — connection lost."));
+            finishFileTransfer(false);
+            return;
+        }
+        m_fileSent += chunk.size();
+        emit fileTransferProgress(m_fileSent, m_fileTotal);
+        if (m_file.atEnd()) {
+            finishFileTransfer(true);
             return;
         }
     }
