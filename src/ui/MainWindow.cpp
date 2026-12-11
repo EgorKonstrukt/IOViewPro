@@ -24,6 +24,8 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QIcon>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -106,6 +108,22 @@ MainWindow::MainWindow(QWidget *parent)
     addDockWidget(Qt::RightDockWidgetArea, controllerDock);
     connect(m_controller, &ControllerPanel::transmitError, this, &MainWindow::onTransmitError);
     connect(m_session, &Session::entriesReady, m_controller, &ControllerPanel::onEntries);
+    m_mcp->setControllerLister([this] {
+        QJsonArray arr;
+        for (const ControllerWidget &w : m_controller->widgets()) {
+            QJsonObject obj;
+            obj.insert(QStringLiteral("id"), w.id);
+            obj.insert(QStringLiteral("type"), w.type);
+            obj.insert(QStringLiteral("name"), w.name);
+            obj.insert(QStringLiteral("value"), w.value);
+            obj.insert(QStringLiteral("checked"), w.checked);
+            arr.append(obj);
+        }
+        return arr;
+    });
+    m_mcp->setControllerInvoker([this](const QString &id, const QString &value, QString *error) {
+        return m_controller->activateWidget(id, value, error);
+    });
 
     connect(m_session, &Session::connectionChanged, this, &MainWindow::onConnectionChanged);
     connect(m_session, &Session::statusMessage, this, &MainWindow::onStatusMessage);

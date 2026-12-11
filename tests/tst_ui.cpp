@@ -489,6 +489,19 @@ void TestUi::controllerPanelBuildsAndSends()
             ledStyle = label->styleSheet();
     QVERIFY(ledStyle.contains(QStringLiteral("#2fbf71")));
 
+    // Programmatic activation by name/id (the path MCP uses).
+    port->written.clear();
+    QVERIFY(panel.activateWidget(QStringLiteral("pingbtn"), QString()));
+    QCOMPARE(port->written, QByteArray("PING\n"));
+    port->written.clear();
+    QVERIFY(panel.activateWidget(QStringLiteral("t-slider"), QStringLiteral("33")));
+    QCOMPARE(port->written, QByteArray("SPEED=33"));
+    QString invokeError;
+    QVERIFY(!panel.activateWidget(QStringLiteral("no-such-widget"), QString(), &invokeError));
+    QVERIFY(!invokeError.isEmpty());
+    QVERIFY(!panel.activateWidget(QStringLiteral("t-led"), QString(), &invokeError));
+    QVERIFY(!invokeError.isEmpty());
+
     // The layout persists through SettingsStore into a fresh panel instance.
     SettingsStore reloaded;
     QCOMPARE(reloaded.controllerWidgets().size(), 3);

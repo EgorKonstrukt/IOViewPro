@@ -91,6 +91,7 @@ private slots:
     void waitForPattern();
     void saveCaptureTool();
     void serialLineToolsRequireSerialPort();
+    void controllerTools();
 };
 
 void TestMcp::initializeAndPing()
@@ -387,6 +388,58 @@ void TestMcp::saveCaptureTool()
     badArgs.insert(QStringLiteral("format"), QStringLiteral("yaml"));
     const QJsonObject bad = server.handleRequest(toolCall(3, QStringLiteral("save_capture"), badArgs));
     QVERIFY(bad.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+}
+
+void TestMcp::controllerTools()
+{
+    Session session;
+    McpServer server(&session);
+
+    // No GUI controller wired up: honest tool errors, not crashes.
+    const QJsonObject unlisted = server.handleRequest(toolCall(1, QStringLiteral("list_controller_widgets")));
+    QVERIFY(unlisted.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+    QJsonObject invokeArgs;
+    invokeArgs.insert(QStringLiteral("id"), QStringLiteral("Pump"));
+    const QJsonObject uninvoked = server.handleRequest(toolCall(2, QStringLiteral("controller_invoke"), invokeArgs));
+    QVERIFY(uninvoked.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+
+    QString capturedId;
+    QString capturedValue;
+    server.setControllerLister([] {
+        QJsonObject w;
+        w.insert(QStringLiteral("id"), QStringLiteral("w1"));
+        w.insert(QStringLiteral("name"), QStringLiteral("Pump"));
+        return QJsonArray{w};
+    });
+    server.setControllerInvoker([&capturedId, &capturedValue](const QString &id, const QString &value, QString *error) {
+        if (id == QStringLiteral("bad")) {
+            *error = QStringLiteral("boom");
+            return false;
+        }
+        capturedId = id;
+        capturedValue = value;
+        return true;
+    });
+
+    const QJsonObject listed = structuredOf(server.handleRequest(toolCall(3, QStringLiteral("list_controller_widgets"))));
+    QCOMPARE(listed.value(QStringLiteral("widgets")).toArray().size(), 1);
+    QCOMPARE(listed.value(QStringLiteral("widgets")).toArray().at(0).toObject().value(QStringLiteral("name")).toString(),
+             QStringLiteral("Pump"));
+
+    QJsonObject args;
+    args.insert(QStringLiteral("id"), QStringLiteral("Pump"));
+    args.insert(QStringLiteral("value"), QStringLiteral("1"));
+    const QJsonObject invoked = structuredOf(server.handleRequest(toolCall(4, QStringLiteral("controller_invoke"), args)));
+    QVERIFY(invoked.value(QStringLiteral("invoked")).toBool());
+    QCOMPARE(capturedId, QStringLiteral("Pump"));
+    QCOMPARE(capturedValue, QStringLiteral("1"));
+
+    QJsonObject badArgs;
+    badArgs.insert(QStringLiteral("id"), QStringLiteral("bad"));
+    const QJsonObject bad = server.handleRequest(toolCall(5, QStringLiteral("controller_invoke"), badArgs));
+    const QJsonObject badResult = bad.value(QStringLiteral("result")).toObject();
+    QVERIFY(badResult.value(QStringLiteral("isError")).toBool());
+    QVERIFY(badResult.value(QStringLiteral("content")).toArray().at(0).toObject().value(QStringLiteral("text")).toString().contains(QStringLiteral("boom")));
 }
 
 QTEST_MAIN(TestMcp)

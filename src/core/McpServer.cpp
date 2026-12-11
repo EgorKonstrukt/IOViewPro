@@ -664,6 +664,17 @@ QJsonObject McpServer::makeToolsList() const
     tools.append(toolDef(QStringLiteral("reset_stats"),
                          QStringLiteral("Zero RX/TX counters and restart uptime (capture buffer is kept)."),
                          schemaObject({})));
+    tools.append(toolDef(QStringLiteral("list_controller_widgets"),
+                         QStringLiteral("List the user's custom controller widgets (id, type, name, state)."),
+                         schemaObject({})));
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("id"), prop(QStringLiteral("string"), QStringLiteral("Widget id or name (case-insensitive)")));
+        props.insert(QStringLiteral("value"), prop(QStringLiteral("string"), QStringLiteral("Value: number for slider/spin, 0/1/true/false/on/off for toggles, text for lineedit")));
+        tools.append(toolDef(QStringLiteral("controller_invoke"),
+                             QStringLiteral("Invoke a custom controller widget as if the user operated it."),
+                             schemaObject(props, {QStringLiteral("id")})));
+    }
     {
         QJsonObject props;
         props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("Destination file path")));
@@ -999,6 +1010,30 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         out.insert(QStringLiteral("path"), path);
         out.insert(QStringLiteral("format"), format);
         out.insert(QStringLiteral("entries"), m_session->bufferedEntries());
+        return out;
+    }
+
+    if (name == QStringLiteral("list_controller_widgets")) {
+        if (!m_controllerLister)
+            return fail(QStringLiteral("No controller is configured in the GUI."));
+        QJsonObject out;
+        out.insert(QStringLiteral("widgets"), m_controllerLister());
+        return out;
+    }
+
+    if (name == QStringLiteral("controller_invoke")) {
+        const QString id = args.value(QStringLiteral("id")).toString().trimmed();
+        if (id.isEmpty())
+            return fail(QStringLiteral("controller_invoke requires a widget id or name."));
+        if (!m_controllerInvoker)
+            return fail(QStringLiteral("No controller is configured in the GUI."));
+        const QString value = args.value(QStringLiteral("value")).toString();
+        QString invokeError;
+        if (!m_controllerInvoker(id, value, &invokeError))
+            return fail(invokeError.isEmpty() ? QStringLiteral("Controller widget invocation failed.") : invokeError);
+        QJsonObject out;
+        out.insert(QStringLiteral("invoked"), true);
+        out.insert(QStringLiteral("id"), id);
         return out;
     }
 

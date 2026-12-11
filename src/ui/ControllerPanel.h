@@ -50,6 +50,12 @@ public:
     bool addWidget(const ControllerWidget &widget);
     void clearWidgets();
 
+    /// Invoke a widget by id or (case-insensitive) name, as MCP does.
+    /// Toggles accept 1/0/true/false/on/off (empty flips); sliders/spins
+    /// require a numeric value; buttons ignore the value; LEDs cannot be
+    /// invoked. Sets *error and returns false on failure.
+    bool activateWidget(const QString &idOrName, const QString &valueText, QString *error = nullptr);
+
 public slots:
     void onEntries(const QVector<TrafficEntry> &entries);
 

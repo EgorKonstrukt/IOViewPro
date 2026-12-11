@@ -286,6 +286,66 @@ void ControllerPanel::clearWidgets()
     rebuild();
 }
 
+bool ControllerPanel::activateWidget(const QString &idOrName, const QString &valueText, QString *error)
+{
+    int idx = -1;
+    for (int i = 0; i < m_widgets.size() && idx < 0; ++i)
+        if (m_widgets.at(i).id == idOrName)
+            idx = i;
+    for (int i = 0; i < m_widgets.size() && idx < 0; ++i)
+        if (m_widgets.at(i).name.compare(idOrName, Qt::CaseInsensitive) == 0)
+            idx = i;
+    auto failWith = [error](const QString &message) {
+        if (error)
+            *error = message;
+        return false;
+    };
+    if (idx < 0)
+        return failWith(tr("No controller widget '%1'.").arg(idOrName));
+
+    ControllerWidget w = m_widgets.at(idx);
+    if (w.type == QStringLiteral("led"))
+        return failWith(tr("Controller widget '%1' is an LED indicator and cannot be invoked.").arg(w.name));
+    if (!m_session || !m_session->isOpen())
+        return failWith(tr("Not connected — controller widget '%1' not sent.").arg(w.name));
+
+    QString sendValue = valueText;
+    if (w.type == QStringLiteral("toggle") || w.type == QStringLiteral("checkbox")) {
+        const QString v = valueText.trimmed().toLower();
+        bool on = false;
+        if (v == QStringLiteral("1") || v == QStringLiteral("true") || v == QStringLiteral("on"))
+            on = true;
+        else if (v == QStringLiteral("0") || v == QStringLiteral("false") || v == QStringLiteral("off"))
+            on = false;
+        else if (v.isEmpty())
+            on = !w.checked;
+        else
+            return failWith(tr("Toggle value must be 0/1, true/false or on/off."));
+        w.checked = on;
+        m_widgets[idx].checked = on;
+        persist();
+        rebuild();
+        sendValue = on ? QStringLiteral("1") : QStringLiteral("0");
+    } else if (w.type == QStringLiteral("slider") || w.type == QStringLiteral("spin")) {
+        bool ok = false;
+        int v = valueText.toInt(&ok);
+        if (!ok)
+            return failWith(tr("Controller widget '%1' requires a numeric value.").arg(w.name));
+        v = qBound(w.minValue, v, w.maxValue);
+        w.value = v;
+        m_widgets[idx].value = v;
+        persist();
+        if (w.type == QStringLiteral("slider"))
+            rebuild();
+        sendValue = QString::number(v);
+    } else if (w.type == QStringLiteral("button")) {
+        sendValue = QStringLiteral("1");
+    }
+    // lineedit: valueText is sent verbatim.
+    sendFor(w, sendValue);
+    return true;
+}
+
 void ControllerPanel::persist() const
 {
     if (!m_store)

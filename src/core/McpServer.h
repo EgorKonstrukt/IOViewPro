@@ -16,6 +16,7 @@
 #include <QVector>
 
 #include <atomic>
+#include <functional>
 #include <thread>
 
 class QTcpSocket;
@@ -36,6 +37,13 @@ public:
     bool isListening() const;
     quint16 port() const; ///< Actual bound port, 0 when not listening.
     QString endpoint() const; ///< e.g. http://127.0.0.1:4721/mcp
+
+    /// Hooks into the GUI's custom controller (set by MainWindow). Without
+    /// them the controller tools report that no controller is configured.
+    using ControllerLister = std::function<QJsonArray()>;
+    using ControllerInvoker = std::function<bool(const QString &, const QString &, QString *)>;
+    void setControllerLister(ControllerLister lister) { m_controllerLister = std::move(lister); }
+    void setControllerInvoker(ControllerInvoker invoker) { m_controllerInvoker = std::move(invoker); }
 
     /// Handle one decoded JSON-RPC request object. Notifications (no "id")
     /// return an empty object and must not be answered. Exposed for tests.
@@ -92,6 +100,8 @@ private:
     static void writeStdioLine(const QString &line);
 
     Session *m_session = nullptr;
+    ControllerLister m_controllerLister;
+    ControllerInvoker m_controllerInvoker;
     QTcpServer m_server;
     QTimer m_waitTimer;
     QVector<PendingWait> m_pendingWaits;

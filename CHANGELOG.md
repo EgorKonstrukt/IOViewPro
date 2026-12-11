@@ -62,6 +62,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- MCP controller tools: `list_controller_widgets` and `controller_invoke`
+  drive the user's custom Controller widgets by id or name from an LLM client.
 - Custom controller builder (**Controller** dock): compose your own control
   surface from buttons, toggles, sliders, spin boxes, checkboxes, text
   senders and RX-watch LEDs. Each widget has an editable command template
