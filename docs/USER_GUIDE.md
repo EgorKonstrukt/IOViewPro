@@ -86,6 +86,8 @@ command template in the editor — `%v` is replaced by the widget value
 text senders), ASCII templates understand `\\r \\n \\t \\\\ \\xNN`, HEX
 templates accept `48 65…`. Each widget can be edited or deleted from its
 header, and the whole layout (including values) is saved automatically.
+LLM clients can operate the same widgets via MCP `list_controller_widgets`
+and `controller_invoke` (by id or case-insensitive name).
 
 ## 4. TCP / UDP
 
