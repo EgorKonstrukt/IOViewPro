@@ -33,6 +33,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - StatsPanel: a counter reset no longer renders as a negative transfer rate.
 
 ### Added
+- Hardware-in-the-loop serial test (`tst_serial_hw`): runs only when
+  `IOVIEW_TEST_PORT` is set (optional `IOVIEW_TEST_BAUD`), and checks a real
+  device end to end — reader thread, line control, modem lines, BREAK, Session
+  batching, TX capture and TSV logging.
+- UDP remote host may now be a host name (e.g. `localhost`, `esp32.local`);
+  it is resolved asynchronously so the GUI thread never blocks on DNS.
 - Tests: `tst_logger` (TSV rows, source sanitisation, repeated rotation),
   `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
   `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),
@@ -40,6 +46,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   append+snapshot anti-loss check).
 
 ### Changed
+- ESP32 BOOT/RUN reset sequences are driven by a `QTimer` state machine
+  instead of blocking the GUI thread with `QThread::msleep`.
+- MCU presets apply RTS as well as DTR (`SerialPreset` gained an `rts` field).
+- USB inspector takes the serial number from the device instance ID (the old
+  code looked for it in `SPDRP_HARDWAREID`, where it never appears).
+- TCP server closes client sockets with `deleteLater()` so a socket cannot be
+  deleted from inside its own signal emission.
 - Dark theme now defines the full palette (tooltip, placeholder, 3D frame and
   disabled roles) instead of a handful of colors.
 - `HexCodec::toHexDump` guards against a zero/negative row width.
