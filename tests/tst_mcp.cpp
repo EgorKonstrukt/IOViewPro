@@ -285,6 +285,9 @@ void TestMcp::serialLineToolsRequireSerialPort()
     const QJsonObject lines = server.handleRequest(toolCall(2, QStringLiteral("serial_modem_lines")));
     QVERIFY(lines.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
 
+    const QJsonObject boot = server.handleRequest(toolCall(3, QStringLiteral("serial_esp32_boot")));
+    QVERIFY(boot.value(QStringLiteral("result")).toObject().value(QStringLiteral("isError")).toBool());
+
     // ...and the tools are advertised.
     const QJsonObject listed = server.handleRequest(request(3, QStringLiteral("tools/list")));
     const QJsonArray tools = listed.value(QStringLiteral("result")).toObject().value(QStringLiteral("tools")).toArray();

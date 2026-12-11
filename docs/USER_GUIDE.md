@@ -138,7 +138,8 @@ status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `set_auto_reconnect`, `start_logging`,
 `stop_logging`, plus serial line control on an open serial port:
 `serial_set_dtr`, `serial_set_rts`, `serial_send_break`,
-`serial_modem_lines`.
+`serial_modem_lines`, plus one-call ESP32 sequences `serial_esp32_boot`
+(ROM download mode) and `serial_esp32_run` (back to firmware).
 
 Example:
 

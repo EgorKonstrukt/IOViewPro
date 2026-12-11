@@ -15,6 +15,7 @@
 #include <QMap>
 #include <QRegularExpression>
 #include <QTcpSocket>
+#include <QThread>
 
 #include <cstdio>
 
@@ -650,6 +651,12 @@ QJsonObject McpServer::makeToolsList() const
         tools.append(toolDef(QStringLiteral("serial_modem_lines"),
                              QStringLiteral("Read live modem input lines (CTS/DSR/DCD/RI) of the connected serial port."),
                              schemaObject({})));
+        tools.append(toolDef(QStringLiteral("serial_esp32_boot"),
+                             QStringLiteral("Reset a classic ESP32/ESP8266 devkit into ROM download mode (DTR=GPIO0, RTS=EN sequence)."),
+                             schemaObject({})));
+        tools.append(toolDef(QStringLiteral("serial_esp32_run"),
+                             QStringLiteral("Reset a classic ESP32/ESP8266 devkit into flashed firmware (DTR=GPIO0, RTS=EN sequence)."),
+                             schemaObject({})));
     }
     {
         QJsonObject props;
@@ -1042,6 +1049,49 @@ QJsonObject McpServer::callTool(const QString &name, const QJsonObject &args, bo
         QJsonObject out;
         out.insert(QStringLiteral("reset"), true);
         out.insert(QStringLiteral("stats"), statsObject());
+        return out;
+    }
+
+    if (name == QStringLiteral("serial_esp32_boot") || name == QStringLiteral("serial_esp32_run")) {
+        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        if (!serialPort || !m_session->isOpen())
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
+        const bool boot = name == QStringLiteral("serial_esp32_boot");
+        // Canonical esptool auto-reset sequences (blocking ~200 ms total,
+        // like serial_send_break). Re-check openness between steps: the
+        // cable may have been yanked mid-sequence.
+        bool ok = true;
+        auto step = [&serialPort, &ok](bool dtr) {
+            ok = serialPort->setDtr(dtr) && ok;
+        };
+        if (boot) {
+            step(false); // GPIO0 = HIGH (idle)
+            ok = serialPort->setRts(true) && ok; // EN = LOW (hold reset)
+            QThread::msleep(100);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            step(true); // GPIO0 = LOW (sampled on reset release -> download)
+            ok = serialPort->setRts(false) && ok; // EN = HIGH (boot)
+            QThread::msleep(50);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            step(false); // release GPIO0 for the flasher
+        } else {
+            step(false); // GPIO0 = HIGH (normal boot from flash)
+            QThread::msleep(50);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            ok = serialPort->setRts(true) && ok; // EN = LOW (hold reset)
+            QThread::msleep(100);
+            if (!serialPort->isOpen())
+                return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
+            ok = serialPort->setRts(false) && ok; // EN = HIGH (run firmware)
+        }
+        if (!ok)
+            return fail(QStringLiteral("ESP32 sequence failed (driver refused)."));
+        QJsonObject out;
+        out.insert(QStringLiteral("mode"), boot ? QStringLiteral("boot") : QStringLiteral("run"));
+        out.insert(QStringLiteral("ok"), true);
         return out;
     }
 

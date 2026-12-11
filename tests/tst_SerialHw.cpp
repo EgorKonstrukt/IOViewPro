@@ -119,6 +119,37 @@ private slots:
         session.disconnectPort();
     }
 
+    void mcpEsp32SequencesOnDevice()
+    {
+        Session session;
+        auto *port = new SerialPortBackend(settings());
+        session.setPort(port);
+        QVERIFY(session.connectPort());
+        McpServer server(&session);
+        auto call = [&server](int id, const QString &name) {
+            QJsonObject params;
+            params.insert(QStringLiteral("name"), name);
+            params.insert(QStringLiteral("arguments"), QJsonObject{});
+            QJsonObject req;
+            req.insert(QStringLiteral("jsonrpc"), QStringLiteral("2.0"));
+            req.insert(QStringLiteral("id"), id);
+            req.insert(QStringLiteral("method"), QStringLiteral("tools/call"));
+            req.insert(QStringLiteral("params"), params);
+            return server.handleRequest(req).value(QStringLiteral("result")).toObject();
+        };
+
+        // boot -> download mode, then run -> back to firmware (leave device sane).
+        const QJsonObject boot = call(1, QStringLiteral("serial_esp32_boot"));
+        QVERIFY(!boot.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(boot.value(QStringLiteral("structuredContent")).toObject().value(QStringLiteral("mode")).toString(),
+                 QStringLiteral("boot"));
+        const QJsonObject run = call(2, QStringLiteral("serial_esp32_run"));
+        QVERIFY(!run.value(QStringLiteral("isError")).toBool());
+        QCOMPARE(run.value(QStringLiteral("structuredContent")).toObject().value(QStringLiteral("mode")).toString(),
+                 QStringLiteral("run"));
+        session.disconnectPort();
+    }
+
     void autoReconnectsAfterUnexpectedClose()
     {
         Session session;
