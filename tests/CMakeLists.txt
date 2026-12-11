@@ -16,3 +16,5 @@ ioview_add_test(tst_chips tst_chips.cpp)
 ioview_add_test(tst_logger tst_logger.cpp)
 ioview_add_test(tst_session tst_Session.cpp)
 ioview_add_test(tst_settings tst_settings.cpp)
+# Hardware-in-the-loop: skipped unless IOVIEW_TEST_PORT is set.
+ioview_add_test(tst_serial_hw tst_SerialHw.cpp)
