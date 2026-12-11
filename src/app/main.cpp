@@ -52,6 +52,12 @@ void writeCliText(const QString &text, bool toError = false)
 int main(int argc, char *argv[])
 {
     attachParentConsole();
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    // Qt 6 enables HiDPI scaling by default; Qt 5 (Windows 7 legacy build)
+    // needs it requested before QApplication is constructed.
+    QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+#endif
     // icons.qrc is compiled into the static ioview_ui library; this reference
     // keeps the linker from discarding the resource object.
     Q_INIT_RESOURCE(icons);

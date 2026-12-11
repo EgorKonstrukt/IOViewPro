@@ -30,6 +30,7 @@ private slots:
     void macrosRoundTrip();
     void macrosTruncateToSlots();
     void viewModeClamped();
+    void themeAndMcpDefaultsAndRoundTrip();
 };
 
 void TestSettings::defaults()
@@ -129,6 +130,25 @@ void TestSettings::viewModeClamped()
     QCOMPARE(store.viewMode(), 2);
     store.setViewMode(-3);
     QCOMPARE(store.viewMode(), 0);
+}
+
+void TestSettings::themeAndMcpDefaultsAndRoundTrip()
+{
+    {
+        SettingsStore store;
+        QVERIFY(store.darkTheme());
+        QVERIFY(!store.mcpEnabled());
+        QCOMPARE(store.mcpPort(), quint16(4721));
+        store.setDarkTheme(false);
+        store.setMcpEnabled(true);
+        store.setMcpPort(14721);
+    }
+    SettingsStore reloaded;
+    QVERIFY(!reloaded.darkTheme());
+    QVERIFY(reloaded.mcpEnabled());
+    QCOMPARE(reloaded.mcpPort(), quint16(14721));
+    reloaded.setMcpPort(0); // clamped back into the valid listen range
+    QCOMPARE(reloaded.mcpPort(), quint16(1));
 }
 
 QTEST_MAIN(TestSettings)

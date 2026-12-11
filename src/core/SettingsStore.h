@@ -42,6 +42,10 @@ public:
     bool autoReconnect() const;
     void setAutoReconnect(bool on);
 
+    // -- appearance --------------------------------------------------------------
+    bool darkTheme() const;
+    void setDarkTheme(bool dark);
+
     // -- MCP server (opt-in, localhost only) -----------------------------------
     bool mcpEnabled() const;
     void setMcpEnabled(bool on);

@@ -61,6 +61,8 @@ private slots:
     void onStartLogging();
     void onStopLogging();
     void onExportView();
+    void onSaveCaptureCsv();
+    void onSaveCaptureTsv();
     void onClearAll();
     void onShowCrcTools();
     void onShowAbout();
@@ -72,6 +74,7 @@ private:
     void restoreAll();
     void rebuildPortFromPanel();
     void startLoggingTo(const QString &path);
+    void saveCaptureDialog(bool csv);
     void updateMcpUi();
 
     /// One DTR/RTS state applied after `delayMs` before the next step.
@@ -86,6 +89,7 @@ private:
     SettingsStore *m_store = nullptr;
     McpServer *m_mcp = nullptr;
     QAction *m_mcpAction = nullptr;
+    QAction *m_themeAction = nullptr;
     ConnectionPanel *m_conn = nullptr;
     MonitorView *m_monitor = nullptr;
     SendPanel *m_send = nullptr;

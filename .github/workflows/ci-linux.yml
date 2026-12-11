@@ -18,7 +18,6 @@ jobs:
         with:
           version: '6.8.0'
           arch: 'linux_gcc_64'
-          modules: 'qtbase qtsvg qttools'
           cache: true
       - name: Fetch qlementine icons (best effort)
         continue-on-error: true

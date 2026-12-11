@@ -119,6 +119,8 @@ endif()
 # Library: ioview_ui (widgets layer without the entry point, so it is testable)
 set(UI_SOURCES
     assets/icons.qrc
+    src/app/Application.h
+    src/app/Application.cpp
     src/ui/IconLoader.h
     src/ui/IconLoader.cpp
     src/ui/MainWindow.h
@@ -143,8 +145,6 @@ target_include_directories(ioview_ui PUBLIC src)
 # Application: entry point + platform integration ----------------------------
 set(APP_SOURCES
     src/app/main.cpp
-    src/app/Application.h
-    src/app/Application.cpp
 )
 add_executable(IOViewPro ${APP_SOURCES})
 target_link_libraries(IOViewPro PRIVATE ioview_ui)

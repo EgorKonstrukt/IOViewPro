@@ -33,7 +33,6 @@ jobs:
         with:
           version: '6.8.0'
           arch: 'win64_msvc2022_64'
-          modules: 'qtbase qtsvg qttools'
           cache: true
       - name: Fetch qlementine icons (best effort)
         continue-on-error: true
@@ -95,7 +94,7 @@ jobs:
           $qt5 = "$env:RUNNER_TEMP/Qt5/5.15.2/mingw81_64"
           $mingw = "$env:RUNNER_TEMP/Qt5/Tools/mingw810_64/bin"
           $env:PATH = "$mingw;$qt5/bin;$env:PATH"
-          cmake -S . -B build\windows7 -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DIOVIEW_QT_VERSION=5 -DCMAKE_PREFIX_PATH=$qt5 -DCMAKE_CXX_COMPILER=$mingw/g++.exe -DCMAKE_RC_COMPILER=$mingw/windres.exe
+          cmake -S . -B build\windows7 -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DIOVIEW_QT_VERSION=5 "-DCMAKE_PREFIX_PATH=$qt5" "-DCMAKE_CXX_COMPILER=$mingw/g++.exe" "-DCMAKE_RC_COMPILER=$mingw/windres.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build\windows7 --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -139,7 +138,6 @@ jobs:
         with:
           version: '6.8.0'
           arch: 'linux_gcc_64'
-          modules: 'qtbase qtsvg qttools'
           cache: true
       - name: Build and test
         run: |

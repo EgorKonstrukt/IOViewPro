@@ -55,6 +55,10 @@ public:
     bool isLogging() const;
     QString logPath() const;
 
+    // -- capture export (ring buffer, not the filtered view) ---------------------
+    bool saveCaptureCsv(const QString &path, QString *error = nullptr);
+    bool saveCaptureTsv(const QString &path, QString *error = nullptr);
+
 public slots:
     bool connectPort();
     void disconnectPort();

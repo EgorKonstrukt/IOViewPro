@@ -2,6 +2,7 @@
 // IOViewPro — MainWindow implementation.
 #include "ui/MainWindow.h"
 
+#include "app/Application.h"
 #include "core/McpServer.h"
 #include "core/Session.h"
 #include "core/SettingsStore.h"
@@ -21,6 +22,7 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QIcon>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -108,6 +110,11 @@ void MainWindow::restoreAll()
     m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
+    Application::applyTheme(m_store->darkTheme());
+    if (m_themeAction) {
+        const QSignalBlocker blocker(m_themeAction);
+        m_themeAction->setChecked(m_store->darkTheme());
+    }
     if (!m_store->windowGeometry().isEmpty())
         restoreGeometry(m_store->windowGeometry());
     if (!m_store->windowState().isEmpty())
@@ -454,6 +461,33 @@ void MainWindow::onExportView()
     }
 }
 
+void MainWindow::onSaveCaptureCsv()
+{
+    saveCaptureDialog(true);
+}
+
+void MainWindow::onSaveCaptureTsv()
+{
+    saveCaptureDialog(false);
+}
+
+void MainWindow::saveCaptureDialog(bool csv)
+{
+    const QString path = QFileDialog::getSaveFileName(
+        this, csv ? tr("Save capture (CSV)") : tr("Save capture (TSV)"),
+        csv ? QStringLiteral("capture.csv") : QStringLiteral("capture.tsv"),
+        csv ? tr("CSV (*.csv)") : tr("TSV log (*.tsv)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    const bool ok = csv ? m_session->saveCaptureCsv(path, &error) : m_session->saveCaptureTsv(path, &error);
+    if (!ok) {
+        QMessageBox::warning(this, tr("Save capture"), tr("Cannot write %1: %2").arg(path, error));
+        return;
+    }
+    onStatusMessage(tr("Capture saved to %1").arg(path));
+}
+
 void MainWindow::onClearAll()
 {
     m_session->clear();
@@ -468,13 +502,16 @@ void MainWindow::onShowCrcTools()
 
 void MainWindow::onShowAbout()
 {
-    QMessageBox::about(
-        this, tr("About IOViewPro"),
-        tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
-           "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
-           "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
-           "License: MPL-2.0.")
-            .arg(QStringLiteral(IOVIEW_VERSION)));
+    QMessageBox box(this);
+    box.setWindowTitle(tr("About IOViewPro"));
+    box.setIconPixmap(QIcon(QStringLiteral(":/app/app-icon.svg")).pixmap(64, 64));
+    box.setTextFormat(Qt::RichText);
+    box.setText(tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
+                   "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
+                   "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
+                   "License: MPL-2.0.")
+                    .arg(QStringLiteral(IOVIEW_VERSION)));
+    box.exec();
 }
 
 void MainWindow::buildMenus()
@@ -489,6 +526,10 @@ void MainWindow::buildMenus()
     auto *exportView = file->addAction(tr("Export view…"));
     exportView->setIcon(IconLoader::icon(QStringLiteral("folder-open")));
     connect(exportView, &QAction::triggered, this, &MainWindow::onExportView);
+    auto *saveCsv = file->addAction(tr("Save capture as CSV…"));
+    connect(saveCsv, &QAction::triggered, this, &MainWindow::onSaveCaptureCsv);
+    auto *saveTsv = file->addAction(tr("Save capture as TSV…"));
+    connect(saveTsv, &QAction::triggered, this, &MainWindow::onSaveCaptureTsv);
     file->addSeparator();
     auto *quit = file->addAction(tr("E&xit"));
     quit->setShortcut(QKeySequence::Quit);
@@ -510,6 +551,15 @@ void MainWindow::buildMenus()
     clear->setIcon(IconLoader::icon(QStringLiteral("clear")));
     clear->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
     connect(clear, &QAction::triggered, this, &MainWindow::onClearAll);
+    m_themeAction = tools->addAction(tr("Dark theme"));
+    m_themeAction->setCheckable(true);
+    m_themeAction->setChecked(true);
+    m_themeAction->setToolTip(tr("Toggle the dark interface theme"));
+    connect(m_themeAction, &QAction::toggled, this, [this](bool dark) {
+        m_store->setDarkTheme(dark);
+        Application::applyTheme(dark);
+        onStatusMessage(dark ? tr("Dark theme on.") : tr("Light theme on."));
+    });
     tools->addSeparator();
     m_mcpAction = tools->addAction(tr("MCP server (127.0.0.1)"));
     m_mcpAction->setCheckable(true);

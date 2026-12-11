@@ -185,6 +185,16 @@ void ConnectionPanel::refreshPorts()
         else if (!p.hardwareId.isEmpty())
             label += QStringLiteral(" (%1)").arg(p.hardwareId);
         m_portBox->addItem(label, p.portName);
+        QStringList tipParts;
+        if (!p.description.isEmpty())
+            tipParts.append(p.description);
+        if (!p.hardwareId.isEmpty())
+            tipParts.append(p.hardwareId);
+        if (!p.chipLabel.isEmpty())
+            tipParts.append(p.chipLabel);
+        if (p.vid || p.pid)
+            tipParts.append(QStringLiteral("VID:PID %1:%2").arg(p.vid, 4, 16, QChar(u'0')).arg(p.pid, 4, 16, QChar(u'0')).toUpper());
+        m_portBox->setItemData(m_portBox->count() - 1, tipParts.join(QStringLiteral("\n")), Qt::ToolTipRole);
     }
     if (m_portBox->count() == 0)
         m_portBox->addItem(tr("(no ports found)"), QString());

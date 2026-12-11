@@ -55,6 +55,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Save capture as CSV/TSV from the ring buffer (File menu), independent of the
+  filtered view; serial port entries carry full tooltips (description,
+  hardware ID, chip label, VID:PID).
+- Dark/light theme toggle (Tools menu, persisted; dark remains the default),
+  application icon in the About dialog and HiDPI scaling for the Qt 5 build.
 - MCP server for LLM clients: opt-in localhost server (`--mcp`, `--mcp-port`,
   Tools menu, persisted in settings) speaking JSON-RPC over HTTP at
   `http://127.0.0.1:4721/mcp` with `get_status`, port/USB enumeration,
