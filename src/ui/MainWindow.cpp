@@ -19,6 +19,7 @@
 #include <QDesktopServices>
 #include <QDockWidget>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -169,11 +170,12 @@ void MainWindow::onConnectionChanged(bool open)
 {
     const QString label = open ? m_session->displayName() : tr("Disconnected");
     m_conn->setConnected(open, label);
-    if (open && m_session->port() && m_session->port()->type() == PortType::Serial) {
+    if (open) {
         // Snapshot the asserted lines so ESP32 sequences restore them after.
         m_lastDtr = m_conn->serialSettings().dtr;
         m_lastRts = m_conn->serialSettings().rts;
-        m_modemTimer->start();
+        m_modemTimer->start(); // polls modem lines (serial) or peer status (TCP/UDP)
+        onPollModemLines();
     } else {
         m_modemTimer->stop();
     }
@@ -310,8 +312,15 @@ void MainWindow::onEspStep()
 
 void MainWindow::onPollModemLines()
 {
-    auto *serial = qobject_cast<SerialPortBackend *>(m_session ? m_session->port() : nullptr);
-    if (!serial || !serial->isOpen()) {
+    AbstractPort *port = m_session ? m_session->port() : nullptr;
+    if (!port || !port->isOpen()) {
+        m_conn->setModemLines(false, false, false, false, false);
+        m_conn->setExtraStatus(QString());
+        return;
+    }
+    m_conn->setExtraStatus(port->extraStatus()); // "8-N-1", "3 client(s)", …
+    auto *serial = qobject_cast<SerialPortBackend *>(port);
+    if (!serial) {
         m_conn->setModemLines(false, false, false, false, false);
         return;
     }
@@ -326,15 +335,20 @@ void MainWindow::onStartLogging()
     if (path.isEmpty())
         return;
     QString error;
-    if (!m_session->startLogging(path, &error))
+    if (!m_session->startLogging(path, &error)) {
         QMessageBox::warning(this, tr("Logging"), tr("Cannot open log: %1").arg(error));
-    else
+    } else {
+        m_logLabel->setText(tr("● REC %1").arg(QFileInfo(path).fileName()));
+        m_logLabel->setToolTip(path);
         onStatusMessage(tr("Logging to %1").arg(path));
+    }
 }
 
 void MainWindow::onStopLogging()
 {
     m_session->stopLogging();
+    m_logLabel->clear();
+    m_logLabel->setToolTip(QString());
     onStatusMessage(tr("Logging stopped."));
 }
 
@@ -351,8 +365,11 @@ void MainWindow::onExportView()
     }
     const QByteArray data = m_monitor->exportText().toUtf8();
     const qint64 written = f.write(data);
-    if (written < data.size()) {
-        QMessageBox::warning(this, tr("Export"), tr("Partial write (%1 of %2 bytes) — disk full?").arg(written).arg(data.size()));
+    if (written != data.size()) {
+        const QString why = f.errorString().isEmpty()
+            ? tr("%1 of %2 bytes written (disk full?)").arg(written).arg(data.size())
+            : f.errorString();
+        QMessageBox::warning(this, tr("Export"), tr("Cannot write %1: %2").arg(path, why));
     }
 }
 
@@ -443,8 +460,10 @@ void MainWindow::buildStatusBar()
     m_statusDot->setStyleSheet(QStringLiteral("color: #848d97; font-size: 14px;"));
     m_statusText = new QLabel(tr("Disconnected."), this);
     m_statusStats = new QLabel(this);
+    m_logLabel = new QLabel(this);
     statusBar()->addWidget(m_statusDot);
     statusBar()->addWidget(m_statusText, 1);
+    statusBar()->addPermanentWidget(m_logLabel);
     statusBar()->addPermanentWidget(m_statusStats);
 }
 

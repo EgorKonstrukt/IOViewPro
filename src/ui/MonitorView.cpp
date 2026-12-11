@@ -14,7 +14,9 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QShortcut>
 #include <QTextCursor>
+#include <QTextDocument>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -56,10 +58,18 @@ MonitorView::MonitorView(QWidget *parent)
     bar->addWidget(m_filterEdit, 1);
 
     m_findEdit = new QLineEdit(this);
-    m_findEdit->setPlaceholderText(tr("Find…"));
-    m_findEdit->setMaximumWidth(140);
+    m_findEdit->setPlaceholderText(tr("Find… (Shift+Enter = back)"));
+    m_findEdit->setMaximumWidth(180);
     connect(m_findEdit, &QLineEdit::returnPressed, this, &MonitorView::onFindNext);
     bar->addWidget(m_findEdit);
+    // Ctrl+F focuses the find box; Shift+Enter searches backwards.
+    auto *findShortcut = new QShortcut(QKeySequence::Find, this);
+    connect(findShortcut, &QShortcut::activated, this, [this] {
+        m_findEdit->setFocus();
+        m_findEdit->selectAll();
+    });
+    auto *findPrevShortcut = new QShortcut(QKeySequence(QStringLiteral("Shift+Return")), m_findEdit);
+    connect(findPrevShortcut, &QShortcut::activated, this, &MonitorView::onFindPrev);
 
     m_pauseBtn = new QPushButton(this);
     m_pauseBtn->setIcon(IconLoader::icon(QStringLiteral("pause")));
@@ -172,8 +182,24 @@ void MonitorView::onFlushTimeout()
 void MonitorView::onFindNext()
 {
     const QString needle = m_findEdit->text();
-    if (!needle.isEmpty())
+    if (needle.isEmpty())
+        return;
+    // Wrap to the top when the cursor is already at the end.
+    if (!m_text->find(needle)) {
+        m_text->moveCursor(QTextCursor::Start);
         m_text->find(needle);
+    }
+}
+
+void MonitorView::onFindPrev()
+{
+    const QString needle = m_findEdit->text();
+    if (needle.isEmpty())
+        return;
+    if (!m_text->find(needle, QTextDocument::FindBackward)) {
+        m_text->moveCursor(QTextCursor::End);
+        m_text->find(needle, QTextDocument::FindBackward);
+    }
 }
 
 void MonitorView::applyFilterText(const QString &text)

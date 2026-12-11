@@ -78,6 +78,7 @@ private:
     QLabel *m_statusDot = nullptr;
     QLabel *m_statusText = nullptr;
     QLabel *m_statusStats = nullptr;
+    QLabel *m_logLabel = nullptr; ///< Persistent "● REC <file>" while logging.
     QTimer *m_modemTimer = nullptr;
     QTimer *m_espTimer = nullptr; ///< Drives the non-blocking ESP32 reset sequences.
     QVector<LineStep> m_espSteps;

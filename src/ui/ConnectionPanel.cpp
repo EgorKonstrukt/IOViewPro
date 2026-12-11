@@ -57,6 +57,10 @@ ConnectionPanel::ConnectionPanel(QWidget *parent)
             emit connectRequested();
     });
     root->addWidget(m_connectBtn);
+    m_extraLabel = new QLabel(this);
+    m_extraLabel->setWordWrap(true);
+    m_extraLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    root->addWidget(m_extraLabel);
 
     refreshPorts();
 }
@@ -137,6 +141,13 @@ void ConnectionPanel::setConnected(bool connected, const QString &status)
         syncLineButtons(m_dtrBox->isChecked(), m_rtsBox->isChecked());
     else
         setModemLines(false, false, false, false, false);
+    if (!connected)
+        setExtraStatus(QString());
+}
+
+void ConnectionPanel::setExtraStatus(const QString &text)
+{
+    m_extraLabel->setText(text);
 }
 
 void ConnectionPanel::refreshPorts()

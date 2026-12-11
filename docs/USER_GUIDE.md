@@ -39,7 +39,8 @@ and IOViewPro re-attaches automatically.
 - **Filter** accepts plain text or `/regex/` (wrap in slashes). Filtering hides
   rendering only — capture and logging continue.
 - **Pause** freezes the view; **Clear** drops the ring buffer (log file keeps everything).
-- **Find** (`Ctrl+F`) searches the visible buffer.
+- **Find** (`Ctrl+F`) searches the visible buffer; `Shift+Enter` in the find
+  box searches backwards.
 
 ## 3. Transmit
 
@@ -53,8 +54,8 @@ and IOViewPro re-attaches automatically.
 ## 4. TCP / UDP
 
 - **TCP client**: host + port, e.g. an ESP32 running a socket server.
-- **TCP server**: listen port; every accepted client appears in the list and all
-  traffic is multiplexed into one view (source column shows the peer).
+- **TCP server**: listen port; the client count is shown under the Connect
+  button and all traffic is multiplexed into one view (source shows the peer).
 - **UDP**: local bind port + default remote; each datagram is one traffic entry.
 
 ## 5. USB inspector
@@ -67,7 +68,8 @@ driver) and is intentionally out of the default installer.
 ## 6. Logging and export
 
 - **File → Start logging** writes `timestamp<TAB>dir<TAB>hex` TSV with rotation
-  (10 MB default). The status bar shows the log path.
+  (10 MB default). The status bar keeps a `● REC <file>` indicator (full path
+  in its tooltip) while logging is active.
 - **File → Export view** dumps the current (filtered) buffer to TXT or CSV.
 
 ## 7. CRC tools
@@ -101,5 +103,5 @@ CRC-16-CCITT / CRC-32, copy the result. The text⇄hex converter lives there too
   115200, 921600 in that order.
 - **No ports listed**: press **Refresh**; on Windows check Device Manager for a
   yellow-bang driver (install the USB-UART vendor driver first).
-- **High CPU at 3 Mbit/s**: switch to Hex mode off / filter on, increase batch
-  interval in Settings — the ring buffer still captures everything.
+- **High CPU at 3 Mbit/s**: turn Hex mode off, enable a filter or pause the
+  view — the ring buffer and log file still capture everything.

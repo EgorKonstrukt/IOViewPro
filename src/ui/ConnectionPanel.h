@@ -32,6 +32,8 @@ public:
     bool autoReconnect() const;
 
     void setConnected(bool connected, const QString &status);
+    /// Backend-specific one-liner (line format, TCP client count, …).
+    void setExtraStatus(const QString &text);
     void refreshPorts();
 
     /// Live modem-input LEDs (CTS/DSR/DCD/RI). valid=false greys them out.
@@ -63,6 +65,7 @@ private:
     QPushButton *m_connectBtn = nullptr;
     QPushButton *m_refreshBtn = nullptr;
     QCheckBox *m_autoRe = nullptr;
+    QLabel *m_extraLabel = nullptr; ///< extraStatus() of the live backend.
 
     // Serial page.
     QComboBox *m_presetBox = nullptr;

@@ -50,6 +50,7 @@ signals:
 private slots:
     void onFlushTimeout();
     void onFindNext();
+    void onFindPrev();
     void applyFilterText(const QString &text);
 
 private:

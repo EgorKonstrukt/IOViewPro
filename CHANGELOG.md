@@ -39,6 +39,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   batching, TX capture and TSV logging.
 - UDP remote host may now be a host name (e.g. `localhost`, `esp32.local`);
   it is resolved asynchronously so the GUI thread never blocks on DNS.
+- Documented UI promises are now implemented: `Ctrl+F` focuses Find (with
+  wrap-around and `Shift+Enter` backwards search), `Ctrl+1…8` fire macro slots,
+  the Connection dock shows the live backend `extraStatus()` (line format,
+  TCP client count) and the status bar keeps a `● REC <file>` indicator
+  (full path in the tooltip) while logging.
 - Tests: `tst_logger` (TSV rows, source sanitisation, repeated rotation),
   `tst_session` (batching, TX capture, close flush, clear-then-new-traffic),
   `tst_settings` (defaults, round-trip, corrupt-value clamping, macro slots),
@@ -53,6 +58,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   code looked for it in `SPDRP_HARDWAREID`, where it never appears).
 - TCP server closes client sockets with `deleteLater()` so a socket cannot be
   deleted from inside its own signal emission.
+- Export view reports the actual file error string instead of a misleading
+  "partial write" for a failed write.
 - Dark theme now defines the full palette (tooltip, placeholder, 3D frame and
   disabled roles) instead of a handful of colors.
 - `HexCodec::toHexDump` guards against a zero/negative row width.

@@ -17,6 +17,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QShortcut>
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QTimer>
@@ -86,6 +87,11 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
 
     m_loopTimer = new QTimer(this);
     connect(m_loopTimer, &QTimer::timeout, this, &SendPanel::onLoopTimeout);
+    // Ctrl+1…8 fire macro slots, matching the user guide.
+    for (int i = 0; i < 8; ++i) {
+        auto *sc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+%1").arg(i + 1)), this);
+        connect(sc, &QShortcut::activated, this, [this, i] { onMacroDoubleClicked(i, 0); });
+    }
 }
 
 bool SendPanel::eventFilter(QObject *watched, QEvent *event)
