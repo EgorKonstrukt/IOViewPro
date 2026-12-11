@@ -23,7 +23,6 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QStatusBar>
-#include <QThread>
 #include <QTimer>
 #include <QToolBar>
 
@@ -257,52 +256,56 @@ void MainWindow::onEspBootRequested()
 {
     // Canonical esptool download-entry sequence for classic devkits where
     // DTR drives GPIO0 and RTS drives EN through the auto-reset circuit.
-    // Steps re-check isOpen(): the user may yank the cable mid-sequence.
-    QString reason;
-    auto *serial = liveSerial(m_session, &reason);
-    if (!serial) {
-        statusBar()->showMessage(reason, 5000);
-        return;
-    }
-    // TODO: ESP32 sequences block GUI thread with msleep — move to worker QThread or QTimer state machine
-    serial->setDtr(false); // GPIO0 = HIGH (idle)
-    serial->setRts(true);  // EN = LOW (hold reset)
-    QThread::msleep(100);
-    if (!m_session->isOpen())
-        return;
-    serial->setDtr(true); // GPIO0 = LOW (sampled on reset release)
-    serial->setRts(false); // EN = HIGH (boot; ROM sees GPIO0 low → download)
-    QThread::msleep(50);
-    if (!m_session->isOpen())
-        return;
-    serial->setDtr(false); // release GPIO0 for the flasher
-    m_conn->syncLineButtons(false, false);
-    m_lastDtr = false;
-    m_lastRts = false;
-    onStatusMessage(tr("ESP32 reset into ROM download mode — flash with esptool now."));
+    startEspSequence({{false, true, 100}, {true, false, 50}, {false, false, 0}},
+                     tr("ESP32 reset into ROM download mode — flash with esptool now."));
 }
 
 void MainWindow::onEspRunRequested()
 {
+    // GPIO0 stays high (normal boot); pulse EN and release.
+    startEspSequence({{false, m_lastRts, 50}, {false, true, 100}, {false, false, 0}},
+                     tr("ESP32 reset — running flashed firmware."));
+}
+
+void MainWindow::startEspSequence(const QVector<LineStep> &steps, const QString &doneMessage)
+{
     QString reason;
-    auto *serial = liveSerial(m_session, &reason);
-    if (!serial) {
+    if (!liveSerial(m_session, &reason)) {
         statusBar()->showMessage(reason, 5000);
         return;
     }
-    serial->setDtr(false); // GPIO0 = HIGH (normal boot from flash)
-    QThread::msleep(50);
-    if (!m_session->isOpen())
+    if (!m_espTimer) {
+        m_espTimer = new QTimer(this);
+        m_espTimer->setSingleShot(true);
+        connect(m_espTimer, &QTimer::timeout, this, &MainWindow::onEspStep);
+    }
+    m_espTimer->stop();
+    m_espSteps = steps;
+    m_espIndex = 0;
+    m_espDoneMessage = doneMessage;
+    onEspStep(); // apply the first step immediately
+}
+
+void MainWindow::onEspStep()
+{
+    // Re-check liveness every step: the user may yank the cable mid-sequence.
+    auto *serial = qobject_cast<SerialPortBackend *>(m_session ? m_session->port() : nullptr);
+    if (!serial || !serial->isOpen())
         return;
-    serial->setRts(true); // EN = LOW (hold reset)
-    QThread::msleep(100);
-    if (!m_session->isOpen())
+    if (m_espIndex >= m_espSteps.size()) {
+        m_conn->syncLineButtons(m_lastDtr, m_lastRts);
+        onStatusMessage(m_espDoneMessage);
         return;
-    serial->setRts(false); // EN = HIGH (run flashed firmware)
-    m_conn->syncLineButtons(false, false);
-    m_lastDtr = false;
-    m_lastRts = false;
-    onStatusMessage(tr("ESP32 reset — running flashed firmware."));
+    }
+    const LineStep &step = m_espSteps.at(m_espIndex++);
+    serial->setDtr(step.dtr);
+    serial->setRts(step.rts);
+    m_lastDtr = step.dtr;
+    m_lastRts = step.rts;
+    if (m_espIndex < m_espSteps.size())
+        m_espTimer->start(step.delayMs);
+    else
+        onEspStep(); // last step applied: sync buttons + status message now
 }
 
 void MainWindow::onPollModemLines()

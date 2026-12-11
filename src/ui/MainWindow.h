@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QVector>
 
 class QLabel;
 class QTimer;
@@ -43,6 +44,7 @@ private slots:
     void onBreakRequested();
     void onEspBootRequested();
     void onEspRunRequested();
+    void onEspStep();
     void onPollModemLines();
     void onStartLogging();
     void onStopLogging();
@@ -58,6 +60,14 @@ private:
     void restoreAll();
     void rebuildPortFromPanel();
 
+    /// One DTR/RTS state applied after `delayMs` before the next step.
+    struct LineStep {
+        bool dtr = false;
+        bool rts = false;
+        int delayMs = 0;
+    };
+    void startEspSequence(const QVector<LineStep> &steps, const QString &doneMessage);
+
     Session *m_session = nullptr;
     SettingsStore *m_store = nullptr;
     ConnectionPanel *m_conn = nullptr;
@@ -69,6 +79,10 @@ private:
     QLabel *m_statusText = nullptr;
     QLabel *m_statusStats = nullptr;
     QTimer *m_modemTimer = nullptr;
+    QTimer *m_espTimer = nullptr; ///< Drives the non-blocking ESP32 reset sequences.
+    QVector<LineStep> m_espSteps;
+    int m_espIndex = 0;
+    QString m_espDoneMessage;
     bool m_lastDtr = true;
     bool m_lastRts = false;
 };
