@@ -165,6 +165,16 @@ void SettingsStore::setShowTimestamp(bool on)
 {
     m_settings.setValue(QStringLiteral("v1/view/timestamp"), on);
 }
+int SettingsStore::hexBytesPerRow() const
+{
+    const int raw = m_settings.value(QStringLiteral("v1/view/hexBytesPerRow"), 16).toInt();
+    return (raw == 8 || raw == 16 || raw == 32 || raw == 64) ? raw : 16;
+}
+void SettingsStore::setHexBytesPerRow(int bytes)
+{
+    const int valid = (bytes == 8 || bytes == 16 || bytes == 32 || bytes == 64) ? bytes : 16;
+    m_settings.setValue(QStringLiteral("v1/view/hexBytesPerRow"), valid);
+}
 
 QVector<Macro> SettingsStore::macros() const
 {

@@ -16,6 +16,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QTextCursor>
 #include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTest>
@@ -93,6 +94,20 @@ void TestUi::monitorRendersAndFilters()
     view.appendEntries({rx(QByteArray("Hello"))});
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("RX Hello")), 1000);
 
+    // RX/TX are colored per entry (green / blue char formats).
+    auto colorAt = [&text](const QString &needle) {
+        const int pos = text->toPlainText().indexOf(needle);
+        if (pos < 0)
+            return QColor();
+        QTextCursor cursor = text->textCursor();
+        cursor.setPosition(pos);
+        return cursor.charFormat().foreground().color();
+    };
+    QCOMPARE(colorAt(QStringLiteral("Hello")), QColor(QStringLiteral("#1fae5f")));
+    view.appendEntries({tx(QByteArray("outgoing"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("outgoing")), 1000);
+    QCOMPARE(colorAt(QStringLiteral("outgoing")), QColor(QStringLiteral("#2f8fe8")));
+
     // Plain-text filter hides rendering only.
     view.clearView();
     filter->setText(QStringLiteral("no-match"));
@@ -143,6 +158,13 @@ void TestUi::monitorHexOffsetsArePerEntry()
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000004")), 1000);
     QVERIFY(text->toPlainText().contains(QStringLiteral("00000000")));
     QVERIFY(!text->toPlainText().contains(QStringLiteral("22")));
+
+    // Bytes-per-row is selectable (8/16/32/64) and drives the dump layout.
+    view.clearView();
+    view.setHexBytesPerRow(8);
+    QCOMPARE(view.hexBytesPerRow(), 8);
+    view.appendEntries({rx(QByteArray("ABCDEFGHIJ"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("00000008  49 4A")), 1000);
 }
 
 void TestUi::monitorRxTxToggles()

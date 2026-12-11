@@ -39,12 +39,15 @@ public:
     bool isPaused() const { return m_paused; }
     ViewMode viewMode() const;
     void setViewMode(ViewMode mode);
+    int hexBytesPerRow() const { return m_bytesPerRow; }
+    void setHexBytesPerRow(int bytes);
     bool showTimestamp() const;
     void setShowTimestamp(bool on);
     QString exportText() const;
 
 signals:
     void viewModeChanged(int mode);
+    void hexBytesPerRowChanged(int bytes);
     void timestampToggled(bool on);
 
 private slots:
@@ -59,6 +62,7 @@ private:
 
     QPlainTextEdit *m_text = nullptr;
     QComboBox *m_modeBox = nullptr;
+    QComboBox *m_rowBox = nullptr;
     QCheckBox *m_tsCheck = nullptr;
     QCheckBox *m_rxCheck = nullptr;
     QCheckBox *m_txCheck = nullptr;
@@ -68,6 +72,7 @@ private:
     QTimer *m_flushTimer = nullptr;
 
     QVector<TrafficEntry> m_pending;
+    int m_bytesPerRow = 16;
     mutable quint64 m_streamOffset = 0;
     bool m_paused = false;
     QString m_filterLower;

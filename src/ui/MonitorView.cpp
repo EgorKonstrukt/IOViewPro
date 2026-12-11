@@ -15,6 +15,7 @@
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QShortcut>
+#include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTimer>
@@ -37,6 +38,16 @@ MonitorView::MonitorView(QWidget *parent)
     // old text stays in the view, so restarting at 0 would mislabel new dumps.
     connect(m_modeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &MonitorView::viewModeChanged);
     bar->addWidget(m_modeBox);
+
+    m_rowBox = new QComboBox(this);
+    m_rowBox->addItem(tr("16/row"), 16);
+    m_rowBox->addItem(tr("8/row"), 8);
+    m_rowBox->addItem(tr("32/row"), 32);
+    m_rowBox->addItem(tr("64/row"), 64);
+    m_rowBox->setToolTip(tr("Hex dump bytes per row"));
+    connect(m_rowBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this,
+            [this](int) { setHexBytesPerRow(m_rowBox->currentData().toInt()); });
+    bar->addWidget(m_rowBox);
 
     m_tsCheck = new QCheckBox(tr("Timestamp"), this);
     m_tsCheck->setChecked(true);
@@ -140,6 +151,21 @@ void MonitorView::setViewMode(ViewMode mode)
     m_modeBox->setCurrentIndex(static_cast<int>(mode));
 }
 
+void MonitorView::setHexBytesPerRow(int bytes)
+{
+    const int valid = (bytes == 8 || bytes == 16 || bytes == 32 || bytes == 64) ? bytes : 16;
+    const bool changed = valid != m_bytesPerRow;
+    m_bytesPerRow = valid;
+    if (m_rowBox) {
+        const QSignalBlocker blocker(m_rowBox);
+        const int idx = m_rowBox->findData(valid);
+        if (idx >= 0)
+            m_rowBox->setCurrentIndex(idx);
+    }
+    if (changed)
+        emit hexBytesPerRowChanged(valid);
+}
+
 bool MonitorView::showTimestamp() const
 {
     return m_tsCheck->isChecked();
@@ -165,8 +191,18 @@ void MonitorView::onFlushTimeout()
     const bool txOn = m_txCheck->isChecked();
     const ViewMode mode = viewMode();
 
-    QString chunk;
-    chunk.reserve(batch.size() * 96);
+    // Rendered text is queued as direction-tagged segments so RX/TX coloring
+    // costs one char format per entry, not per byte.
+    struct Segment {
+        QString text;
+        Direction dir;
+    };
+    QVector<Segment> segments;
+    segments.reserve(batch.size());
+    auto pushSegment = [&segments](QString text, Direction dir) {
+        if (!text.isEmpty())
+            segments.push_back({std::move(text), dir});
+    };
 
     // Hex mode renders one continuous dump: consecutive entries of the same
     // direction share rows. A direction change or a hidden/filtered entry
@@ -177,7 +213,7 @@ void MonitorView::onFlushTimeout()
     auto flushCarry = [&] {
         if (carry.isEmpty())
             return;
-        chunk += HexCodec::toHexDump(carry, 16, carryOffset);
+        pushSegment(HexCodec::toHexDump(carry, m_bytesPerRow, carryOffset), carryDir);
         carryOffset += static_cast<quint64>(carry.size());
         carry.clear();
     };
@@ -199,32 +235,40 @@ void MonitorView::onFlushTimeout()
             if (carry.isEmpty()) {
                 carryDir = e.direction;
                 carryOffset = entryOffset;
+                QString header;
                 if (m_tsCheck->isChecked())
-                    chunk += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
-                chunk += e.isRx() ? QStringLiteral("RX\n") : QStringLiteral("TX\n");
+                    header += QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
+                header += e.isRx() ? QStringLiteral("RX\n") : QStringLiteral("TX\n");
+                pushSegment(header, e.direction);
             }
             carry += e.payload;
-            while (carry.size() >= 16) {
-                chunk += HexCodec::toHexDump(carry.left(16), 16, carryOffset);
-                carryOffset += 16;
-                carry.remove(0, 16);
+            while (carry.size() >= m_bytesPerRow) {
+                pushSegment(HexCodec::toHexDump(carry.left(m_bytesPerRow), m_bytesPerRow, carryOffset), carryDir);
+                carryOffset += static_cast<quint64>(m_bytesPerRow);
+                carry.remove(0, m_bytesPerRow);
             }
             continue;
         }
 
         if (!visible)
             continue;
-        chunk += formatEntry(e, entryOffset);
+        pushSegment(formatEntry(e, entryOffset), e.direction);
     }
     if (mode == ViewMode::Hex)
         flushCarry();
-    if (chunk.isEmpty())
+    if (segments.isEmpty())
         return;
+
     const bool atBottom = autoScroll();
-    // Plain append keeps syntax-free fast path; color via extra formats is
-    // intentionally skipped for throughput (direction shown as prefix).
+    QTextCharFormat rxFormat;
+    rxFormat.setForeground(QColor(QStringLiteral("#1fae5f")));
+    QTextCharFormat txFormat;
+    txFormat.setForeground(QColor(QStringLiteral("#2f8fe8")));
     m_text->moveCursor(QTextCursor::End);
-    m_text->insertPlainText(chunk);
+    QTextCursor cursor = m_text->textCursor();
+    for (const Segment &seg : segments)
+        cursor.insertText(seg.text, seg.dir == Direction::Rx ? rxFormat : txFormat);
+    m_text->setTextCursor(cursor);
     if (atBottom)
         m_text->verticalScrollBar()->setValue(m_text->verticalScrollBar()->maximum());
 }

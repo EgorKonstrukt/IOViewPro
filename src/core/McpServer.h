@@ -11,6 +11,9 @@
 #include <QObject>
 #include <QTcpServer>
 
+#include <atomic>
+#include <thread>
+
 class QTcpSocket;
 
 namespace ioview {
@@ -21,6 +24,7 @@ class McpServer : public QObject {
     Q_OBJECT
 public:
     explicit McpServer(Session *session, QObject *parent = nullptr);
+    ~McpServer() override;
 
     /// Listen on 127.0.0.1:port (0 = OS-assigned ephemeral port).
     bool start(quint16 port = 4721, QString *error = nullptr);
@@ -33,13 +37,26 @@ public:
     /// return an empty object and must not be answered. Exposed for tests.
     QJsonObject handleRequest(const QJsonObject &request);
 
+    /// Handle one raw JSON-RPC line (stdio transport). Returns the compact
+    /// response line, or an empty string for notifications. Exposed for tests.
+    QString handleLine(const QString &line);
+
+    /// Serve JSON-RPC lines from stdin on a reader thread (the transport
+    /// standard MCP clients launch). Responses are written to stdout by the
+    /// main thread. Requires an event loop in the receiving thread.
+    bool startStdio();
+    void stopStdio();
+
 signals:
     void statusChanged(bool listening, quint16 port);
+    void stdioLineReceived(const QString &line);
+    void stdioClosed(); ///< stdin reached EOF: the client went away.
 
 private slots:
     void onNewConnection();
     void onSocketReadyRead(QTcpSocket *socket);
     void onSocketDisconnected(QTcpSocket *socket);
+    void onStdioLine(const QString &line);
 
 private:
     QJsonObject handleSingle(const QJsonObject &request, bool *isNotification) const;
@@ -52,10 +69,14 @@ private:
 
     void processBuffer(QTcpSocket *socket);
     static void respond(QTcpSocket *socket, const QString &status, const QByteArray &body);
+    void stdioReaderLoop();
+    static void writeStdioLine(const QString &line);
 
     Session *m_session = nullptr;
     QTcpServer m_server;
     QMap<QTcpSocket *, QByteArray> m_buffers;
+    std::thread m_stdioThread;
+    std::atomic<bool> m_stdioStop{false};
 };
 
 } // namespace ioview

@@ -50,6 +50,7 @@ MainWindow::MainWindow(QWidget *parent)
     setCentralWidget(m_monitor);
     connect(m_session, &Session::entriesReady, m_monitor, &MonitorView::appendEntries);
     connect(m_monitor, &MonitorView::viewModeChanged, this, [this](int m) { m_store->setViewMode(m); });
+    connect(m_monitor, &MonitorView::hexBytesPerRowChanged, this, [this](int b) { m_store->setHexBytesPerRow(b); });
     connect(m_monitor, &MonitorView::timestampToggled, this, [this](bool on) { m_store->setShowTimestamp(on); });
 
     // -- docks -----------------------------------------------------------------
@@ -108,6 +109,7 @@ void MainWindow::restoreAll()
     m_conn->loadFromStore(m_store->serial(), m_store->tcpClient(), m_store->tcpServer(),
                           m_store->udp(), m_store->lastPortType(), m_store->autoReconnect());
     m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
+    m_monitor->setHexBytesPerRow(m_store->hexBytesPerRow());
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
     Application::applyTheme(m_store->darkTheme());
