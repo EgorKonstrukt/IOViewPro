@@ -12,6 +12,7 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTest>
 
 using namespace ioview;
@@ -68,7 +69,9 @@ private slots:
     void monitorRendersAndFilters();
     void monitorHexOffsetsArePerEntry();
     void monitorRxTxToggles();
+    void monitorFindForwardBackwardAndWrap();
     void sendPanelEncodesHexAndAscii();
+    void sendPanelLoopRepeats();
     void connectionPanelRoundTripAndConnectedState();
 };
 
@@ -133,6 +136,56 @@ void TestUi::monitorRxTxToggles()
     QVERIFY(!text->toPlainText().contains(QStringLiteral("outgoing")));
     view.appendEntries({rx(QByteArray("incoming"))});
     QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().contains(QStringLiteral("incoming")), 1000);
+}
+
+void TestUi::monitorFindForwardBackwardAndWrap()
+{
+    MonitorView view;
+    auto *text = view.findChild<QPlainTextEdit *>();
+    QLineEdit *find = lineEditByPlaceholder(&view, QStringLiteral("Find"));
+    QVERIFY(find);
+    view.appendEntries({rx(QByteArray("alpha beta")), rx(QByteArray("gamma alpha"))});
+    QTRY_VERIFY_WITH_TIMEOUT(text->toPlainText().count(QStringLiteral("alpha")) == 2, 1000);
+
+    find->setText(QStringLiteral("alpha"));
+    QTest::keyClick(find, Qt::Key_Return);
+    const int first = text->textCursor().position();
+    QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
+    QTest::keyClick(find, Qt::Key_Return);
+    const int second = text->textCursor().position();
+    QVERIFY(second > first);
+    // Past the last occurrence the search wraps to the top.
+    QTest::keyClick(find, Qt::Key_Return);
+    QVERIFY(text->textCursor().position() < second);
+    // Shift+Enter searches backwards.
+    const int beforeBack = text->textCursor().position();
+    QTest::keyClick(find, Qt::Key_Return, Qt::ShiftModifier);
+    QVERIFY(text->textCursor().position() != beforeBack);
+    QCOMPARE(text->textCursor().selectedText(), QStringLiteral("alpha"));
+}
+
+void TestUi::sendPanelLoopRepeats()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    SendPanel panel(&session);
+    QLineEdit *input = lineEditByPlaceholder(&panel, QStringLiteral("Type bytes"));
+    QVERIFY(input);
+    input->setText(QStringLiteral("x"));
+    auto *loop = panel.findChild<QCheckBox *>();
+    QVERIFY(loop);
+    QCOMPARE(loop->text(), QStringLiteral("Loop every"));
+    auto *spin = panel.findChild<QSpinBox *>();
+    QVERIFY(spin);
+    spin->setValue(10);
+    loop->setChecked(true);
+    QTRY_VERIFY_WITH_TIMEOUT(port->written.size() >= 3, 1000);
+    loop->setChecked(false);
+    const int count = port->written.size();
+    QTest::qWait(100);
+    QCOMPARE(port->written.size(), count); // stopped cleanly
 }
 
 void TestUi::sendPanelEncodesHexAndAscii()

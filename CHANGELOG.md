@@ -86,6 +86,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   parse-vs-validate consistency property that caught the `0x` bug above).
 
 ### Changed
+- The window title shows the live port ("IOViewPro — COM26 @ 115200") while
+  connected, and returns to "IOViewPro" when disconnected.
 - TCP client connects asynchronously: `open()` no longer blocks the GUI thread
   for up to `timeoutMs` (`waitForConnected`). The attempt is bounded by a timer
   and reports via `opened()` / `errorOccurred()`.

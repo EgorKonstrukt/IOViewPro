@@ -180,6 +180,7 @@ void MainWindow::onDisconnectRequested()
 void MainWindow::onConnectionChanged(bool open)
 {
     const QString label = open ? m_session->displayName() : tr("Disconnected");
+    setWindowTitle(open ? tr("IOViewPro — %1").arg(label) : QStringLiteral("IOViewPro"));
     m_conn->setConnected(open, label);
     if (open) {
         // Snapshot the asserted lines so ESP32 sequences restore them after.

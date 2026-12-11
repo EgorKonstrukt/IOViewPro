@@ -16,6 +16,8 @@ private slots:
     void sendFailsWhenClosed();
     void closeFlushesTrailingBytes();
     void clearKeepsNewTrafficFlowing();
+    void autoReconnectsAfterUnexpectedClose();
+    void manualDisconnectCancelsReconnect();
 };
 
 void TestSession::batchesReceivedBytes()
@@ -98,6 +100,35 @@ void TestSession::clearKeepsNewTrafficFlowing()
     QTRY_COMPARE(payloads.size(), 2);
     QCOMPARE(payloads.at(0), QByteArray("one"));
     QCOMPARE(payloads.at(1), QByteArray("two"));
+}
+
+void TestSession::autoReconnectsAfterUnexpectedClose()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    session.setAutoReconnect(true);
+    QVector<bool> events;
+    connect(&session, &Session::connectionChanged, this, [&events](bool open) { events.push_back(open); });
+    QVERIFY(session.connectPort());
+    port->close(); // cable yank, not a user disconnect
+    QVERIFY(!session.isOpen());
+    QTRY_VERIFY_WITH_TIMEOUT(session.isOpen(), 3000); // first back-off is 1 s
+    QCOMPARE(events, (QVector<bool>{true, false, true}));
+    session.disconnectPort();
+}
+
+void TestSession::manualDisconnectCancelsReconnect()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    session.setAutoReconnect(true);
+    QVERIFY(session.connectPort());
+    port->close();
+    session.disconnectPort(); // user says stop
+    QTest::qWait(1500);        // longer than the first back-off
+    QVERIFY(!session.isOpen());
 }
 
 QTEST_MAIN(TestSession)
