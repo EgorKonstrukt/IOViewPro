@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/app-icon.png" width="128" height="128" alt="IOViewPro logo"></p>
+
 # IOViewPro
 
 Professional low-level debugger for **serial/COM (USB-UART), USB device inspection,

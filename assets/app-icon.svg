@@ -1,1 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect x="8" y="8" width="240" height="240" rx="48" fill="#1e1e1e"/><g fill="none" stroke="#41cd52" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><path d="M72 176V80l112 48"/><circle cx="72" cy="176" r="14" fill="#41cd52" stroke="none"/><circle cx="184" cy="128" r="14" fill="#41cd52" stroke="none"/><circle cx="72" cy="80" r="14" fill="#41cd52" stroke="none"/></g><g fill="none" stroke="#2f81f7" stroke-width="10" stroke-linecap="round"><path d="M60 216h136"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">IOViewPro</title>
+  <desc id="desc">A dark rounded tile with a bold circuit pulse joining two connector pins.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d2436"/>
+      <stop offset="0.52" stop-color="#0b3542"/>
+      <stop offset="1" stop-color="#061824"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2ee59d"/>
+      <stop offset="0.58" stop-color="#69f0ae"/>
+      <stop offset="1" stop-color="#2fb9f5"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- App tile -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#tile)" stroke="#2ea8c7" stroke-opacity="0.55" stroke-width="4"/>
+  <rect x="47" y="47" width="418" height="418" rx="92" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
+
+  <!-- Main signal: two pins joined by a square-wave data pulse -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M84 256h68v-80h82v160h82v-80h112" stroke="url(#signal)" stroke-width="36"/>
+    <path d="M84 256h68v-80h82v160h82v-80h112" stroke="#ecfff5" stroke-width="7" stroke-opacity="0.66"/>
+  </g>
+
+  <!-- Pin sockets -->
+  <g stroke="#061824" stroke-width="8">
+    <circle cx="84" cy="256" r="31" fill="#2ee59d"/>
+    <circle cx="428" cy="256" r="31" fill="#2fb9f5"/>
+  </g>
+  <g fill="#061824">
+    <circle cx="84" cy="256" r="10"/>
+    <circle cx="428" cy="256" r="10"/>
+  </g>
+
+  <!-- Data bits along the bottom edge, kept geometric and subordinate -->
+  <g opacity="0.94">
+    <rect x="174" y="414" width="30" height="13" rx="6.5" fill="#2ee59d"/>
+    <rect x="218" y="414" width="18" height="13" rx="6.5" fill="#69f0ae"/>
+    <rect x="250" y="414" width="38" height="13" rx="6.5" fill="#2fb9f5"/>
+    <rect x="302" y="414" width="22" height="13" rx="6.5" fill="#69f0ae"/>
+  </g>
+
+  <!-- four quiet PCB pads in the corners -->
+  <g fill="#8be9ff" opacity="0.42">
+    <circle cx="104" cy="104" r="7"/>
+    <circle cx="408" cy="104" r="7"/>
+    <circle cx="104" cy="408" r="7"/>
+    <circle cx="408" cy="408" r="7"/>
+  </g>
+</svg>

@@ -1,8 +1,9 @@
 #include <windows.h>
 
-// IOViewPro — Windows version metadata (icon intentionally omitted: the
-// installer and Explorer pick up the SVG-derived PNG via Inno Setup tasks;
-// embedding a .ico here would add a binary blob to the repo for zero gain).
+// IOViewPro — Windows version metadata and application icon.
+// The .ico is rendered from assets/app-icon.svg (16..256 px).
+
+1 ICON "app.ico"
 
 VS_VERSION_INFO VERSIONINFO
     FILEVERSION     1, 0, 0, 0
