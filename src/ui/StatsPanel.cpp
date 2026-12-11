@@ -56,9 +56,10 @@ void StatsPanel::refresh()
     const qint64 tx = m_session->txBytes();
     m_rxLabel->setText(humanBytes(rx));
     m_txLabel->setText(humanBytes(tx));
-    // Rates over the 500 ms poll window, smoothed to B/s.
-    const qint64 rxRate = (rx - m_lastRx) * 2;
-    const qint64 txRate = (tx - m_lastTx) * 2;
+    // Rates over the 500 ms poll window, smoothed to B/s (clamped: a counter
+    // reset must not render as a negative rate).
+    const qint64 rxRate = qMax<qint64>(0, (rx - m_lastRx) * 2);
+    const qint64 txRate = qMax<qint64>(0, (tx - m_lastTx) * 2);
     m_lastRx = rx;
     m_lastTx = tx;
     m_rateLabel->setText(tr("%1/s / %2/s").arg(humanBytes(rxRate), humanBytes(txRate)));

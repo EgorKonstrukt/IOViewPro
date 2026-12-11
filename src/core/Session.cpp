@@ -87,6 +87,8 @@ bool Session::send(const QByteArray &data)
         emit statsChanged();
         return false;
     }
+    if (n == 0)
+        return false; // nothing accepted: no empty TX entry, no fake packet count
     m_txBytes.fetch_add(n);
     m_txPackets.fetch_add(1);
     TrafficEntry e;
@@ -172,16 +174,16 @@ void Session::onPortBytes(const QByteArray &data, const QString &source)
 
 void Session::onBatchTimeout()
 {
-    const int total = m_buffer.size();
-    if (total <= m_seen) {
-        m_seen = total; // buffer was cleared underneath us
+    // Absolute sequence numbers: if the ring dropped entries between two
+    // snapshots, firstIndex jumps forward instead of silently skipping the
+    // newest entries (the old relative-index scheme lost them).
+    const TrafficBuffer::AbsoluteSnapshot snap = m_buffer.snapshotFrom(m_seen);
+    if (snap.entries.isEmpty()) {
+        m_seen = qMax(m_seen, snap.firstIndex);
         return;
     }
-    const QVector<TrafficEntry> batch = m_buffer.snapshot(m_seen);
-    // Set m_seen to cover everything actually emitted (not stale total — append() may have run concurrently)
-    m_seen += batch.size();
-    if (!batch.isEmpty())
-        emit entriesReady(batch);
+    m_seen = snap.firstIndex + snap.entries.size();
+    emit entriesReady(snap.entries);
 }
 
 void Session::onReconnectTimeout()

@@ -92,6 +92,11 @@ void MonitorView::appendEntries(const QVector<TrafficEntry> &entries)
     if (entries.isEmpty())
         return;
     m_pending += entries;
+    // While paused the flush timer does not drain m_pending: cap it so a flood
+    // cannot exhaust RAM (capture, ring buffer and log keep the authoritative data).
+    static constexpr int kMaxPending = 20000;
+    if (m_pending.size() > kMaxPending)
+        m_pending.remove(0, m_pending.size() - kMaxPending);
 }
 
 void MonitorView::clearView()
@@ -140,18 +145,18 @@ void MonitorView::onFlushTimeout()
     const bool rxOn = m_rxCheck->isChecked();
     const bool txOn = m_txCheck->isChecked();
 
-    // Advance stream offset for every entry in batch (filtered or not) to keep hex offsets continuous
-    for (const TrafficEntry &e : batch) {
-        m_streamOffset += static_cast<quint64>(e.payload.size());
-    }
     QString chunk;
     chunk.reserve(batch.size() * 96);
     for (const TrafficEntry &e : batch) {
+        // Each entry's dump starts at its own stream offset; advance for every
+        // entry (filtered or not) so hex offsets stay continuous.
+        const quint64 entryOffset = m_streamOffset;
+        m_streamOffset += static_cast<quint64>(e.payload.size());
         if ((e.isRx() && !rxOn) || (!e.isRx() && !txOn))
             continue;
         if (!passesFilter(e))
             continue;
-        chunk += formatEntry(e);
+        chunk += formatEntry(e, entryOffset);
     }
     if (chunk.isEmpty())
         return;
@@ -177,10 +182,20 @@ void MonitorView::applyFilterText(const QString &text)
     m_filterIsRegex = t.size() >= 2 && t.startsWith(QChar(u'/')) && t.endsWith(QChar(u'/'));
     if (m_filterIsRegex) {
         m_filterRe = QRegularExpression(t.mid(1, t.size() - 2), QRegularExpression::CaseInsensitiveOption);
-        // TODO: warn when !isValid() — currently invalid regex silently passes all entries (passesFilter returns true)
         m_filterLower.clear();
+        // Invalid regex shows everything (passesFilter) but the field turns red
+        // and explains why, so a typo is never silently ignored.
+        if (m_filterRe.isValid()) {
+            m_filterEdit->setStyleSheet(QString());
+            m_filterEdit->setToolTip(tr("Filter (text or /regex/)"));
+        } else {
+            m_filterEdit->setStyleSheet(QStringLiteral("background: #5a1d1d;"));
+            m_filterEdit->setToolTip(tr("Invalid regex: %1").arg(m_filterRe.errorString()));
+        }
     } else {
         m_filterLower = t.toLower();
+        m_filterEdit->setStyleSheet(QString());
+        m_filterEdit->setToolTip(tr("Filter (text or /regex/)"));
     }
 }
 
@@ -199,7 +214,7 @@ bool MonitorView::passesFilter(const TrafficEntry &e) const
         || HexCodec::toSpacedHex(e.payload).toLower().contains(m_filterLower);
 }
 
-QString MonitorView::formatEntry(const TrafficEntry &e) const
+QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) const
 {
     QString out;
     if (m_tsCheck->isChecked())
@@ -213,7 +228,7 @@ QString MonitorView::formatEntry(const TrafficEntry &e) const
         break;
     case ViewMode::Hex:
         out += QStringLiteral("(%1 bytes)\n").arg(e.payload.size());
-        out += HexCodec::toHexDump(e.payload, m_streamOffset);
+        out += HexCodec::toHexDump(e.payload, 16, streamOffset);
         break;
     case ViewMode::Mixed:
         out += HexCodec::toMixed(e.payload);

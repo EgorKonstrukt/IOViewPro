@@ -82,7 +82,7 @@ private:
     FileLogger m_logger;
     QTimer m_batchTimer;
     QTimer m_reconnectTimer;
-    int m_seen = 0; ///< entries already forwarded to the UI.
+    qint64 m_seen = 0; ///< absolute sequence number of the next entry to forward to the UI.
     bool m_autoReconnect = true;
     bool m_manualClose = true;
     int m_reconnectAttempt = 0;

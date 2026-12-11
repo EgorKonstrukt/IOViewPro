@@ -53,7 +53,7 @@ private slots:
     void applyFilterText(const QString &text);
 
 private:
-    QString formatEntry(const TrafficEntry &e) const;
+    QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
     bool passesFilter(const TrafficEntry &e) const;
     void appendHtmlChunk(const QString &text, bool isRx);
 

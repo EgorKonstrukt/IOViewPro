@@ -79,6 +79,9 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
     m_macroTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     m_macroTable->verticalHeader()->setVisible(false);
     connect(m_macroTable, &QTableWidget::cellChanged, this, &SendPanel::onMacroCellChanged);
+    // Row double-click transmits the macro. Connected once here: connecting in
+    // setMacros() would stack a duplicate handler on every reload.
+    connect(m_macroTable, &QTableWidget::cellDoubleClicked, this, &SendPanel::onMacroDoubleClicked);
     root->addWidget(m_macroTable, 1);
 
     m_loopTimer = new QTimer(this);
@@ -225,27 +228,32 @@ void SendPanel::setMacros(const QVector<Macro> &macros)
         m_macroTable->setItem(r, 1, payload);
         m_macroTable->setItem(r, 2, hex);
     }
-    // Row double-click transmits the macro — zero extra widgets, keyboard friendly.
-    connect(m_macroTable, &QTableWidget::cellDoubleClicked, this, [this](int row, int) {
-        const QString payloadText = m_macroTable->item(row, 1) ? m_macroTable->item(row, 1)->text() : QString();
-        const bool hex = m_macroTable->item(row, 2)
-            && m_macroTable->item(row, 2)->checkState() == Qt::Checked;
-        // Check parse .ok for hex mode — invalid HEX yields empty/garbage bytes with no error otherwise
-        QByteArray bytes;
-        if (hex) {
-            const HexParseResult r = HexCodec::parse(payloadText);
-            if (!r.ok) {
-                emit transmitError(r.error);
-                return;
-            }
-            bytes = r.bytes;
-        } else {
-            bytes = HexCodec::fromEscapedAscii(payloadText);
-        }
-        if (!m_session || !m_session->send(bytes))
-            emit transmitError(tr("Not connected — macro not sent."));
-    });
     m_macroTable->blockSignals(false);
+}
+
+void SendPanel::onMacroDoubleClicked(int row, int)
+{
+    const QString payloadText = m_macroTable->item(row, 1) ? m_macroTable->item(row, 1)->text() : QString();
+    const bool hex = m_macroTable->item(row, 2)
+        && m_macroTable->item(row, 2)->checkState() == Qt::Checked;
+    // Check parse .ok for hex mode — invalid HEX yields empty/garbage bytes with no error otherwise
+    QByteArray bytes;
+    if (hex) {
+        const HexParseResult r = HexCodec::parse(payloadText);
+        if (!r.ok) {
+            emit transmitError(r.error);
+            return;
+        }
+        bytes = r.bytes;
+    } else {
+        bytes = HexCodec::fromEscapedAscii(payloadText);
+    }
+    if (bytes.isEmpty()) {
+        emit transmitError(tr("Macro %1 is empty.").arg(row + 1));
+        return;
+    }
+    if (!m_session || !m_session->send(bytes))
+        emit transmitError(tr("Not connected — macro not sent."));
 }
 
 QVector<Macro> SendPanel::macros() const

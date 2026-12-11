@@ -43,28 +43,30 @@ void FileLogger::log(const QString &timestamp, QChar direction, const QString &s
     if (!m_file.isOpen())
         return;
     rotateIfNeeded();
+    if (!m_file.isOpen()) // rotation may have failed to reopen
+        return;
     // Sanitise source: replace tabs, newlines, and CR with space to keep TSV rows intact
     QString safeSource = source;
     safeSource.replace(QChar(u'\t'), QChar(u' '));
     safeSource.replace(QChar(u'\n'), QChar(u' '));
     safeSource.replace(QChar(u'\r'), QChar(u' '));
-    // Check each write() return to catch partial/failed writes (full disk, I/O error)
-    if (m_file.write(timestamp.toUtf8()) < 0)
+    // Build the whole row first and write it once: a disk-full error can no
+    // longer leave a half-written TSV line behind.
+    QByteArray line;
+    line.reserve(timestamp.size() + safeSource.size() + payload.size() * 3 + 8);
+    line += timestamp.toUtf8();
+    line += '\t';
+    line += direction.toLatin1();
+    line += '\t';
+    line += safeSource.toUtf8();
+    line += '\t';
+    line += payload.toHex(' ').toUpper();
+    line += '\n';
+    const qint64 pos = m_file.pos();
+    if (m_file.write(line) != line.size()) {
+        m_file.resize(pos); // roll back the torn row so the log stays parseable
         return;
-    if (m_file.write("\t", 1) < 0)
-        return;
-    if (m_file.write(QString(direction).toUtf8()) < 0)
-        return;
-    if (m_file.write("\t", 1) < 0)
-        return;
-    if (m_file.write(safeSource.toUtf8()) < 0)
-        return;
-    if (m_file.write("\t", 1) < 0)
-        return;
-    if (m_file.write(payload.toHex(' ').toUpper()) < 0)
-        return;
-    if (m_file.write("\n", 1) < 0)
-        return;
+    }
 }
 
 void FileLogger::rotateIfNeeded()
@@ -72,15 +74,17 @@ void FileLogger::rotateIfNeeded()
     if (!m_file.isOpen() || m_file.size() < m_maxBytes)
         return;
     m_file.close();
-    // Rename first, then remove old backup — prevents history loss on failed rename
+    // QFile::rename never overwrites an existing target on Windows: remove the
+    // previous backup first, otherwise rotation would fail forever after the
+    // first one and the log would grow without bound.
+    QFile::remove(m_path + QStringLiteral(".1"));
     if (!QFile::rename(m_path, m_path + QStringLiteral(".1"))) {
-        // Rename failed (target locked, permissions, cross-volume) — abort rotation
-        // Keep writing to original; log the failure via error flag
+        // Rename failed (target locked, permissions, cross-volume) — keep
+        // appending to the original file instead of losing the stream.
         m_file.setFileName(m_path);
         m_file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text);
         return;
     }
-    QFile::remove(m_path + QStringLiteral(".1")); // remove old backup after successful rename
     m_file.setFileName(m_path);
     if (!m_file.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text))
         return; // open failed — silently drop

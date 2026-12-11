@@ -156,6 +156,7 @@ QString HexCodec::toHex(const QByteArray &data, QChar separator)
 QString HexCodec::toHexDump(const QByteArray &data, int bytesPerRow, quint64 baseOffset)
 {
     QString out;
+    bytesPerRow = qMax(1, bytesPerRow); // a zero/negative row width would divide by zero
     const int n = data.size();
     const int rowCount = (n + bytesPerRow - 1) / bytesPerRow;
     out.reserve(rowCount * (bytesPerRow * 3 + 16));

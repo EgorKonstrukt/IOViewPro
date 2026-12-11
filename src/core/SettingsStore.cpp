@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "core/SettingsStore.h"
 
+#include <QDebug>
+
 namespace ioview {
 
 namespace {
@@ -152,10 +154,10 @@ QVector<Macro> SettingsStore::macros() const
 }
 void SettingsStore::setMacros(const QVector<Macro> &macros)
 {
-    // Warn if macros exceed slot count — user loses extras with no warning otherwise
-    if (macros.size() > kMacroSlots) {
-        // TODO: emit warning or error to caller; for now, silently truncate
-    }
+    // Only kMacroSlots slots exist; surface the loss instead of truncating silently.
+    if (macros.size() > kMacroSlots)
+        qWarning("SettingsStore::setMacros: %d macros given, only %d slots persist",
+                 static_cast<int>(macros.size()), kMacroSlots);
     for (int i = 0; i < kMacroSlots; ++i) {
         const Macro m = (i < macros.size()) ? macros.at(i) : Macro{};
         const QString base = QStringLiteral("v1/macro/%1/").arg(i);
