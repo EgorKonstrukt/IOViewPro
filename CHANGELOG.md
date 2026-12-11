@@ -62,6 +62,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in-flight asynchronous connect instead of letting it complete later.
 
 ### Added
+- Controller knob (QDial) widget type.
+- Serial writes now loop until every byte is accepted (partial writes at low
+  baud no longer silently drop the tail).
 - Controller spin boxes coalesce rapid steps (120 ms) into a single settled
   command instead of flooding the device; MCP `get_status` now reports the
   app version.

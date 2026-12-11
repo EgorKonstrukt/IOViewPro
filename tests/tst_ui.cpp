@@ -22,6 +22,7 @@
 #include <QSettings>
 #include <QTextCursor>
 #include <QSpinBox>
+#include <QDial>
 #include <QSignalSpy>
 #include <QSlider>
 #include <QTemporaryDir>
@@ -520,11 +521,32 @@ void TestUi::controllerPanelBuildsAndSends()
     spinBox->setValue(30);
     QTRY_COMPARE_WITH_TIMEOUT(port->written, QByteArray("POS=30"), 2000);
 
+    // Knob (QDial) sends its settled value on release, like the slider.
+    ControllerWidget dial;
+    dial.id = QStringLiteral("t-dial");
+    dial.type = QStringLiteral("dial");
+    dial.name = QStringLiteral("VolCtl");
+    dial.payload = QStringLiteral("VOL=%v");
+    dial.ending = 0;
+    dial.minValue = 0;
+    dial.maxValue = 100;
+    dial.value = 50;
+    QVERIFY(panel.addWidget(dial));
+    auto *dialWidget = panel.findChild<QDial *>();
+    QVERIFY(dialWidget);
+    port->written.clear();
+    dialWidget->setValue(66);
+    emit dialWidget->sliderReleased();
+    QCOMPARE(port->written, QByteArray("VOL=66"));
+    port->written.clear();
+    QVERIFY(panel.activateWidget(QStringLiteral("t-dial"), QStringLiteral("20")));
+    QCOMPARE(port->written, QByteArray("VOL=20"));
+
     // The layout persists through SettingsStore into a fresh panel instance.
     SettingsStore reloaded;
-    QCOMPARE(reloaded.controllerWidgets().size(), 4);
+    QCOMPARE(reloaded.controllerWidgets().size(), 5);
     ControllerPanel panel2(&session, &reloaded);
-    QCOMPARE(panel2.widgetCount(), 4);
+    QCOMPARE(panel2.widgetCount(), 5);
 }
 
 QTEST_MAIN(TestUi)

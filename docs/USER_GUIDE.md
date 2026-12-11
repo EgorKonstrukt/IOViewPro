@@ -78,8 +78,8 @@ and IOViewPro re-attaches automatically.
 ## 3b. Build your own controller
 
 The **Controller** dock lets you assemble a small custom control surface
-from Qt widgets: push buttons, toggle buttons, sliders, spin boxes,
-check boxes, text senders and LED indicators that light up when a chosen
+from Qt widgets: push buttons, toggle buttons, sliders, knobs (dials),
+spin boxes, check boxes, text senders and LED indicators that light up when a chosen
 RX pattern arrives. Pick a type, press **Add**, then set its name and
 command template in the editor — `%v` is replaced by the widget value
 (`1`/`0` for toggles, the number for sliders/spins, the typed text for

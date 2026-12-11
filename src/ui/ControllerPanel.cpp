@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QDial>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTimer>
@@ -99,7 +100,8 @@ public:
         m_endingBox->setCurrentIndex(initial.ending);
         form->addRow(tr("Line ending"), m_endingBox);
 
-        const bool ranged = initial.type == QStringLiteral("slider") || initial.type == QStringLiteral("spin");
+        const bool ranged = initial.type == QStringLiteral("slider") || initial.type == QStringLiteral("spin")
+            || initial.type == QStringLiteral("dial");
         m_minSpin = new QSpinBox(this);
         m_minSpin->setRange(-100000, 100000);
         m_minSpin->setValue(initial.minValue);
@@ -169,6 +171,12 @@ ControllerWidget defaultWidget(const QString &type)
         w.minValue = 0;
         w.maxValue = 100;
         w.value = 50;
+    } else if (type == QStringLiteral("dial")) {
+        w.name = QStringLiteral("Volume");
+        w.payload = QStringLiteral("VOL=%v");
+        w.minValue = 0;
+        w.maxValue = 100;
+        w.value = 50;
     } else if (type == QStringLiteral("spin")) {
         w.name = QStringLiteral("Position");
         w.payload = QStringLiteral("POS=%v");
@@ -203,6 +211,7 @@ ControllerPanel::ControllerPanel(Session *session, SettingsStore *store, QWidget
     m_typeBox->addItem(tr("Push button"), QStringLiteral("button"));
     m_typeBox->addItem(tr("Toggle button"), QStringLiteral("toggle"));
     m_typeBox->addItem(tr("Slider"), QStringLiteral("slider"));
+    m_typeBox->addItem(tr("Knob (dial)"), QStringLiteral("dial"));
     m_typeBox->addItem(tr("Spin box"), QStringLiteral("spin"));
     m_typeBox->addItem(tr("Check box"), QStringLiteral("checkbox"));
     m_typeBox->addItem(tr("Text send"), QStringLiteral("lineedit"));
@@ -250,6 +259,8 @@ QString ControllerPanel::typeLabel(const QString &type)
         return tr("Toggle");
     if (type == QStringLiteral("slider"))
         return tr("Slider");
+    if (type == QStringLiteral("dial"))
+        return tr("Knob");
     if (type == QStringLiteral("spin"))
         return tr("Spin");
     if (type == QStringLiteral("checkbox"))
@@ -326,7 +337,7 @@ bool ControllerPanel::activateWidget(const QString &idOrName, const QString &val
         persist();
         rebuild();
         sendValue = on ? QStringLiteral("1") : QStringLiteral("0");
-    } else if (w.type == QStringLiteral("slider") || w.type == QStringLiteral("spin")) {
+    } else if (w.type == QStringLiteral("slider") || w.type == QStringLiteral("spin") || w.type == QStringLiteral("dial")) {
         bool ok = false;
         int v = valueText.toInt(&ok);
         if (!ok)
@@ -335,7 +346,7 @@ bool ControllerPanel::activateWidget(const QString &idOrName, const QString &val
         w.value = v;
         m_widgets[idx].value = v;
         persist();
-        if (w.type == QStringLiteral("slider"))
+        if (w.type == QStringLiteral("slider") || w.type == QStringLiteral("dial"))
             rebuild();
         sendValue = QString::number(v);
     } else if (w.type == QStringLiteral("button")) {
@@ -422,6 +433,22 @@ void ControllerPanel::rebuild()
                 sendFor(w, QString::number(slider->value()));
             });
             layout->addWidget(slider);
+        } else if (w.type == QStringLiteral("dial")) {
+            auto *dial = new QDial(box);
+            dial->setRange(w.minValue, w.maxValue);
+            dial->setValue(w.value);
+            dial->setWrapping(false);
+            dial->setNotchesVisible(true);
+            connect(dial, &QDial::valueChanged, this, [this, id](int v) {
+                for (ControllerWidget &m : m_widgets)
+                    if (m.id == id)
+                        m.value = v;
+            });
+            connect(dial, &QDial::sliderReleased, this, [this, dial, w] {
+                persist();
+                sendFor(w, QString::number(dial->value()));
+            });
+            layout->addWidget(dial);
         } else if (w.type == QStringLiteral("spin")) {
             auto *spin = new QSpinBox(box);
             spin->setRange(w.minValue, w.maxValue);

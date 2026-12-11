@@ -119,6 +119,21 @@ private slots:
         session.disconnectPort();
     }
 
+    void largeSendDeliversAllBytes()
+    {
+        Session session;
+        auto *port = new SerialPortBackend(settings());
+        session.setPort(port);
+        QVERIFY(session.connectPort());
+        QByteArray payload;
+        payload.resize(16384);
+        for (int i = 0; i < payload.size(); ++i)
+            payload[i] = static_cast<char>(i % 251);
+        QVERIFY(session.send(payload));
+        QCOMPARE(session.txBytes(), qint64(payload.size()));
+        session.disconnectPort();
+    }
+
     void mcpEsp32SequencesOnDevice()
     {
         Session session;
