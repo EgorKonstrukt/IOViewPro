@@ -88,6 +88,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - The window title shows the live port ("IOViewPro — COM26 @ 115200") while
   connected, and returns to "IOViewPro" when disconnected.
+- `--help`, `--version` and option errors are written as text with exit codes
+  0/0/2 instead of going through `QCommandLineParser::process()`, whose modal
+  message box could block scripted launches forever. On Windows the app
+  attaches to the launching console so the text is visible from cmd/PowerShell.
 - TCP client connects asynchronously: `open()` no longer blocks the GUI thread
   for up to `timeoutMs` (`waitForConnected`). The attempt is bounded by a timer
   and reports via `opened()` / `errorOccurred()`.
