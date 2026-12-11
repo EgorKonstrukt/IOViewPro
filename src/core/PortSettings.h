@@ -70,6 +70,7 @@ struct SerialPreset {
     int stopBits = 1;
     int flowControl = 0;
     bool dtr = true;   ///< Assert DTR on open (auto-reset circuits need it).
+    bool rts = false;  ///< Assert RTS on open (idle-low for auto-reset circuits).
 };
 
 /// Built-in preset table (pure data, no OS calls — unit-testable).

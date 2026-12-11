@@ -219,9 +219,8 @@ void ConnectionPanel::buildSerialPage()
         setByData(m_parityBox, p.parity);
         setByData(m_stopBox, p.stopBits);
         setByData(m_flowBox, p.flowControl);
-        // TODO: preset applies DTR only — RTS left at user's current value. SerialPreset has no RTS field;
-        // either add RTS to SerialPreset or document intentional omission.
         m_dtrBox->setChecked(p.dtr);
+        m_rtsBox->setChecked(p.rts);
     });
     m_portBox = new QComboBox(page);
     m_portBox->setEditable(false);

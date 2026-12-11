@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "io/UdpBackend.h"
 
+#include <QHostInfo>
+
 namespace ioview {
 
 UdpBackend::UdpBackend(UdpSettings settings, QObject *parent)
@@ -31,6 +33,17 @@ bool UdpBackend::open()
         emit errorOccurred(tr("Cannot bind UDP port %1: %2").arg(m_settings.localPort).arg(m_socket.errorString()));
         return false;
     }
+    m_remote = QHostAddress(m_settings.remoteHost);
+    if (m_remote.isNull() && !m_settings.remoteHost.isEmpty()) {
+        // Host name ("localhost", "esp32.local"): resolve asynchronously so the
+        // GUI thread never blocks on DNS. Writes before resolution report it.
+        QHostInfo::lookupHost(m_settings.remoteHost, this, [this](const QHostInfo &info) {
+            if (!info.addresses().isEmpty())
+                m_remote = info.addresses().constFirst();
+            else
+                emit errorOccurred(tr("Cannot resolve %1: %2").arg(m_settings.remoteHost, info.errorString()));
+        });
+    }
     m_open = true;
     emit opened();
     return true;
@@ -49,7 +62,11 @@ qint64 UdpBackend::write(const QByteArray &data)
 {
     if (!m_open)
         return -1;
-    const qint64 n = m_socket.writeDatagram(data, QHostAddress(m_settings.remoteHost), m_settings.remotePort);
+    if (m_remote.isNull()) {
+        emit errorOccurred(tr("Remote host %1 is not resolved yet.").arg(m_settings.remoteHost));
+        return -1;
+    }
+    const qint64 n = m_socket.writeDatagram(data, m_remote, m_settings.remotePort);
     if (n < 0)
         emit errorOccurred(m_socket.errorString());
     else

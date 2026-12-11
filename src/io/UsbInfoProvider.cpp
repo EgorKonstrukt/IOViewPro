@@ -12,9 +12,8 @@
 // NOTE: usbiodef.h only *declares* GUID_DEVINTERFACE_USB_DEVICE (DEFINE_GUID
 // without INITGUID); defining the well-known value locally avoids an extra
 // link dependency and initguid.h side effects.
-// USB device interface class {A5DCBF10-6530-11D2-901F-00C04FB951ED}.
-// TODO: verify this GUID against usbiodef.h's GUID_DEVINTERFACE_USB_DEVICE
-// declaration before trusting SetupDiGetClassDevsW results.
+// USB device interface class {A5DCBF10-6530-11D2-901F-00C04FB951ED} = the
+// well-known GUID_DEVINTERFACE_USB_DEVICE from usbiodef.h.
 static const GUID kGuidDevinterfaceUsbDevice = {
     0xA5DCBF10, 0x6530, 0x11D2, {0x90, 0x1F, 0x00, 0xC0, 0x4F, 0xB9, 0x51, 0xED}};
 #endif
@@ -65,11 +64,17 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
             if (m.hasMatch()) {
                 info.vid = static_cast<quint16>(m.captured(1).toUShort(nullptr, 16));
                 info.pid = static_cast<quint16>(m.captured(2).toUShort(nullptr, 16));
-                // Serial is commonly the trailing HardwareID segment after the last backslash.
-                const QString tail = info.hardwareId.section(QChar(u'\\'), -1);
-                if (!tail.contains(QStringLiteral("VID_"), Qt::CaseInsensitive))
-                    info.serial = tail;
             }
+        }
+        // The iSerial string is not in SPDRP_HARDWAREID; the device instance ID
+        // ("USB\VID_x&PID_y\<serial-or-location>") is the only place SetupAPI
+        // exposes it without opening the device.
+        wchar_t instanceId[1024] = {};
+        if (SetupDiGetDeviceInstanceIdW(devs, &devInfo, instanceId, ARRAYSIZE(instanceId), nullptr)) {
+            const QString id = QString::fromWCharArray(instanceId);
+            const QString tail = id.section(QChar(u'\\'), -1);
+            if (!tail.isEmpty() && !tail.contains(QStringLiteral("VID_"), Qt::CaseInsensitive))
+                info.serial = tail;
         }
         if (info.description.isEmpty() && info.hardwareId.isEmpty())
             continue;

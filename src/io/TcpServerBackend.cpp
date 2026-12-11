@@ -40,9 +40,16 @@ bool TcpServerBackend::open()
 void TcpServerBackend::close()
 {
     const bool was = isOpen() || !m_clients.isEmpty();
-    qDeleteAll(m_clients);
-    m_clients.clear();
     m_server.close();
+    // Deferred deletion: a client may still be inside a signal emission
+    // (readyRead/disconnected) higher up the stack.
+    const QVector<QTcpSocket *> clients = m_clients;
+    m_clients.clear();
+    for (QTcpSocket *client : clients) {
+        client->disconnect(this); // detach our readyRead/disconnected lambdas
+        client->disconnectFromHost();
+        client->deleteLater();
+    }
     if (was)
         emit closed();
 }

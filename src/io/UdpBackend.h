@@ -5,6 +5,7 @@
 #include "core/PortSettings.h"
 #include "io/AbstractPort.h"
 
+#include <QHostAddress>
 #include <QUdpSocket>
 
 namespace ioview {
@@ -30,6 +31,7 @@ private slots:
 private:
     UdpSettings m_settings;
     QUdpSocket m_socket;
+    QHostAddress m_remote; ///< Resolved remote (IP given directly, or looked up).
     bool m_open = false;
 };
 
