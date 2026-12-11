@@ -31,13 +31,13 @@ $DeployDir = Join-Path $BuildDir 'deploy'
 
 # --- Qt auto-detect ------------------------------------------------------------
 if ([string]::IsNullOrWhiteSpace($QtPrefix)) {
-    $candidates = Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
+    $candidates = @(Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
         Sort-Object Name -Descending |
         ForEach-Object {
             $p = Join-Path $_.FullName 'msvc2022_64'
             if (Test-Path (Join-Path $p 'bin\qmake.exe')) { return $p }
             if (Test-Path (Join-Path $p 'bin\windeployqt.exe')) { return $p }
-        } | Where-Object { $_ }
+        } | Where-Object { $_ })
     if ($candidates.Count -eq 0) {
         throw 'Qt msvc2022_64 not found under C:\Qt. Pass -QtPrefix explicitly.'
     }
@@ -47,6 +47,8 @@ $QtBin = Join-Path $QtPrefix 'bin'
 if (-not (Test-Path (Join-Path $QtBin 'windeployqt.exe'))) {
     throw "windeployqt.exe not found in $QtBin"
 }
+# Tests and the built exe need the Qt runtime on PATH in this session.
+$env:PATH = "$QtBin;$env:PATH"
 Write-Host "-- Qt: $QtPrefix"
 
 # --- MSVC environment ----------------------------------------------------------
@@ -70,21 +72,21 @@ Write-Host "-- MSVC: $VsDevCmd"
 # --- configure -----------------------------------------------------------------
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 $cmakeArgs = @(
-    '-S', "`"$RepoRoot`",
-    '-B', "`"$BuildDir`",
-    '-G', 'NMake Makefiles',
+    '-S', ('"' + $RepoRoot + '"'),
+    '-B', ('"' + $BuildDir + '"'),
+    '-G', '"NMake Makefiles"',
     "-DCMAKE_BUILD_TYPE=$Config",
-    "-DCMAKE_PREFIX_PATH=`"$QtPrefix`"
+    ('-DCMAKE_PREFIX_PATH="' + $QtPrefix + '"')
 )
 if ($SkipTests) { $cmakeArgs += '-DIOVIEW_ENABLE_TESTS=OFF' }
 
-$cfg = "`"$VsDevCmd`" -arch=amd64 >nul && cmake $($cmakeArgs -join ' ')"
+$cfg = '"' + $VsDevCmd + '" -arch=amd64 >nul && cmake ' + ($cmakeArgs -join ' ')
 Write-Host "-- Configuring: $cfg"
 cmd /c $cfg
 if ($LASTEXITCODE -ne 0) { throw "cmake configure failed ($LASTEXITCODE)." }
 
 # --- build ----------------------------------------------------------------------
-$build = "`"$VsDevCmd`" -arch=amd64 >nul && cmake --build `"$BuildDir`" --config $Config"
+$build = '"' + $VsDevCmd + '" -arch=amd64 >nul && cmake --build "' + $BuildDir + '" --config ' + $Config
 Write-Host '-- Building ...'
 cmd /c $build
 if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)." }
@@ -92,14 +94,16 @@ if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)." }
 # --- tests -----------------------------------------------------------------------
 if (-not $SkipTests) {
     Write-Host '-- Running tests ...'
-    cmd /c "`"$VsDevCmd`" -arch=amd64 >nul && ctest --test-dir `"$BuildDir`" --output-on-failure -C $Config"
+    $ctestCmd = '"' + $VsDevCmd + '" -arch=amd64 >nul && ctest --test-dir "' + $BuildDir + '" --output-on-failure -C ' + $Config
+    cmd /c $ctestCmd
     if ($LASTEXITCODE -ne 0) { throw "tests failed ($LASTEXITCODE)." }
 }
 
 # --- install + windeployqt --------------------------------------------------------
 if (-not $SkipDeploy) {
     Write-Host "-- Installing to $DeployDir ..."
-    cmd /c "`"$VsDevCmd`" -arch=amd64 >nul && cmake --install `"$BuildDir`" --prefix `"$DeployDir`" --config $Config"
+    $installCmd = '"' + $VsDevCmd + '" -arch=amd64 >nul && cmake --install "' + $BuildDir + '" --prefix "' + $DeployDir + '" --config ' + $Config
+    cmd /c $installCmd
     if ($LASTEXITCODE -ne 0) { throw "install failed ($LASTEXITCODE)." }
     Write-Host '-- windeployqt ...'
     & (Join-Path $QtBin 'windeployqt.exe') --release --no-translations --no-system-d3d-compiler `
@@ -107,5 +111,5 @@ if (-not $SkipDeploy) {
     if ($LASTEXITCODE -ne 0) { throw "windeployqt failed ($LASTEXITCODE)." }
     Write-Host ''
     Write-Host ("OK  runnable app: {0}" -f (Join-Path $DeployDir 'IOViewPro.exe'))
-    Write-Host ("    installer input: powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -SourceDir `"$DeployDir`"")
+    Write-Host ('    installer input: powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -SourceDir "' + $DeployDir + '"')
 }

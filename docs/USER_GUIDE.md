@@ -3,7 +3,7 @@
 ## 0. Launching from the command line
 
 ```
-IOViewPro [--port <name>] [--baud <rate>] [--connect] [--log <file>]
+IOViewPro [--port <name>] [--baud <rate>] [--connect] [--log <file>] [--mcp] [--mcp-port <port>]
 ```
 
 Preselects the serial port (switching the Connection dock to Serial),
@@ -14,7 +14,8 @@ shortcuts and bug reports:
 IOViewPro --port COM26 --baud 115200 --connect --log capture.tsv
 ```
 
-`--help` and `--version` are also available.
+`--help` and `--version` are also available. `--mcp` starts the localhost
+MCP server described in section 6b (default `127.0.0.1:4721`).
 
 ## 1. Connect to a microcontroller
 
@@ -87,6 +88,26 @@ driver) and is intentionally out of the default installer.
   (10 MB default). The status bar keeps a `● REC <file>` indicator (full path
   in its tooltip) while logging is active.
 - **File → Export view** dumps the current (filtered) buffer to TXT or CSV.
+
+## 6b. MCP server for LLM clients
+
+Enable **Tools → MCP server (127.0.0.1)** (or launch with `--mcp` /
+`--mcp-port 4721`). The status bar shows `MCP :<port>` while listening.
+The server is **off by default** and binds to loopback only.
+
+Endpoint: `http://127.0.0.1:4721/mcp` (JSON-RPC 2.0 over HTTP POST:
+`initialize`, `ping`, `tools/list`, `tools/call`; `GET /health` returns
+status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
+`connect_serial`, `connect_tcp_client`, `connect_tcp_server`,
+`connect_udp`, `disconnect`, `send_text`, `send_hex`, `read_recent`,
+`clear_capture`, `set_auto_reconnect`, `start_logging`, `stop_logging`.
+
+Example:
+
+```powershell
+curl.exe -s http://127.0.0.1:4721/mcp -H "Content-Type: application/json" `
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"read_recent\",\"arguments\":{\"limit\":20}}}"
+```
 
 ## 7. CRC tools
 

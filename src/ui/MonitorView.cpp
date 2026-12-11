@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MonitorView implementation (batched rendering, ~12 Hz flush).
 #include "ui/MonitorView.h"
 #include "ui/IconLoader.h"
@@ -35,7 +35,7 @@ MonitorView::MonitorView(QWidget *parent)
     m_modeBox->setToolTip(tr("Rendering mode (does not affect capture or log)"));
     // The stream offset intentionally keeps counting across mode switches:
     // old text stays in the view, so restarting at 0 would mislabel new dumps.
-    connect(m_modeBox, &QComboBox::currentIndexChanged, this, &MonitorView::viewModeChanged);
+    connect(m_modeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &MonitorView::viewModeChanged);
     bar->addWidget(m_modeBox);
 
     m_tsCheck = new QCheckBox(tr("Timestamp"), this);

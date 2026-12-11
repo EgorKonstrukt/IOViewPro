@@ -12,7 +12,6 @@ jobs:
         with:
           version: '6.8.0'
           arch: 'win64_msvc2022_64'
-          modules: 'qtbase qtsvg qttools'
           cache: true
       - name: Fetch qlementine icons
         shell: pwsh

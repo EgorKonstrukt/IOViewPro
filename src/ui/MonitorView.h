@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MonitorView: throttled, filterable traffic terminal.
 #pragma once
 

@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
+find_package(Qt${IOVIEW_QT_VERSION} REQUIRED COMPONENTS Test)
 
 function(ioview_add_test name source)
     add_executable(${name} ${source})
-    target_link_libraries(${name} PRIVATE ioview_core Qt6::Test)
+    target_link_libraries(${name} PRIVATE ioview_core Qt${IOVIEW_QT_VERSION}::Test)
     target_include_directories(${name} PRIVATE ${CMAKE_SOURCE_DIR}/src)
     add_test(NAME ${name} COMMAND ${name})
 endfunction()
@@ -17,6 +17,7 @@ ioview_add_test(tst_logger tst_logger.cpp)
 ioview_add_test(tst_session tst_Session.cpp)
 ioview_add_test(tst_settings tst_settings.cpp)
 ioview_add_test(tst_network tst_network.cpp)
+ioview_add_test(tst_mcp tst_mcp.cpp)
 ioview_add_test(tst_ui tst_ui.cpp)
 target_link_libraries(tst_ui PRIVATE ioview_ui)
 # Headless: widgets still work without a display.

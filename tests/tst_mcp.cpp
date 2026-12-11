@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: MPL-2.0
+// IOViewPro — MCP server protocol and tool tests.
+#include "core/McpServer.h"
+#include "core/Session.h"
+
+#include "FakePort.h"
+
+#include <QEventLoop>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTcpSocket>
+#include <QTest>
+#include <QTimer>
+
+using namespace ioview;
+
+namespace {
+
+QJsonObject request(int id, const QString &method, const QJsonObject &params = {})
+{
+    QJsonObject obj;
+    obj.insert(QStringLiteral("jsonrpc"), QStringLiteral("2.0"));
+    obj.insert(QStringLiteral("id"), id);
+    obj.insert(QStringLiteral("method"), method);
+    if (!params.isEmpty())
+        obj.insert(QStringLiteral("params"), params);
+    return obj;
+}
+
+QJsonObject toolCall(int id, const QString &name, const QJsonObject &args = {})
+{
+    QJsonObject params;
+    params.insert(QStringLiteral("name"), name);
+    params.insert(QStringLiteral("arguments"), args);
+    return request(id, QStringLiteral("tools/call"), params);
+}
+
+QJsonObject structuredOf(const QJsonObject &response)
+{
+    return response.value(QStringLiteral("result")).toObject().value(QStringLiteral("structuredContent")).toObject();
+}
+
+bool readHttpResponse(QTcpSocket &socket, QJsonObject *out, int timeoutMs = 3000)
+{
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&socket, &QTcpSocket::disconnected, &loop, &QEventLoop::quit);
+    timer.start(timeoutMs);
+    loop.exec();
+    const QByteArray all = socket.readAll();
+    const int split = all.indexOf("\r\n\r\n");
+    if (split < 0)
+        return false;
+    const QJsonDocument doc = QJsonDocument::fromJson(all.mid(split + 4));
+    if (!doc.isObject())
+        return false;
+    *out = doc.object();
+    return true;
+}
+
+void sendHttp(QTcpSocket &socket, const QJsonObject &payload)
+{
+    const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
+    const QString head = QStringLiteral("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: %1\r\nConnection: close\r\n\r\n")
+                             .arg(body.size());
+    socket.write(head.toUtf8() + body);
+}
+
+} // namespace
+
+class TestMcp : public QObject {
+    Q_OBJECT
+private slots:
+    void initializeAndPing();
+    void toolsListContainsCoreTools();
+    void statusSendAndReadRecent();
+    void unknownToolIsError();
+    void notificationHasNoResponse();
+    void httpRoundTrip();
+};
+
+void TestMcp::initializeAndPing()
+{
+    Session session;
+    McpServer server(&session);
+    QJsonObject initParams;
+    initParams.insert(QStringLiteral("protocolVersion"), QStringLiteral("2025-03-26"));
+    const QJsonObject init = server.handleRequest(request(1, QStringLiteral("initialize"), initParams));
+    const QJsonObject result = init.value(QStringLiteral("result")).toObject();
+    QCOMPARE(result.value(QStringLiteral("protocolVersion")).toString(), QStringLiteral("2025-03-26"));
+    QCOMPARE(result.value(QStringLiteral("serverInfo")).toObject().value(QStringLiteral("name")).toString(),
+             QStringLiteral("IOViewPro"));
+
+    const QJsonObject ping = server.handleRequest(request(2, QStringLiteral("ping")));
+    QVERIFY(ping.contains(QStringLiteral("result")));
+    QVERIFY(!ping.contains(QStringLiteral("error")));
+}
+
+void TestMcp::toolsListContainsCoreTools()
+{
+    Session session;
+    McpServer server(&session);
+    const QJsonObject response = server.handleRequest(request(1, QStringLiteral("tools/list")));
+    const QJsonArray tools = response.value(QStringLiteral("result")).toObject().value(QStringLiteral("tools")).toArray();
+    QStringList names;
+    for (const QJsonValue &tool : tools)
+        names.append(tool.toObject().value(QStringLiteral("name")).toString());
+    for (const QString &expected : {QStringLiteral("get_status"), QStringLiteral("list_serial_ports"),
+                                    QStringLiteral("connect_serial"), QStringLiteral("connect_tcp_client"),
+                                    QStringLiteral("send_text"), QStringLiteral("send_hex"),
+                                    QStringLiteral("read_recent"), QStringLiteral("disconnect")})
+        QVERIFY2(names.contains(expected), qPrintable(expected));
+}
+
+void TestMcp::statusSendAndReadRecent()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    McpServer server(&session);
+
+    const QJsonObject status = structuredOf(server.handleRequest(toolCall(1, QStringLiteral("get_status"))));
+    QVERIFY(status.value(QStringLiteral("connected")).toBool());
+    QCOMPARE(status.value(QStringLiteral("displayName")).toString(), QStringLiteral("FAKE"));
+
+    QJsonObject sendArgs;
+    sendArgs.insert(QStringLiteral("text"), QStringLiteral("hi\\r\\n"));
+    const QJsonObject sent = structuredOf(server.handleRequest(toolCall(2, QStringLiteral("send_text"), sendArgs)));
+    QCOMPARE(sent.value(QStringLiteral("sentBytes")).toInt(), 4);
+    QCOMPARE(port->written, QByteArray("hi\r\n"));
+
+    QJsonObject hexArgs;
+    hexArgs.insert(QStringLiteral("hex"), QStringLiteral("0x41 42"));
+    const QJsonObject sentHex = structuredOf(server.handleRequest(toolCall(3, QStringLiteral("send_hex"), hexArgs)));
+    QCOMPARE(sentHex.value(QStringLiteral("sentBytes")).toInt(), 2);
+
+    const QJsonObject recent = structuredOf(server.handleRequest(toolCall(4, QStringLiteral("read_recent"))));
+    QCOMPARE(recent.value(QStringLiteral("count")).toInt(), 2);
+    const QJsonArray entries = recent.value(QStringLiteral("entries")).toArray();
+    QCOMPARE(entries.at(1).toObject().value(QStringLiteral("direction")).toString(), QStringLiteral("tx"));
+    QCOMPARE(entries.at(1).toObject().value(QStringLiteral("hex")).toString(), QStringLiteral("41 42"));
+}
+
+void TestMcp::unknownToolIsError()
+{
+    Session session;
+    McpServer server(&session);
+    const QJsonObject response = server.handleRequest(toolCall(9, QStringLiteral("no_such_tool")));
+    QCOMPARE(response.value(QStringLiteral("error")).toObject().value(QStringLiteral("code")).toInt(), -32602);
+}
+
+void TestMcp::notificationHasNoResponse()
+{
+    Session session;
+    McpServer server(&session);
+    QJsonObject notification;
+    notification.insert(QStringLiteral("jsonrpc"), QStringLiteral("2.0"));
+    notification.insert(QStringLiteral("method"), QStringLiteral("notifications/initialized"));
+    QVERIFY(server.handleRequest(notification).isEmpty());
+}
+
+void TestMcp::httpRoundTrip()
+{
+    Session session;
+    McpServer server(&session);
+    QString error;
+    QVERIFY2(server.start(0, &error), qPrintable(error));
+    QVERIFY(server.port() != 0);
+
+    QTcpSocket socket;
+    socket.connectToHost(QHostAddress::LocalHost, server.port());
+    QVERIFY(socket.waitForConnected(2000));
+    sendHttp(socket, request(7, QStringLiteral("ping")));
+    QJsonObject response;
+    QVERIFY(readHttpResponse(socket, &response));
+    QCOMPARE(response.value(QStringLiteral("id")).toInt(), 7);
+    QVERIFY(response.contains(QStringLiteral("result")));
+
+    server.stop();
+    QVERIFY(!server.isListening());
+}
+
+QTEST_MAIN(TestMcp)
+#include "tst_mcp.moc"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — unit tests for the known USB-UART chip DB and MCU presets.
 #include "core/PortSettings.h"
 #include "io/SerialEnumerator.h"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — TrafficBuffer bounds, snapshot and sequence semantics.
 #include "core/TrafficBuffer.h"
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — loopback integration tests for the QtNetwork backends.
 #include "io/TcpClientBackend.h"
 #include "io/TcpServerBackend.h"

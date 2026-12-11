@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — StatsPanel: RX/TX counters, rates, uptime, error count.
 #pragma once
 

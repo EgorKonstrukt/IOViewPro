@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — serial port enumeration (SetupAPI on Windows, /dev scan on POSIX).
 #include "io/SerialEnumerator.h"
 
@@ -13,26 +13,11 @@
 
 namespace ioview {
 
-#ifdef Q_OS_WIN
-
-namespace {
-// Extract USB VID/PID from a HardwareID like "USB\VID_1A86&PID_7523&REV_...".
-bool parseVidPid(const QString &hwId, quint16 &vid, quint16 &pid)
-{
-    static const QRegularExpression re(QStringLiteral("VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})"));
-    const auto m = re.match(hwId);
-    if (!m.hasMatch())
-        return false;
-    vid = static_cast<quint16>(m.captured(1).toUShort(nullptr, 16));
-    pid = static_cast<quint16>(m.captured(2).toUShort(nullptr, 16));
-    return true;
-}
-} // namespace
-
 QString SerialEnumerator::chipLabelFor(quint16 vid, quint16 pid)
 {
     // Keyed by (VID << 16) | PID. Covers the bridges and MCU USB functions
     // firmware engineers meet daily; unknown pairs honestly return "".
+    // (Defined for every OS: the POSIX enumerator calls it too.)
     static const struct {
         quint32 key;
         const char *label;
@@ -54,6 +39,22 @@ QString SerialEnumerator::chipLabelFor(quint16 vid, quint16 pid)
     }
     return {};
 }
+
+#ifdef Q_OS_WIN
+
+namespace {
+// Extract USB VID/PID from a HardwareID like "USB\VID_1A86&PID_7523&REV_...".
+bool parseVidPid(const QString &hwId, quint16 &vid, quint16 &pid)
+{
+    static const QRegularExpression re(QStringLiteral("VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})"));
+    const auto m = re.match(hwId);
+    if (!m.hasMatch())
+        return false;
+    vid = static_cast<quint16>(m.captured(1).toUShort(nullptr, 16));
+    pid = static_cast<quint16>(m.captured(2).toUShort(nullptr, 16));
+    return true;
+}
+} // namespace
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {

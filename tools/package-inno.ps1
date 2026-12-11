@@ -18,7 +18,8 @@ param(
     [string]$Config = 'Release',
     [string]$SourceDir = '',
     [string]$OutputDir = '',
-    [string]$Version = ''
+    [string]$Version = '',
+    [string]$IsccPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,9 +39,18 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = if ($m.Success) { $m.Groups[1].Value } else { '1.0.0' }
 }
 
-$ISCC = 'C:\Program Files\Inno Setup 7\ISCC.exe'
-if (-not (Test-Path -LiteralPath $ISCC)) {
-    throw 'ISCC.exe not found. Install Inno Setup 7 (https://jrsoftware.org/isinfo.php).'
+$ISCC = $IsccPath
+if ([string]::IsNullOrWhiteSpace($ISCC)) {
+    $candidates = @(
+        'C:\Program Files\Inno Setup 7\ISCC.exe',
+        'C:\Program Files\Inno Setup 6\ISCC.exe',
+        'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+        'C:\Program Files (x86)\Inno Setup 5\ISCC.exe'
+    )
+    $ISCC = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+if ([string]::IsNullOrWhiteSpace($ISCC) -or -not (Test-Path -LiteralPath $ISCC)) {
+    throw 'ISCC.exe not found. Install Inno Setup (https://jrsoftware.org/isinfo.php) or pass -IsccPath.'
 }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $iss = Join-Path $RepoRoot 'installer\IOViewPro.iss'

@@ -1,7 +1,8 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 #include "app/Application.h"
 
 #include <QFont>
+#include <QIcon>
 #include <QPalette>
 #include <QStyleFactory>
 
@@ -14,6 +15,7 @@ Application::Application(int &argc, char **argv)
     setApplicationName(QStringLiteral("IOViewPro"));
     setApplicationVersion(QStringLiteral(IOVIEW_VERSION));
     setApplicationDisplayName(QStringLiteral("IOViewPro"));
+    setWindowIcon(QIcon(QStringLiteral(":/app/app-icon.svg")));
     // Fusion renders identically on Windows/Linux and honours our palette.
     setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
     QFont mono(QStringLiteral("Cascadia Mono"), 10);

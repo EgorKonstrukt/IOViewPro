@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — QSettings facade: window state, last connection, macros, view toggles.
 #pragma once
 
@@ -41,6 +41,16 @@ public:
     void setUdp(const UdpSettings &s);
     bool autoReconnect() const;
     void setAutoReconnect(bool on);
+
+    // -- appearance --------------------------------------------------------------
+    bool darkTheme() const;
+    void setDarkTheme(bool dark);
+
+    // -- MCP server (opt-in, localhost only) -----------------------------------
+    bool mcpEnabled() const;
+    void setMcpEnabled(bool on);
+    quint16 mcpPort() const;
+    void setMcpPort(quint16 port);
 
     // -- monitor ------------------------------------------------------------
     int viewMode() const; // 0=Text 1=Hex 2=Mixed

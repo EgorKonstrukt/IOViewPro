@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — UDP transport (bound socket, datagram = one traffic entry).
 #pragma once
 

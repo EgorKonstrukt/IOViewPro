@@ -1,9 +1,11 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — Session behaviour against a fake transport.
 #include "core/Session.h"
 
 #include "FakePort.h"
 
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace ioview;
@@ -18,6 +20,7 @@ private slots:
     void clearKeepsNewTrafficFlowing();
     void autoReconnectsAfterUnexpectedClose();
     void manualDisconnectCancelsReconnect();
+    void saveCaptureFormats();
 };
 
 void TestSession::batchesReceivedBytes()
@@ -129,6 +132,38 @@ void TestSession::manualDisconnectCancelsReconnect()
     session.disconnectPort(); // user says stop
     QTest::qWait(1500);        // longer than the first back-off
     QVERIFY(!session.isOpen());
+}
+
+void TestSession::saveCaptureFormats()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("AB"));
+    QVERIFY(session.send(QByteArray("xy")));
+    session.disconnectPort();
+
+    const QString csvPath = dir.filePath(QStringLiteral("cap.csv"));
+    QString error;
+    QVERIFY2(session.saveCaptureCsv(csvPath, &error), qPrintable(error));
+    QFile csv(csvPath);
+    QVERIFY(csv.open(QIODevice::ReadOnly));
+    const QString csvText = QString::fromUtf8(csv.readAll());
+    QVERIFY(csvText.startsWith(QStringLiteral("timestamp,direction,source,hex,text\n")));
+    QVERIFY(csvText.contains(QStringLiteral(",R,FAKE,41 42,AB")));
+    QVERIFY(csvText.contains(QStringLiteral(",T,FAKE,78 79,xy")));
+
+    const QString tsvPath = dir.filePath(QStringLiteral("cap.tsv"));
+    QVERIFY2(session.saveCaptureTsv(tsvPath, &error), qPrintable(error));
+    QFile tsv(tsvPath);
+    QVERIFY(tsv.open(QIODevice::ReadOnly));
+    const QString tsvText = QString::fromUtf8(tsv.readAll());
+    QVERIFY(tsvText.contains(QStringLiteral("# IOViewPro session log")));
+    QVERIFY(tsvText.contains(QStringLiteral("\tR\tFAKE\t41 42")));
+    QVERIFY(tsvText.contains(QStringLiteral("\tT\tFAKE\t78 79")));
 }
 
 QTEST_MAIN(TestSession)

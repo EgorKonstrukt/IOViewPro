@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/app-icon.png" width="128" height="128" alt="IOViewPro logo"></p>
+
 # IOViewPro
 
 Professional low-level debugger for **serial/COM (USB-UART), USB device inspection,
@@ -7,7 +9,11 @@ Persistent listener, hex dump, macros, auto-reconnect, logging, CRC tools.
 Qt 6 + modern C++17. Native serial backend (Win32 / termios), zero exotic
 Qt modules required.
 
-![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange)
+![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-1.2.0-blue)
+
+<p align="center"><img src="assets/screenshots/main-window.png" width="900" alt="IOViewPro main window with live traffic"></p>
+
+<p align="center"><img src="assets/screenshots/connection-panel.png" width="300" alt="Connection panel"></p>
 
 ## Features
 
@@ -28,6 +34,9 @@ Qt modules required.
   sysfs on Linux). Raw bulk/interrupt transfers behind `IOVIEW_ENABLE_LIBUSB`.
 - **Logging**: TSV session log with rotation, export TXT/CSV.
 - **Tools**: CRC-8/16/32 + checksums, text⇄hex converter.
+- **MCP server**: opt-in localhost (127.0.0.1) Model Context Protocol endpoint
+  for LLM clients — status, port/USB enumeration, connect/disconnect,
+  send text/hex, read recent capture, logging control.
 - **Icons**: [qlementine-icons](https://github.com/oclero/qlementine-icons)
   (see `assets/icons/README.md` + `tools/fetch-icons.*`).
 
@@ -58,6 +67,21 @@ PowerShell script's steps (configure → build → test → install → windeplo
 with `%ERRORLEVEL%` checks instead of `$ErrorActionPreference`.
 
 See `docs/USER_GUIDE.md` and `docs/ARCHITECTURE.md` for details.
+
+**Windows 7 (legacy PCs):** the modern build requires Windows 10+. For
+Windows 7 SP1 (x64) use the legacy Qt 5.15.2 build (`win64_mingw81`),
+which is API-compatible with the same sources:
+
+```powershell
+cmake -S . -B build\windows7 -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release `
+  -DIOVIEW_QT_VERSION=5 -DCMAKE_PREFIX_PATH=C:/Qt/5.15.2/mingw81_64
+cmake --build build\windows7
+# stage Qt/MinGW runtime next to the exe with Qt 5.15 windeployqt
+C:\Qt\5.15.2\mingw81_64\bin\windeployqt.exe --release build\windows7\IOViewPro.exe
+```
+
+Release builds for Windows 10+, Windows 7 and Linux are produced by
+`.github/workflows/release.yml` on `v*` tags.
 
 ### Linux
 
@@ -101,6 +125,6 @@ Enable timestamps + HEX dump when framing binary protocols; use Mixed for AT-sty
 
 ## License
 
-MIT — see `LICENSE`. Button icons are
+MPL-2.0 — see `LICENSE`. Button icons are
 [qlementine-icons](https://github.com/oclero/qlementine-icons) by Olivier Cléro
 (MIT); attribution in `assets/icons/README.md`.

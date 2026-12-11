@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.21)
 # dependency so the stock Qt 6.8 MSVC package is sufficient).
 # ---------------------------------------------------------------------------
 project(IOViewPro
-    VERSION 1.1.0
+    VERSION 1.2.0
     DESCRIPTION "Professional low-level USB / COM / TCP / UDP debugger"
     HOMEPAGE_URL "https://example.com/ioviewpro"
     LANGUAGES CXX
@@ -24,6 +24,10 @@ set(CMAKE_AUTORCC ON)
 option(IOVIEW_ENABLE_TESTS "Build unit tests (Qt Test)" ON)
 option(IOVIEW_ENABLE_LIBUSB "Enable raw USB bulk/interrupt backend (requires libusb-1.0)" OFF)
 option(IOVIEW_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+# 6 = modern build (Windows 10+ / current Linux). 5 = legacy build targeting
+# Windows 7 on old PCs: Qt 5.15 is the last Qt series that runs there.
+set(IOVIEW_QT_VERSION "6" CACHE STRING "Qt major version: 6 (modern) or 5 (Windows 7 legacy)")
+set_property(CACHE IOVIEW_QT_VERSION PROPERTY STRINGS 5 6)
 
 if(MSVC)
     add_compile_options(/W4 /permissive- /Zc:__cplusplus)
@@ -39,9 +43,21 @@ endif()
 
 # Qt -------------------------------------------------------------------------
 # Hint: pass -DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64 on Windows.
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets Network Svg Test)
+set(IOVIEW_QT Qt${IOVIEW_QT_VERSION})
+if(IOVIEW_QT_VERSION EQUAL 5)
+    find_package(Qt5 5.15 REQUIRED COMPONENTS Core Widgets Network Svg Test)
+elseif(IOVIEW_QT_VERSION EQUAL 6)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets Network Svg Test)
+    qt_standard_project_setup()
+else()
+    message(FATAL_ERROR "IOVIEW_QT_VERSION must be 5 or 6, got '${IOVIEW_QT_VERSION}'")
+endif()
 
-qt_standard_project_setup()
+if(WIN32 AND IOVIEW_QT_VERSION EQUAL 5)
+    # Windows 7 is the oldest supported target of the legacy build: expose the
+    # Vista/7 APIs we use (CancelIoEx, device instance IDs) to MinGW headers.
+    add_compile_definitions(_WIN32_WINNT=0x0601 WINVER=0x0601)
+endif()
 
 # Library: ioview_core (non-UI logic + backends, testable without widgets) ----
 set(CORE_SOURCES
@@ -56,6 +72,8 @@ set(CORE_SOURCES
     src/core/SettingsStore.cpp
     src/core/FileLogger.h
     src/core/FileLogger.cpp
+    src/core/McpServer.h
+    src/core/McpServer.cpp
     src/io/AbstractPort.h
     src/io/PortFactory.h
     src/io/PortFactory.cpp
@@ -82,7 +100,7 @@ set(CORE_SOURCES
 
 add_library(ioview_core STATIC ${CORE_SOURCES})
 target_include_directories(ioview_core PUBLIC src)
-target_link_libraries(ioview_core PUBLIC Qt6::Core Qt6::Network)
+target_link_libraries(ioview_core PUBLIC ${IOVIEW_QT}::Core ${IOVIEW_QT}::Network)
 target_compile_definitions(ioview_core PUBLIC IOVIEW_VERSION="${PROJECT_VERSION}")
 
 if(WIN32)
@@ -101,6 +119,8 @@ endif()
 # Library: ioview_ui (widgets layer without the entry point, so it is testable)
 set(UI_SOURCES
     assets/icons.qrc
+    src/app/Application.h
+    src/app/Application.cpp
     src/ui/IconLoader.h
     src/ui/IconLoader.cpp
     src/ui/MainWindow.h
@@ -119,14 +139,12 @@ set(UI_SOURCES
     src/ui/CrcToolDialog.cpp
 )
 add_library(ioview_ui STATIC ${UI_SOURCES})
-target_link_libraries(ioview_ui PUBLIC ioview_core Qt6::Widgets Qt6::Svg)
+target_link_libraries(ioview_ui PUBLIC ioview_core ${IOVIEW_QT}::Widgets ${IOVIEW_QT}::Svg)
 target_include_directories(ioview_ui PUBLIC src)
 
 # Application: entry point + platform integration ----------------------------
 set(APP_SOURCES
     src/app/main.cpp
-    src/app/Application.h
-    src/app/Application.cpp
 )
 add_executable(IOViewPro ${APP_SOURCES})
 target_link_libraries(IOViewPro PRIVATE ioview_ui)
@@ -146,6 +164,10 @@ endif()
 include(GNUInstallDirs)
 install(TARGETS IOViewPro RUNTIME DESTINATION .)
 install(FILES README.md LICENSE DESTINATION .)
+if(NOT WIN32)
+    install(FILES packaging/ioviewpro.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES assets/app-icon.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps RENAME ioviewpro.png)
+endif()
 install(DIRECTORY docs DESTINATION . OPTIONAL)
 
 if(IOVIEW_ENABLE_TESTS)

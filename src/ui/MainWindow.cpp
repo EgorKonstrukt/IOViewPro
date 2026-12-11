@@ -1,7 +1,9 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MainWindow implementation.
 #include "ui/MainWindow.h"
 
+#include "app/Application.h"
+#include "core/McpServer.h"
 #include "core/Session.h"
 #include "core/SettingsStore.h"
 #include "io/PortFactory.h"
@@ -20,9 +22,11 @@
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QIcon>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolBar>
@@ -38,6 +42,8 @@ MainWindow::MainWindow(QWidget *parent)
     setMinimumSize(960, 640);
 
     m_session->setAutoReconnect(m_store->autoReconnect());
+    m_mcp = new McpServer(m_session, this);
+    connect(m_mcp, &McpServer::statusChanged, this, [this](bool, quint16) { updateMcpUi(); });
 
     // -- center: monitor -------------------------------------------------------
     m_monitor = new MonitorView(this);
@@ -104,10 +110,23 @@ void MainWindow::restoreAll()
     m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
+    Application::applyTheme(m_store->darkTheme());
+    if (m_themeAction) {
+        const QSignalBlocker blocker(m_themeAction);
+        m_themeAction->setChecked(m_store->darkTheme());
+    }
     if (!m_store->windowGeometry().isEmpty())
         restoreGeometry(m_store->windowGeometry());
     if (!m_store->windowState().isEmpty())
         restoreState(m_store->windowState());
+    if (m_store->mcpEnabled()) {
+        QString error;
+        if (!m_mcp->start(m_store->mcpPort(), &error)) {
+            m_store->setMcpEnabled(false);
+            statusBar()->showMessage(tr("MCP server failed to start: %1").arg(error), 5000);
+        }
+    }
+    updateMcpUi();
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
@@ -124,10 +143,14 @@ void MainWindow::closeEvent(QCloseEvent *event)
     m_store->setViewMode(static_cast<int>(m_monitor->viewMode()));
     m_store->setShowTimestamp(m_monitor->showTimestamp());
     m_store->setMacros(m_send->macros());
+    m_store->setMcpEnabled(m_mcp->isListening());
+    if (m_mcp->isListening())
+        m_store->setMcpPort(m_mcp->port());
     event->accept();
 }
 
-void MainWindow::applyStartupOptions(const QString &portName, int baud, bool connectNow, const QString &logPath)
+void MainWindow::applyStartupOptions(const QString &portName, int baud, bool connectNow, const QString &logPath,
+                                     bool mcpOn, int mcpPort)
 {
     if (!portName.isEmpty()) {
         m_conn->setSerialSelection(portName, baud);
@@ -136,6 +159,55 @@ void MainWindow::applyStartupOptions(const QString &portName, int baud, bool con
     }
     if (!logPath.isEmpty())
         startLoggingTo(logPath);
+    if (mcpPort > 0 && mcpPort <= 65535)
+        m_store->setMcpPort(static_cast<quint16>(mcpPort));
+    if (mcpOn)
+        setMcpEnabled(true);
+}
+
+void MainWindow::setMcpEnabled(bool enabled)
+{
+    if (enabled) {
+        QString error;
+        if (!m_mcp->start(m_store->mcpPort(), &error)) {
+            QMessageBox::warning(this, tr("MCP server"), tr("Cannot listen on 127.0.0.1:%1\n\n%2")
+                                      .arg(m_store->mcpPort()).arg(error));
+            updateMcpUi();
+            return;
+        }
+        m_store->setMcpEnabled(true);
+        onStatusMessage(tr("MCP server listening at %1").arg(mcpEndpoint()));
+    } else {
+        m_mcp->stop();
+        m_store->setMcpEnabled(false);
+        onStatusMessage(tr("MCP server stopped."));
+    }
+    updateMcpUi();
+}
+
+bool MainWindow::mcpListening() const
+{
+    return m_mcp && m_mcp->isListening();
+}
+
+QString MainWindow::mcpEndpoint() const
+{
+    return m_mcp ? m_mcp->endpoint() : QString();
+}
+
+void MainWindow::updateMcpUi()
+{
+    const bool listening = mcpListening();
+    if (m_mcpAction) {
+        const QSignalBlocker blocker(m_mcpAction);
+        m_mcpAction->setChecked(listening);
+        m_mcpAction->setToolTip(listening ? tr("Listening at %1").arg(mcpEndpoint())
+                                          : tr("Serve MCP tools for LLM clients on 127.0.0.1"));
+    }
+    if (m_mcpLabel) {
+        m_mcpLabel->setText(listening ? tr("MCP :%1").arg(m_mcp->port()) : QString());
+        m_mcpLabel->setToolTip(listening ? mcpEndpoint() : QString());
+    }
 }
 
 void MainWindow::rebuildPortFromPanel()
@@ -389,6 +461,33 @@ void MainWindow::onExportView()
     }
 }
 
+void MainWindow::onSaveCaptureCsv()
+{
+    saveCaptureDialog(true);
+}
+
+void MainWindow::onSaveCaptureTsv()
+{
+    saveCaptureDialog(false);
+}
+
+void MainWindow::saveCaptureDialog(bool csv)
+{
+    const QString path = QFileDialog::getSaveFileName(
+        this, csv ? tr("Save capture (CSV)") : tr("Save capture (TSV)"),
+        csv ? QStringLiteral("capture.csv") : QStringLiteral("capture.tsv"),
+        csv ? tr("CSV (*.csv)") : tr("TSV log (*.tsv)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    const bool ok = csv ? m_session->saveCaptureCsv(path, &error) : m_session->saveCaptureTsv(path, &error);
+    if (!ok) {
+        QMessageBox::warning(this, tr("Save capture"), tr("Cannot write %1: %2").arg(path, error));
+        return;
+    }
+    onStatusMessage(tr("Capture saved to %1").arg(path));
+}
+
 void MainWindow::onClearAll()
 {
     m_session->clear();
@@ -403,13 +502,16 @@ void MainWindow::onShowCrcTools()
 
 void MainWindow::onShowAbout()
 {
-    QMessageBox::about(
-        this, tr("About IOViewPro"),
-        tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
-           "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
-           "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
-           "License: MIT.")
-            .arg(QStringLiteral(IOVIEW_VERSION)));
+    QMessageBox box(this);
+    box.setWindowTitle(tr("About IOViewPro"));
+    box.setIconPixmap(QIcon(QStringLiteral(":/app/app-icon.svg")).pixmap(64, 64));
+    box.setTextFormat(Qt::RichText);
+    box.setText(tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
+                   "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
+                   "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
+                   "License: MPL-2.0.")
+                    .arg(QStringLiteral(IOVIEW_VERSION)));
+    box.exec();
 }
 
 void MainWindow::buildMenus()
@@ -424,6 +526,10 @@ void MainWindow::buildMenus()
     auto *exportView = file->addAction(tr("Export view…"));
     exportView->setIcon(IconLoader::icon(QStringLiteral("folder-open")));
     connect(exportView, &QAction::triggered, this, &MainWindow::onExportView);
+    auto *saveCsv = file->addAction(tr("Save capture as CSV…"));
+    connect(saveCsv, &QAction::triggered, this, &MainWindow::onSaveCaptureCsv);
+    auto *saveTsv = file->addAction(tr("Save capture as TSV…"));
+    connect(saveTsv, &QAction::triggered, this, &MainWindow::onSaveCaptureTsv);
     file->addSeparator();
     auto *quit = file->addAction(tr("E&xit"));
     quit->setShortcut(QKeySequence::Quit);
@@ -445,6 +551,21 @@ void MainWindow::buildMenus()
     clear->setIcon(IconLoader::icon(QStringLiteral("clear")));
     clear->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
     connect(clear, &QAction::triggered, this, &MainWindow::onClearAll);
+    m_themeAction = tools->addAction(tr("Dark theme"));
+    m_themeAction->setCheckable(true);
+    m_themeAction->setChecked(true);
+    m_themeAction->setToolTip(tr("Toggle the dark interface theme"));
+    connect(m_themeAction, &QAction::toggled, this, [this](bool dark) {
+        m_store->setDarkTheme(dark);
+        Application::applyTheme(dark);
+        onStatusMessage(dark ? tr("Dark theme on.") : tr("Light theme on."));
+    });
+    tools->addSeparator();
+    m_mcpAction = tools->addAction(tr("MCP server (127.0.0.1)"));
+    m_mcpAction->setCheckable(true);
+    m_mcpAction->setIcon(IconLoader::icon(QStringLiteral("settings")));
+    m_mcpAction->setToolTip(tr("Serve MCP tools for LLM clients on 127.0.0.1"));
+    connect(m_mcpAction, &QAction::toggled, this, &MainWindow::setMcpEnabled);
 
     auto *help = menuBar()->addMenu(tr("&Help"));
     auto *about = help->addAction(tr("&About IOViewPro"));
@@ -477,8 +598,10 @@ void MainWindow::buildStatusBar()
     m_statusText = new QLabel(tr("Disconnected."), this);
     m_statusStats = new QLabel(this);
     m_logLabel = new QLabel(this);
+    m_mcpLabel = new QLabel(this);
     statusBar()->addWidget(m_statusDot);
     statusBar()->addWidget(m_statusText, 1);
+    statusBar()->addPermanentWidget(m_mcpLabel);
     statusBar()->addPermanentWidget(m_logLabel);
     statusBar()->addPermanentWidget(m_statusStats);
 }

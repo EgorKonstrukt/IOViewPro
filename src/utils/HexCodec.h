@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — tolerant hex codec (parsing user input + rendering dumps).
 #pragma once
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — Session: owns one port, buffers traffic, reconnects, logs.
 #pragma once
 
@@ -54,6 +54,10 @@ public:
     void stopLogging();
     bool isLogging() const;
     QString logPath() const;
+
+    // -- capture export (ring buffer, not the filtered view) ---------------------
+    bool saveCaptureCsv(const QString &path, QString *error = nullptr);
+    bool saveCaptureTsv(const QString &path, QString *error = nullptr);
 
 public slots:
     bool connectPort();

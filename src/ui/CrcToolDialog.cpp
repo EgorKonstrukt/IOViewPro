@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 #include "ui/CrcToolDialog.h"
 
 #include "utils/Crc.h"
@@ -31,7 +31,7 @@ CrcToolDialog::CrcToolDialog(QWidget *parent)
     form->addRow(tr("Result"), m_out);
     root->addLayout(form);
     connect(m_input, &QLineEdit::textChanged, this, &CrcToolDialog::recalc);
-    connect(m_inputMode, &QComboBox::currentIndexChanged, this, &CrcToolDialog::recalc);
+    connect(m_inputMode, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, &CrcToolDialog::recalc);
     recalc();
 }
 

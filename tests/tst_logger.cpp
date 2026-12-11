@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — FileLogger TSV output, sanitisation and rotation.
 #include "core/FileLogger.h"
 
