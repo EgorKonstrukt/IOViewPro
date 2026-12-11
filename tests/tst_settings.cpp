@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — SettingsStore persistence, defaults and validation.
+#include "core/SettingsStore.h"
+
+#include <QSettings>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace ioview;
+
+class TestSettings : public QObject {
+    Q_OBJECT
+private:
+    QTemporaryDir m_dir;
+
+    void resetStore()
+    {
+        // Isolate the test from the real user settings: INI file in a temp dir.
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
+        QSettings(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro")).clear();
+    }
+
+private slots:
+    void init() { resetStore(); }
+
+    void defaults();
+    void serialRoundTrip();
+    void clampsCorruptSerialValues();
+    void macrosRoundTrip();
+    void macrosTruncateToSlots();
+    void viewModeClamped();
+};
+
+void TestSettings::defaults()
+{
+    SettingsStore store;
+    QCOMPARE(store.lastPortType(), PortType::Serial);
+    QCOMPARE(store.serial().baudRate, 115200);
+    QCOMPARE(store.serial().dataBits, 8);
+    QVERIFY(store.autoReconnect());
+    QCOMPARE(store.viewMode(), 0);
+    QVERIFY(store.showTimestamp());
+    QCOMPARE(store.macros().size(), 8);
+}
+
+void TestSettings::serialRoundTrip()
+{
+    SerialSettings s;
+    s.portName = QStringLiteral("COM7");
+    s.baudRate = 921600;
+    s.dataBits = 7;
+    s.parity = 2;
+    s.stopBits = 2;
+    s.flowControl = 1;
+    s.dtr = false;
+    s.rts = true;
+    {
+        SettingsStore store;
+        store.setSerial(s);
+        store.setLastPortType(PortType::Udp);
+    }
+    SettingsStore reloaded; // fresh object: values must come back from disk
+    const SerialSettings r = reloaded.serial();
+    QCOMPARE(r.portName, s.portName);
+    QCOMPARE(r.baudRate, s.baudRate);
+    QCOMPARE(r.dataBits, s.dataBits);
+    QCOMPARE(r.parity, s.parity);
+    QCOMPARE(r.stopBits, s.stopBits);
+    QCOMPARE(r.flowControl, s.flowControl);
+    QCOMPARE(r.dtr, s.dtr);
+    QCOMPARE(r.rts, s.rts);
+    QCOMPARE(reloaded.lastPortType(), PortType::Udp);
+}
+
+void TestSettings::clampsCorruptSerialValues()
+{
+    {
+        QSettings raw(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro"));
+        raw.setValue(QStringLiteral("v1/serial/baudRate"), -5);
+        raw.setValue(QStringLiteral("v1/serial/dataBits"), 99);
+        raw.setValue(QStringLiteral("v1/serial/parity"), 42);
+        raw.setValue(QStringLiteral("v1/serial/stopBits"), 0);
+        raw.setValue(QStringLiteral("v1/serial/flowControl"), 7);
+        raw.setValue(QStringLiteral("v1/conn/type"), 99);
+        raw.sync();
+    }
+    SettingsStore store;
+    const SerialSettings s = store.serial();
+    QCOMPARE(s.baudRate, 110);      // clamped to the documented minimum
+    QCOMPARE(s.dataBits, 8);
+    QCOMPARE(s.parity, 4);
+    QCOMPARE(s.stopBits, 1);
+    QCOMPARE(s.flowControl, 2);
+    QCOMPARE(store.lastPortType(), PortType::Serial); // out-of-range enum falls back
+}
+
+void TestSettings::macrosRoundTrip()
+{
+    QVector<Macro> macros;
+    for (int i = 0; i < 8; ++i)
+        macros.push_back(Macro{QStringLiteral("M%1").arg(i), QStringLiteral("payload-%1").arg(i), i % 2 == 0});
+    SettingsStore store;
+    store.setMacros(macros);
+    const QVector<Macro> r = store.macros();
+    QCOMPARE(r.size(), 8);
+    for (int i = 0; i < 8; ++i) {
+        QCOMPARE(r.at(i).name, macros.at(i).name);
+        QCOMPARE(r.at(i).payload, macros.at(i).payload);
+        QCOMPARE(r.at(i).isHex, macros.at(i).isHex);
+    }
+}
+
+void TestSettings::macrosTruncateToSlots()
+{
+    QVector<Macro> macros;
+    for (int i = 0; i < 10; ++i)
+        macros.push_back(Macro{QStringLiteral("M%1").arg(i), QStringLiteral("p"), false});
+    SettingsStore store;
+    store.setMacros(macros); // warns, keeps the first eight
+    QCOMPARE(store.macros().size(), 8);
+    QCOMPARE(store.macros().at(7).name, QStringLiteral("M7"));
+}
+
+void TestSettings::viewModeClamped()
+{
+    SettingsStore store;
+    store.setViewMode(9);
+    QCOMPARE(store.viewMode(), 2);
+    store.setViewMode(-3);
+    QCOMPARE(store.viewMode(), 0);
+}
+
+QTEST_MAIN(TestSettings)
+#include "tst_settings.moc"

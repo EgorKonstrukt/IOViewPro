@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: MIT
+// IOViewPro — Session behaviour against a fake transport.
+#include "core/Session.h"
+
+#include <QTest>
+
+using namespace ioview;
+
+namespace {
+
+/// Deterministic in-process transport: the test decides when bytes arrive.
+class FakePort : public AbstractPort {
+    Q_OBJECT
+public:
+    QString displayName() const override { return QStringLiteral("FAKE"); }
+    PortType type() const override { return PortType::Serial; }
+    bool isOpen() const override { return m_open; }
+
+    bool open() override
+    {
+        if (m_open)
+            return true;
+        m_open = true;
+        emit opened();
+        return true;
+    }
+    void close() override
+    {
+        if (!m_open)
+            return;
+        m_open = false;
+        emit closed();
+    }
+    qint64 write(const QByteArray &data) override
+    {
+        if (!m_open)
+            return -1;
+        written += data;
+        emit bytesWritten(data.size());
+        return data.size();
+    }
+
+    void feed(const QByteArray &data) { emit bytesReceived(data, displayName()); }
+
+    QByteArray written;
+    bool m_open = false;
+};
+
+} // namespace
+
+class TestSession : public QObject {
+    Q_OBJECT
+private slots:
+    void batchesReceivedBytes();
+    void sendIsBufferedAndCounted();
+    void sendFailsWhenClosed();
+    void closeFlushesTrailingBytes();
+    void clearKeepsNewTrafficFlowing();
+};
+
+void TestSession::batchesReceivedBytes()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVector<QVector<TrafficEntry>> batches;
+    connect(&session, &Session::entriesReady, this,
+            [&batches](const QVector<TrafficEntry> &b) { batches.push_back(b); });
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("abc"));
+    QTRY_VERIFY(!batches.isEmpty());
+    QCOMPARE(batches.first().size(), 1);
+    QCOMPARE(batches.first().first().payload, QByteArray("abc"));
+    QCOMPARE(batches.first().first().direction, Direction::Rx);
+    QCOMPARE(session.rxBytes(), qint64(3));
+    QCOMPARE(session.rxPackets(), qint64(1));
+}
+
+void TestSession::sendIsBufferedAndCounted()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    QVERIFY(session.send(QByteArray("xy")));
+    QCOMPARE(port->written, QByteArray("xy"));
+    QCOMPARE(session.txBytes(), qint64(2));
+    QCOMPARE(session.txPackets(), qint64(1));
+    // TX traffic is captured in the ring buffer like RX traffic.
+    const auto snap = session.buffer().snapshotFrom(0);
+    QCOMPARE(snap.entries.size(), 1);
+    QCOMPARE(snap.entries.first().direction, Direction::Tx);
+    QCOMPARE(snap.entries.first().payload, QByteArray("xy"));
+}
+
+void TestSession::sendFailsWhenClosed()
+{
+    Session session;
+    session.setPort(new FakePort);
+    QVERIFY(!session.send(QByteArray("x"))); // port never opened
+    QCOMPARE(session.txBytes(), qint64(0));
+}
+
+void TestSession::closeFlushesTrailingBytes()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVector<QVector<TrafficEntry>> batches;
+    connect(&session, &Session::entriesReady, this,
+            [&batches](const QVector<TrafficEntry> &b) { batches.push_back(b); });
+    QVector<bool> connectionEvents;
+    connect(&session, &Session::connectionChanged, this,
+            [&connectionEvents](bool open) { connectionEvents.push_back(open); });
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("tail"));
+    port->close(); // must flush the pending batch before announcing the close
+    QTRY_VERIFY(!batches.isEmpty());
+    QCOMPARE(batches.first().first().payload, QByteArray("tail"));
+    QCOMPARE(connectionEvents, (QVector<bool>{true, false}));
+}
+
+void TestSession::clearKeepsNewTrafficFlowing()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVector<QByteArray> payloads;
+    connect(&session, &Session::entriesReady, this, [&payloads](const QVector<TrafficEntry> &b) {
+        for (const TrafficEntry &e : b)
+            payloads.push_back(e.payload);
+    });
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("one"));
+    QTRY_COMPARE(payloads.size(), 1);
+    session.clear();
+    port->feed(QByteArray("two"));
+    QTRY_COMPARE(payloads.size(), 2);
+    QCOMPARE(payloads.at(0), QByteArray("one"));
+    QCOMPARE(payloads.at(1), QByteArray("two"));
+}
+
+QTEST_MAIN(TestSession)
+#include "tst_Session.moc"
