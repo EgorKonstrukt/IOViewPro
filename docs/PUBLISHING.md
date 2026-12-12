@@ -40,6 +40,12 @@ skip store submissions; `workflow_dispatch` builds artifacts only.
 
 ## One-time setup: WinGet
 
+Initial submissions (v1.2.1): `microsoft/winget-pkgs` PR #504443 (the
+releaser action can only *update* existing packages, so the first version
+is a manual PR — manifests validated with `winget validate`), and
+Flathub PR `flathub/flathub` #11595. After those merge, the jobs below
+keep both stores current automatically.
+
 The `winget` job needs a GitHub token that can fork `microsoft/winget-pkgs`
 and open a PR:
 
