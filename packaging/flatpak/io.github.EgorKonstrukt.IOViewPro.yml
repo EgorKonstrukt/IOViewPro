@@ -26,4 +26,4 @@ modules:
       - type: git
         url: https://github.com/EgorKonstrukt/IOViewPro.git
         tag: v1.2.1
-        commit: 0000000000000000000000000000000000000000 # placeholder: CI pins the release commit; Flathub PR carries the real one
+        commit: 1d4c994afc96af809718a285b072ca6fb80a1291 # v1.2.1 release commit; bump on each release (CI also pins it automatically for bundles)
