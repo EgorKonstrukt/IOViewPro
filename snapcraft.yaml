@@ -1,0 +1,53 @@
+# IOViewPro Snap package. Built/published by the `snap` job in
+# .github/workflows/release.yml (snapcore/action-build + action-publish).
+# Local build: `snapcraft` (needs LXD/multipass). See docs/PUBLISHING.md.
+name: ioviewpro
+base: core24
+version: '1.2.1' # CI replaces this with the release tag before building
+summary: Professional low-level USB/COM/TCP/UDP debugger
+description: |
+  IOViewPro is a low-level debugger for serial/COM (USB-UART), USB device
+  inspection, TCP and UDP — built for firmware and hardware engineers.
+  Persistent listener, hex dump, macros, auto-reconnect, logging, CRC
+  tools and an opt-in MCP server for LLM clients.
+grade: devel # first Store submission; switch to `stable` once accepted
+confinement: strict
+license: MPL-2.0
+title: IOViewPro
+website: https://github.com/EgorKonstrukt/IOViewPro
+source-code: https://github.com/EgorKonstrukt/IOViewPro
+issue-tracker: https://github.com/EgorKonstrukt/IOViewPro/issues
+
+parts:
+  ioviewpro:
+    plugin: cmake
+    source: .
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DIOVIEW_ENABLE_TESTS=OFF
+    build-packages:
+      - qt6-base-dev
+      - libqt6svg6-dev
+      - libgl1-mesa-dev
+      - libegl1-mesa-dev
+      - libxkbcommon-dev
+      - libfontconfig1-dev
+    stage-packages:
+      - libegl1
+      - libgl1
+      - libxkbcommon0
+      - libfontconfig1
+      - libxcb-cursor0
+
+apps:
+  ioviewpro:
+    command: bin/IOViewPro
+    plugs:
+      - serial-port
+      - network
+      - network-bind
+      - home
+      - desktop
+      - x11
+      - wayland
+      - opengl

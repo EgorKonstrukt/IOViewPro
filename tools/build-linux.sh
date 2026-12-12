@@ -21,4 +21,4 @@ echo "-- Installing to $DEPLOY_DIR ..."
 cmake --install "$BUILD_DIR" --prefix "$DEPLOY_DIR"
 
 echo ""
-echo "OK  runnable app: $DEPLOY_DIR/IOViewPro"
+echo "OK  runnable app: $DEPLOY_DIR/bin/IOViewPro"

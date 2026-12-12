@@ -33,6 +33,15 @@ if ([string]::IsNullOrWhiteSpace($OutputDir)) {
 if (-not (Test-Path -LiteralPath (Join-Path $SourceDir 'IOViewPro.exe'))) {
     throw "IOViewPro.exe not found in $SourceDir. Build first (tools/build-windows.ps1)."
 }
+# ISCC resolves relative paths in the .iss ([Files], OutputDir) against the
+# script's own directory, not the CWD — pass absolute paths or the compile
+# silently looks under installer\build\... and finds nothing.
+$SourceDir = (Resolve-Path -LiteralPath $SourceDir).Path
+if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+    $OutputDir = Join-Path $RepoRoot "installer\Output"
+}
+New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+$OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $cmakeLists = Get-Content (Join-Path $RepoRoot 'CMakeLists.txt') -Raw
     $m = [regex]::Match($cmakeLists, 'VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)')

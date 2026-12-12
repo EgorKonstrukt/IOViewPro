@@ -3,6 +3,31 @@
 All notable changes to IOViewPro are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.1] - 2026-12-12
+
+### Added
+- Automated multi-channel publishing from a `v*` tag (see `docs/PUBLISHING.md`):
+  Linux **.deb**, **AppImage**, **Flatpak** bundle and **Snap** are built by
+  `tools/package-linux.sh` / dedicated CI jobs and attached to every GitHub
+  Release; the Snap Store and **WinGet** (`microsoft/winget-pkgs` PR) update
+  automatically once their one-time secrets are configured.
+- AppStream metainfo (`io.github.EgorKonstrukt.IOViewPro.metainfo.xml`) and
+  app-id-named desktop entry/icon, so Linux stores can list the app.
+- Linux packaging verified end-to-end under WSL2 (Ubuntu 24.04): tarball,
+  .deb install/run, AppImage and Flatpak sandbox run all pass.
+
+### Fixed
+- The Inno Setup installer never reached GitHub Releases: `package-inno.ps1`
+  passed a relative source dir and ISCC resolved it against `installer/`.
+  Absolute paths are now passed and the release workflow fails loudly if the
+  Setup.exe is missing.
+- Portable Linux bundle silently lacked xcb runtime libraries
+  (`libxcb-icccm4`, `libxcb-keysyms1`, `libxcb-xkb1`, `libxkbcommon-x11-0`)
+  when the build environment didn't have them; packaging now bundles them
+  and refuses to build when a runtime library is missing.
+- Minimum Qt version lowered 6.5 → 6.4 (verified: full build + 11/11 tests
+  on Ubuntu 24.04's Qt 6.4.2), matching distro packages.
+
 ## [Unreleased]
 
 ### Fixed

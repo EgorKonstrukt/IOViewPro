@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.EgorKonstrukt.IOViewPro</id>
+  <name>IOViewPro</name>
+  <summary>Professional low-level USB/COM/TCP/UDP debugger</summary>
+  <description>
+    <p>Low-level debugger for serial/COM (USB-UART), USB device inspection,
+    TCP and UDP — built for firmware and hardware engineers. Persistent
+    listener, hex dump, macros, auto-reconnect, logging and CRC tools.</p>
+  </description>
+  <launchable type="desktop-id">io.github.EgorKonstrukt.IOViewPro.desktop</launchable>
+  <provides>
+    <binary>IOViewPro</binary>
+  </provides>
+  <project_license>MPL-2.0</project_license>
+  <url type="homepage">https://github.com/EgorKonstrukt/IOViewPro</url>
+  <url type="bugtracker">https://github.com/EgorKonstrukt/IOViewPro/issues</url>
+  <developer id="io.github.egorkonstrukt">
+    <name>EgorKonstrukt</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <keywords>
+    <keyword>serial</keyword>
+    <keyword>uart</keyword>
+    <keyword>tcp</keyword>
+    <keyword>udp</keyword>
+    <keyword>usb</keyword>
+    <keyword>hex</keyword>
+    <keyword>debug</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Main window with live serial traffic</caption>
+      <image>https://github.com/EgorKonstrukt/IOViewPro/raw/v1.2.1/assets/screenshots/main-window.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Connection panel</caption>
+      <image>https://github.com/EgorKonstrukt/IOViewPro/raw/v1.2.1/assets/screenshots/connection-panel.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.2.1" date="2026-12-12">
+      <description>
+        <p>Automated publishing: Linux .deb, AppImage, Flatpak and Snap
+        packages, plus WinGet submission for Windows. Fixes the Inno Setup
+        installer never being attached to releases.</p>
+      </description>
+    </release>
+  </releases>
+</component>
