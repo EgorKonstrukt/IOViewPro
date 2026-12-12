@@ -40,7 +40,7 @@ parts:
 
 apps:
   ioviewpro:
-    command: bin/IOViewPro
+    command: usr/bin/IOViewPro
     plugs:
       - serial-port
       - network
