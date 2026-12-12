@@ -19,12 +19,12 @@ source-code: https://github.com/EgorKonstrukt/IOViewPro
 
 parts:
   ioviewpro:
-    plugin: cmake
+    # Explicit build (not the cmake plugin, which primes usr/local/bin and
+    # does not stage the Qt runtime): install the FHS layout under usr/.
+    plugin: nil
     source: .
-    cmake-parameters:
-      - -DCMAKE_BUILD_TYPE=Release
-      - -DIOVIEW_ENABLE_TESTS=OFF
     build-packages:
+      - ninja-build
       - qt6-base-dev
       - libqt6svg6-dev
       - libgl1-mesa-dev
@@ -32,11 +32,22 @@ parts:
       - libxkbcommon-dev
       - libfontconfig1-dev
     stage-packages:
+      - libqt6core6t64
+      - libqt6gui6t64
+      - libqt6widgets6t64
+      - libqt6network6t64
+      - libqt6svg6
+      - libqt6dbus6t64
+      - libqt6opengl6t64
       - libegl1
       - libgl1
       - libxkbcommon0
       - libfontconfig1
       - libxcb-cursor0
+    override-build: |
+      cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIOVIEW_ENABLE_TESTS=OFF
+      cmake --build build --parallel
+      cmake --install build --prefix "$CRAFT_PART_INSTALL/usr"
 
 apps:
   ioviewpro:
