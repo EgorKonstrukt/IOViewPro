@@ -6,9 +6,9 @@ cmake_minimum_required(VERSION 3.21)
 # dependency so the stock Qt 6.8 MSVC package is sufficient).
 # ---------------------------------------------------------------------------
 project(IOViewPro
-    VERSION 1.2.0
+    VERSION 1.2.1
     DESCRIPTION "Professional low-level USB / COM / TCP / UDP debugger"
-    HOMEPAGE_URL "https://example.com/ioviewpro"
+    HOMEPAGE_URL "https://github.com/EgorKonstrukt/IOViewPro"
     LANGUAGES CXX
 )
 
@@ -47,7 +47,7 @@ set(IOVIEW_QT Qt${IOVIEW_QT_VERSION})
 if(IOVIEW_QT_VERSION EQUAL 5)
     find_package(Qt5 5.15 REQUIRED COMPONENTS Core Widgets Network Svg Test)
 elseif(IOVIEW_QT_VERSION EQUAL 6)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets Network Svg Test)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Core Widgets Network Svg Test)
     qt_standard_project_setup()
 else()
     message(FATAL_ERROR "IOVIEW_QT_VERSION must be 5 or 6, got '${IOVIEW_QT_VERSION}'")
@@ -164,13 +164,23 @@ endif()
 
 # Install layout (used by windeployqt scripts and the Inno Setup installer) --
 include(GNUInstallDirs)
-install(TARGETS IOViewPro RUNTIME DESTINATION .)
-install(FILES README.md LICENSE DESTINATION .)
-if(NOT WIN32)
-    install(FILES packaging/ioviewpro.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-    install(FILES assets/app-icon.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps RENAME ioviewpro.png)
+if(WIN32)
+    install(TARGETS IOViewPro RUNTIME DESTINATION .)
+    install(FILES README.md LICENSE DESTINATION .)
+    install(DIRECTORY docs DESTINATION . OPTIONAL)
+else()
+    # FHS layout for Linux packages (deb/AppImage/Flatpak/Snap consume this).
+    install(TARGETS IOViewPro RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES README.md LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/ioviewpro)
+    install(FILES packaging/io.github.EgorKonstrukt.IOViewPro.desktop
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES packaging/io.github.EgorKonstrukt.IOViewPro.metainfo.xml
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+    install(FILES assets/app-icon.png
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
+            RENAME io.github.EgorKonstrukt.IOViewPro.png)
+    install(DIRECTORY docs DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/ioviewpro OPTIONAL)
 endif()
-install(DIRECTORY docs DESTINATION . OPTIONAL)
 
 if(IOVIEW_ENABLE_TESTS)
     enable_testing()

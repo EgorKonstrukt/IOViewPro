@@ -46,6 +46,14 @@ qrc_*
 installer/Output/
 installer/*.compiled.iss
 
+# Packaging outputs (flatpak-builder cache, packaged artifacts)
+.flatpak-builder/
+build-flatpak/
+dist/
+*.AppImage
+*.flatpak
+*.snap
+
 # Vendored upstream icons (fetched, not committed)
 third_party/
 assets/icons/upstream/

@@ -1,0 +1,29 @@
+# IOViewPro Flatpak manifest.
+# Local bundle build (also run by CI in the `flatpak` release job):
+#   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+#   flatpak-builder --repo=repo build-dir packaging/flatpak/io.github.EgorKonstrukt.IOViewPro.yml
+#   flatpak build-bundle repo IOViewPro-x86_64.flatpak io.github.EgorKonstrukt.IOViewPro
+# Flathub submission: copy this file to the root of a fork of flathub/flathub
+# (same filename) and open a "New app" pull request — see docs/PUBLISHING.md.
+app-id: io.github.EgorKonstrukt.IOViewPro
+runtime: org.kde.Platform
+runtime-version: '6.8'
+sdk: org.kde.Sdk
+command: IOViewPro
+finish-args:
+  - --share=network          # TCP/UDP features + localhost MCP server
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=all             # serial/USB devices (/dev/ttyUSB*, /dev/ttyACM*, ...) + GPU/DRI
+modules:
+  - name: ioviewpro
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DIOVIEW_ENABLE_TESTS=OFF
+    sources:
+      - type: git
+        url: https://github.com/EgorKonstrukt/IOViewPro.git
+        tag: v1.2.1
+        commit: 0000000000000000000000000000000000000000 # placeholder: CI pins the release commit; Flathub PR carries the real one

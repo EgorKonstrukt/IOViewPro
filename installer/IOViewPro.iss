@@ -3,7 +3,7 @@
 ; Variables injected by package-inno.ps1: AppVersion, SourceDir, OutputDir.
 
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.2.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\\build\\windows-release\\deploy"
@@ -22,8 +22,8 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=IOViewPro contributors
-AppPublisherURL=https://example.com/ioviewpro
-AppSupportURL=https://example.com/ioviewpro
+AppPublisherURL=https://github.com/EgorKonstrukt/IOViewPro
+AppSupportURL=https://github.com/EgorKonstrukt/IOViewPro/issues
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 ArchitecturesAllowed=x64compatible

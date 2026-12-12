@@ -1,12 +1,11 @@
 [Desktop Entry]
 Type=Application
-Version=1.2
 Name=IOViewPro
 GenericName=Serial / TCP / UDP Debugger
 Comment=Professional low-level USB/COM/TCP/UDP debugger
 Exec=IOViewPro
-Icon=ioviewpro
+Icon=io.github.EgorKonstrukt.IOViewPro
 Terminal=false
-Categories=Development;Utility;
+Categories=Development;
 Keywords=serial;uart;com;tcp;udp;usb;hex;debug;
 StartupWMClass=IOViewPro

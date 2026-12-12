@@ -9,7 +9,7 @@ Persistent listener, hex dump, macros, auto-reconnect, logging, CRC tools.
 Qt 6 + modern C++17. Native serial backend (Win32 / termios), zero exotic
 Qt modules required.
 
-![Qt](https://img.shields.io/badge/Qt-6.5%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-1.2.0-blue)
+![Qt](https://img.shields.io/badge/Qt-6.4%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-1.2.1-blue)
 
 <p align="center"><img src="assets/screenshots/main-window.png" width="900" alt="IOViewPro main window with live traffic"></p>
 
@@ -43,6 +43,25 @@ Qt modules required.
   headless stdio server (`IOViewPro --mcp-stdio`) for standard MCP clients.
 - **Icons**: [qlementine-icons](https://github.com/oclero/qlementine-icons)
   (see `assets/icons/README.md` + `tools/fetch-icons.*`).
+
+## Download / install
+
+Every GitHub Release attaches installers for all platforms (see
+[docs/PUBLISHING.md](docs/PUBLISHING.md) for how publishing is automated):
+
+```powershell
+winget install EgorKonstrukt.IOViewPro   # Windows 10+ (Inno Setup installer)
+```
+
+```bash
+sudo apt install ./IOViewPro-<version>-linux-x64.deb   # Debian/Ubuntu
+./IOViewPro-<version>-x86_64.AppImage                  # any distro, no install
+flatpak install ./IOViewPro-v<version>-x86_64.flatpak  # sandbox bundle
+sudo snap install ioviewpro_<version>_amd64.snap --dangerous
+```
+
+Portable archives (`.zip` / `.tar.gz`) for Windows 10+, Windows 7 (legacy
+PCs) and Linux are in the same release — unpack anywhere and run.
 
 ## Quick start
 
@@ -95,7 +114,7 @@ Release builds for Windows 10+, Windows 7 and Linux are produced by
 ./build/linux-release/IOViewPro
 ```
 
-Requirements: CMake ≥ 3.21, Qt 6.5+ (`base + widgets + network + svg + tools`),
+Requirements: CMake ≥ 3.21, Qt 6.4+ (`base + widgets + network + svg + tools`),
 a C++17 compiler. No `QtSerialPort` package needed — serial is native.
 
 ## Layout

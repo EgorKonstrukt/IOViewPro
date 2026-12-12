@@ -54,8 +54,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: choco install innosetup -y --no-progress --ignore-checksums
-      - name: Build installer (best effort)
-        continue-on-error: true
+      - name: Build installer
         shell: pwsh
         run: |
           $tag = "${{ inputs.tag || github.ref_name }}"
@@ -67,12 +66,11 @@ jobs:
           name: windows-portable
           path: IOViewPro-*-windows10-x64-portable.zip
       - name: Upload installer
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer
           path: installer/Output/*.exe
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   windows7:
     name: Windows 7 legacy (Qt 5.15 MinGW)
@@ -148,9 +146,10 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ninja-build patchelf \
+          sudo apt-get install -y build-essential ninja-build patchelf dpkg-dev \
             libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
-            libfontconfig1 libxcb-cursor0
+            libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-xkb1 libxkbcommon-x11-0 libxcb-xinerama0
       - name: Install Qt 6.8
         uses: jurplel/install-qt-action@v4
         with:
@@ -163,33 +162,84 @@ jobs:
           cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-release --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
-      - name: Stage portable tree
+      - name: Package tarball, deb and AppImage
         run: |
           QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
           VER="${{ inputs.tag || github.ref_name }}"; VER="${VER#v}"
-          STAGE="$GITHUB_WORKSPACE/stage"
-          mkdir -p "$STAGE/bin" "$STAGE/lib/qt6" "$STAGE/share/applications" "$STAGE/share/icons/hicolor/256x256/apps"
-          cp build/linux-release/IOViewPro "$STAGE/bin/"
-          cp LICENSE README.md "$STAGE/"
-          cp packaging/ioviewpro.desktop "$STAGE/share/applications/"
-          cp assets/app-icon.png "$STAGE/share/icons/hicolor/256x256/apps/ioviewpro.png"
-          cp -r "$QT_PREFIX/plugins" "$STAGE/lib/qt6/plugins"
-          ldd "$STAGE/bin/IOViewPro" | awk '/=> \//{print $3}' | sort -u | while read -r lib; do cp -v "$lib" "$STAGE/lib/" || true; done
-          printf '[Paths]\nPrefix=..\nPlugins=lib/qt6/plugins\n' > "$STAGE/bin/qt.conf"
-          patchelf --set-rpath '$ORIGIN/../lib' "$STAGE/bin/IOViewPro"
-          for f in "$STAGE"/lib/*.so*; do patchelf --set-rpath '$ORIGIN' "$f" || true; done
-          find "$STAGE/lib/qt6/plugins" -name '*.so' -exec patchelf --set-rpath '$ORIGIN/../../..' {} \; || true
-          tar -czf "IOViewPro-$VER-linux-x64-portable.tar.gz" -C "$STAGE" .
-      - name: Upload Linux tarball
+          bash tools/package-linux.sh --qt "$QT_PREFIX" --build build/linux-release \
+            --version "$VER" --out dist-linux --all
+      - name: Upload Linux packages
         uses: actions/upload-artifact@v4
         with:
-          name: linux-portable
-          path: IOViewPro-*-linux-x64-portable.tar.gz
+          name: linux-packages
+          path: dist-linux/*
+          if-no-files-found: error
+
+  flatpak:
+    name: Linux Flatpak bundle
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:kde-6.8
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin manifest to this tag and commit
+        run: |
+          VER="${{ github.ref_name }}"; VER="${VER#v}"
+          M=packaging/flatpak/io.github.EgorKonstrukt.IOViewPro.yml
+          sed -i "s|^[[:space:]]*tag:.*|        tag: v$VER|" "$M"
+          sed -i "s|^[[:space:]]*commit:.*|        commit: $GITHUB_SHA|" "$M"
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: IOViewPro-${{ github.ref_name }}-x86_64.flatpak
+          manifest-path: packaging/flatpak/io.github.EgorKonstrukt.IOViewPro.yml
+          cache-key: flatpak-${{ github.sha }}
+      - name: Upload Flatpak bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: IOViewPro-*-x86_64.flatpak
+          if-no-files-found: error
+
+  snap:
+    name: Linux Snap
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set snap version from tag
+        run: |
+          VER="${{ github.ref_name }}"; VER="${VER#v}"
+          sed -i "s/^version:.*/version: '$VER'/" snapcraft.yaml
+      - name: Build Snap
+        id: snap-build
+        uses: snapcore/action-build@v1
+      - name: Upload Snap
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-snap
+          path: ${{ steps.snap-build.outputs.snap }}
+          if-no-files-found: error
+      - name: Publish to Snap Store (when credentials are configured)
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        uses: snapcore/action-publish@v1
+        with:
+          snap: ${{ steps.snap-build.outputs.snap }}
+          release: stable
+      - name: Note
+        if: env.SNAPCRAFT_STORE_CREDENTIALS == ''
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: echo "::warning::SNAPCRAFT_STORE_CREDENTIALS secret not set — snap built and attached to the release, but not published to the Store. See docs/PUBLISHING.md"
 
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, windows7, linux]
+    needs: [windows, windows7, linux, flatpak, snap]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -212,10 +262,15 @@ jobs:
             | File | Platform |
             |---|---|
             | `IOViewPro-<version>-windows10-x64-portable.zip` | Windows 10+ (x64), Qt 6.8 / MSVC portable build |
+            | `IOViewPro-Setup-<version>-x64.exe` | Windows 10+ (x64) Inno Setup installer (also on WinGet: `winget install EgorKonstrukt.IOViewPro`) |
             | `IOViewPro-<version>-windows7-x64-portable.zip` | Windows 7 SP1 (x64) legacy build, Qt 5.15 / MinGW — for old PCs |
             | `IOViewPro-<version>-linux-x64-portable.tar.gz` | Linux (x64): extract and run `./bin/IOViewPro` |
+            | `IOViewPro-<version>-linux-x64.deb` | Debian/Ubuntu package (`sudo apt install ./IOViewPro-<version>-linux-x64.deb`) |
+            | `IOViewPro-<version>-x86_64.AppImage` | Linux AppImage: `./IOViewPro-<version>-x86_64.AppImage` |
+            | `IOViewPro-v<version>-x86_64.flatpak` | Flatpak bundle (`flatpak install ./IOViewPro-v<version>-x86_64.flatpak`) |
+            | `ioviewpro_<version>_amd64.snap` | Snap (`sudo snap install ioviewpro_<version>_amd64.snap --dangerous`) |
 
-            All archives are portable: unpack anywhere and run — no installation required.
+            Archives are portable: unpack anywhere and run — no installation required. The `.deb`, Flatpak bundle and Snap install system-wide.
 
             ## Highlights
 
@@ -226,3 +281,30 @@ jobs:
 
             License: MPL-2.0. See `CHANGELOG.md` for the full change list and `docs/USER_GUIDE.md` for usage.
           files: dist/*
+
+  winget:
+    name: WinGet submission
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [release]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check whether WINGET_TOKEN is configured
+        id: winget-token
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ -n "$WINGET_TOKEN" ]; then echo "configured=true" >> "$GITHUB_OUTPUT";
+          else echo "configured=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Submit/update the WinGet package (PR to microsoft/winget-pkgs)
+        if: steps.winget-token.outputs.configured == 'true'
+        uses: vedantmgupta/win-get-releaser@v2
+        with:
+          identifier: EgorKonstrukt.IOViewPro
+          tag-regex: ^v\d+\.\d+\.\d+$
+          installers-regex: 'IOViewPro-Setup-.*-x64\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}
+      - name: Note
+        if: steps.winget-token.outputs.configured != 'true'
+        run: echo "::warning::WINGET_TOKEN secret not set, WinGet submission skipped. One-time setup in docs/PUBLISHING.md"
