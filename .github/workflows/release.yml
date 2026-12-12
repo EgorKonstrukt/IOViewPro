@@ -295,7 +295,7 @@ jobs:
           else echo "configured=false" >> "$GITHUB_OUTPUT"; fi
       - name: Submit/update the WinGet package (PR to microsoft/winget-pkgs)
         if: steps.winget-token.outputs.configured == 'true'
-        uses: vedantmgupta/win-get-releaser@v2
+        uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: EgorKonstrukt.IOViewPro
           tag-regex: ^v\d+\.\d+\.\d+$
