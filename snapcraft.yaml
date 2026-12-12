@@ -24,6 +24,8 @@ parts:
     plugin: nil
     source: .
     build-packages:
+      - cmake
+      - build-essential
       - ninja-build
       - qt6-base-dev
       - libqt6svg6-dev
