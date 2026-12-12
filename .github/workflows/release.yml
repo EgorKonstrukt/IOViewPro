@@ -193,7 +193,7 @@ jobs:
       - name: Build Flatpak bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@master
         with:
-          bundle: IOViewPro-${{ github.ref_name }}-x86_64.flatpak
+          bundle: IOViewPro-${{ github.ref_name }}
           manifest-path: packaging/flatpak/io.github.EgorKonstrukt.IOViewPro.yml
           cache-key: flatpak-${{ github.sha }}
       - name: Upload Flatpak bundle

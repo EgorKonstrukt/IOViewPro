@@ -16,7 +16,6 @@ license: MPL-2.0
 title: IOViewPro
 website: https://github.com/EgorKonstrukt/IOViewPro
 source-code: https://github.com/EgorKonstrukt/IOViewPro
-issue-tracker: https://github.com/EgorKonstrukt/IOViewPro/issues
 
 parts:
   ioviewpro:
