@@ -25,8 +25,9 @@ class UsbPanel;
 /// Application shell.
 ///
 /// Owns the Session and all docks, wires panel signals to session slots,
-/// persists geometry/settings/macros on close. No protocol knowledge here —
-/// transport specifics stay behind AbstractPort.
+/// persists geometry/settings/macros on close. Transport specifics stay
+/// behind AbstractPort, except the serial-only line controls
+/// (DTR/RTS/BREAK/modem lines), which cast to SerialPortBackend explicitly.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:

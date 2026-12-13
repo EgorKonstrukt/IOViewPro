@@ -84,9 +84,18 @@ void TestSettings::clampsCorruptSerialValues()
         raw.setValue(QStringLiteral("v1/serial/stopBits"), 0);
         raw.setValue(QStringLiteral("v1/serial/flowControl"), 7);
         raw.setValue(QStringLiteral("v1/conn/type"), 99);
+        raw.setValue(QStringLiteral("v1/tcpClient/port"), 70000);
+        raw.setValue(QStringLiteral("v1/tcpServer/listenPort"), 0);
+        raw.setValue(QStringLiteral("v1/udp/localPort"), 99999);
+        raw.setValue(QStringLiteral("v1/udp/remotePort"), 70000);
         raw.sync();
     }
     SettingsStore store;
+    // Ports saturate into [1, 65535]; they must not wrap (70000 -> 4464).
+    QCOMPARE(store.tcpClient().port, static_cast<quint16>(65535));
+    QCOMPARE(store.tcpServer().listenPort, static_cast<quint16>(1));
+    QCOMPARE(store.udp().localPort, static_cast<quint16>(65535));
+    QCOMPARE(store.udp().remotePort, static_cast<quint16>(65535));
     const SerialSettings s = store.serial();
     QCOMPARE(s.baudRate, 110);      // clamped to the documented minimum
     QCOMPARE(s.dataBits, 8);
