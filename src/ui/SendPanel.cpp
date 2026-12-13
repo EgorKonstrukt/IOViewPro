@@ -41,7 +41,7 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
     m_endingBox->setCurrentIndex(0);
     m_endingBox->setToolTip(tr("Line ending appended after encoding"));
     m_input = new QLineEdit(this);
-    m_input->setPlaceholderText(tr("Type bytes to send, Enter = send (Shift+Enter = newline in ASCII history)"));
+    m_input->setPlaceholderText(tr("Type bytes to send, Enter = send (Up/Down = history)"));
     m_input->setClearButtonEnabled(true);
     m_sendBtn = new QPushButton(tr("Send"), this);
     m_sendBtn->setIcon(IconLoader::icon(QStringLiteral("send")));
