@@ -13,22 +13,8 @@
 
 namespace ioview {
 
-#ifdef Q_OS_WIN
-
-namespace {
-// Extract USB VID/PID from a HardwareID like "USB\VID_1A86&PID_7523&REV_...".
-bool parseVidPid(const QString &hwId, quint16 &vid, quint16 &pid)
-{
-    static const QRegularExpression re(QStringLiteral("VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})"));
-    const auto m = re.match(hwId);
-    if (!m.hasMatch())
-        return false;
-    vid = static_cast<quint16>(m.captured(1).toUShort(nullptr, 16));
-    pid = static_cast<quint16>(m.captured(2).toUShort(nullptr, 16));
-    return true;
-}
-} // namespace
-
+// Platform-pure VID/PID -> chip label table. Defined outside the Q_OS_WIN
+// guard below: the POSIX branch of availablePorts() calls it too.
 QString SerialEnumerator::chipLabelFor(quint16 vid, quint16 pid)
 {
     // Keyed by (VID << 16) | PID. Covers the bridges and MCU USB functions
@@ -54,6 +40,22 @@ QString SerialEnumerator::chipLabelFor(quint16 vid, quint16 pid)
     }
     return {};
 }
+
+#ifdef Q_OS_WIN
+
+namespace {
+// Extract USB VID/PID from a HardwareID like "USB\VID_1A86&PID_7523&REV_...".
+bool parseVidPid(const QString &hwId, quint16 &vid, quint16 &pid)
+{
+    static const QRegularExpression re(QStringLiteral("VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})"));
+    const auto m = re.match(hwId);
+    if (!m.hasMatch())
+        return false;
+    vid = static_cast<quint16>(m.captured(1).toUShort(nullptr, 16));
+    pid = static_cast<quint16>(m.captured(2).toUShort(nullptr, 16));
+    return true;
+}
+} // namespace
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {
@@ -150,8 +152,9 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 
 #else
 
+#ifdef Q_OS_LINUX
 namespace {
-// Single-line sysfs/file reader (Linux USB lookup + future POSIX helpers).
+// Single-line sysfs/file reader (Linux USB lookup).
 QString readSysLine(const QString &path)
 {
     QFile f(path);
@@ -160,6 +163,7 @@ QString readSysLine(const QString &path)
     return QString::fromUtf8(f.readLine()).trimmed();
 }
 } // namespace
+#endif // Q_OS_LINUX
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {
