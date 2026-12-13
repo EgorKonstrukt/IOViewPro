@@ -13,6 +13,8 @@
 
 namespace ioview {
 
+// Platform-pure VID/PID -> chip label table. Defined outside the Q_OS_WIN
+// guard below: the POSIX branch of availablePorts() calls it too.
 QString SerialEnumerator::chipLabelFor(quint16 vid, quint16 pid)
 {
     // Keyed by (VID << 16) | PID. Covers the bridges and MCU USB functions
@@ -151,8 +153,9 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 
 #else
 
+#ifdef Q_OS_LINUX
 namespace {
-// Single-line sysfs/file reader (Linux USB lookup + future POSIX helpers).
+// Single-line sysfs/file reader (Linux USB lookup).
 QString readSysLine(const QString &path)
 {
     QFile f(path);
@@ -161,6 +164,7 @@ QString readSysLine(const QString &path)
     return QString::fromUtf8(f.readLine()).trimmed();
 }
 } // namespace
+#endif // Q_OS_LINUX
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {
