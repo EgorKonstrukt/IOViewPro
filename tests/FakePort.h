@@ -15,7 +15,6 @@ public:
     }
 
     QString displayName() const override { return QStringLiteral("FAKE"); }
-    PortType type() const override { return PortType::Serial; }
     bool isOpen() const override { return m_open; }
 
     bool open() override

@@ -120,7 +120,6 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
         info.description = readFirstLine(base + QStringLiteral("product"));
         info.serial = readFirstLine(base + QStringLiteral("serial"));
         info.hardwareId = QStringLiteral("USB VID:PID=%1:%2").arg(vidStr.toUpper(), pidStr.toUpper());
-        info.location = name;
         out.push_back(info);
     }
     return out;

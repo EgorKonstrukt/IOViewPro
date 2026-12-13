@@ -141,18 +141,6 @@ QString HexCodec::toSpacedHex(const QByteArray &data)
     return out;
 }
 
-QString HexCodec::toHex(const QByteArray &data, QChar separator)
-{
-    QString out;
-    out.reserve(data.size() * 3);
-    for (int i = 0; i < data.size(); ++i) {
-        if (i > 0)
-            out.append(separator);
-        out.append(QStringLiteral("%1").arg(static_cast<quint8>(data.at(i)), 2, 16, QChar(u'0')).toUpper());
-    }
-    return out;
-}
-
 QString HexCodec::toHexDump(const QByteArray &data, int bytesPerRow, quint64 baseOffset)
 {
     QString out;

@@ -17,7 +17,6 @@ struct UsbDeviceInfo {
     quint16 vid = 0;      ///< USB vendor ID (0 = unknown).
     quint16 pid = 0;      ///< USB product ID.
     QString serial;       ///< Serial number when embedded in the HardwareID.
-    QString location;     ///< Hub/port path when the OS reports it.
 };
 
 /// Static OS inventory. Never opens handles; safe to call on every refresh.

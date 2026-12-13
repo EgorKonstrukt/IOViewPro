@@ -39,7 +39,6 @@ public:
     ~SerialPortBackend() override;
 
     QString displayName() const override;
-    PortType type() const override { return PortType::Serial; }
     bool isOpen() const override;
     QString extraStatus() const override;
 
@@ -61,7 +60,6 @@ public:
         bool valid = false;
     };
     ModemLines modemLines() const;
-    SerialSettings settings() const { return m_settings; }
 
 private:
     void readerLoop();

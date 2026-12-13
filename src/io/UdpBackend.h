@@ -18,7 +18,6 @@ public:
     explicit UdpBackend(UdpSettings settings, QObject *parent = nullptr);
 
     QString displayName() const override;
-    PortType type() const override { return PortType::Udp; }
     bool isOpen() const override;
 
     bool open() override;

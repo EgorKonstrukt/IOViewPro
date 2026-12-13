@@ -50,9 +50,6 @@ public:
     /// Total payload bytes currently retained (thread-safe, locks mutex).
     qint64 retainedBytes() const { QMutexLocker lock(&m_mutex); return m_bytes; }
 
-    void setMaxEntries(int n);
-    void setMaxBytes(qint64 n);
-
 private:
     void enforceBounds();
 

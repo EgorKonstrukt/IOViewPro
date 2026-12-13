@@ -19,7 +19,6 @@ public:
     explicit TcpServerBackend(TcpServerSettings settings, QObject *parent = nullptr);
 
     QString displayName() const override;
-    PortType type() const override { return PortType::TcpServer; }
     bool isOpen() const override;
     QString extraStatus() const override;
 

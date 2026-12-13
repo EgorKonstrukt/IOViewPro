@@ -85,20 +85,6 @@ QVector<TrafficEntry> TrafficBuffer::snapshot(int from, int count) const
     return out;
 }
 
-void TrafficBuffer::setMaxEntries(int n)
-{
-    QMutexLocker lock(&m_mutex);
-    m_maxEntries = qMax(1, n);
-    enforceBounds();
-}
-
-void TrafficBuffer::setMaxBytes(qint64 n)
-{
-    QMutexLocker lock(&m_mutex);
-    m_maxBytes = qMax<qint64>(1024, n);
-    enforceBounds();
-}
-
 void TrafficBuffer::enforceBounds()
 {
     // Called with mutex held. Drops oldest entries first.

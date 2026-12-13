@@ -25,7 +25,6 @@ public:
 
     /// Human label for the view and logs, e.g. "COM3 @ 115200" or "TCP 10.0.0.5:3333".
     virtual QString displayName() const = 0;
-    virtual PortType type() const = 0;
     virtual bool isOpen() const = 0;
 
     /// Extra one-line state for the status bar (line states, peer list...).

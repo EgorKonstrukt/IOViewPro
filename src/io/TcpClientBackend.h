@@ -21,7 +21,6 @@ public:
     explicit TcpClientBackend(TcpClientSettings settings, QObject *parent = nullptr);
 
     QString displayName() const override;
-    PortType type() const override { return PortType::TcpClient; }
     bool isOpen() const override;
 
     bool open() override;

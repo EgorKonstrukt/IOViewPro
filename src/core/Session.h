@@ -47,13 +47,10 @@ public:
     qint64 droppedEntries() const { return m_buffer.droppedCount(); }
 
     void setAutoReconnect(bool on) { m_autoReconnect = on; }
-    bool autoReconnect() const { return m_autoReconnect; }
 
     // -- logging ----------------------------------------------------------------
     bool startLogging(const QString &path, QString *error = nullptr);
     void stopLogging();
-    bool isLogging() const;
-    QString logPath() const;
 
 public slots:
     bool connectPort();

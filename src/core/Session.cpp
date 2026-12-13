@@ -122,16 +122,6 @@ void Session::stopLogging()
     m_logger.close();
 }
 
-bool Session::isLogging() const
-{
-    return m_logger.isOpen();
-}
-
-QString Session::logPath() const
-{
-    return m_logger.path();
-}
-
 void Session::onPortOpened()
 {
     m_connectedSinceMs.store(QDateTime::currentMSecsSinceEpoch()); // atomic store for thread-safe stats

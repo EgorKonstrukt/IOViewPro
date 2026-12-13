@@ -35,9 +35,6 @@ public:
     /// Encode as space-separated uppercase hex: "48 65 6C".
     static QString toSpacedHex(const QByteArray &data);
 
-    /// Encode bytes with configurable separator (default space): "48 65 6C" or "48,65,6C".
-    static QString toHex(const QByteArray &data, QChar separator = QChar(u' '));
-
     /// Configurable bytes-per-row dump with offset and ASCII gutter (default 16; can be 8/32/64).
     /// "00000010  48 65 ...  |Hello...|". Offset is the stream offset.
     static QString toHexDump(const QByteArray &data, int bytesPerRow = 16, quint64 baseOffset = 0);

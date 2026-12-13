@@ -11,21 +11,6 @@ namespace ioview {
 /// Transport selected in the Connection panel.
 enum class PortType { Serial, TcpClient, TcpServer, Udp };
 
-inline QString portTypeName(PortType t)
-{
-    switch (t) {
-    case PortType::Serial:
-        return QStringLiteral("Serial");
-    case PortType::TcpClient:
-        return QStringLiteral("TCP client");
-    case PortType::TcpServer:
-        return QStringLiteral("TCP server");
-    case PortType::Udp:
-        return QStringLiteral("UDP");
-    }
-    return QStringLiteral("?");
-}
-
 /// Serial line parameters. Baud is free-form to support non-standard MCU rates.
 struct SerialSettings {
     QString portName;            ///< e.g. "COM3" or "/dev/ttyUSB0".
@@ -47,7 +32,6 @@ struct TcpClientSettings {
     quint16 port = 3333;
     int timeoutMs = 3000;
 
-    QVariantMap toMap() const;
     static TcpClientSettings fromMap(const QVariantMap &m);
 };
 
@@ -56,7 +40,6 @@ struct TcpServerSettings {
     quint16 listenPort = 3333;
     int maxClients = 8;
 
-    QVariantMap toMap() const;
     static TcpServerSettings fromMap(const QVariantMap &m);
 };
 
@@ -82,7 +65,6 @@ struct UdpSettings {
     QString remoteHost = QStringLiteral("192.168.4.1");
     quint16 remotePort = 4444;
 
-    QVariantMap toMap() const;
     static UdpSettings fromMap(const QVariantMap &m);
 };
 
