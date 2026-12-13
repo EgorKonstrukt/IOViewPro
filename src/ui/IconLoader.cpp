@@ -14,21 +14,19 @@ QStyle::StandardPixmap fallbackFor(const QString &name)
 {
     if (name == QStringLiteral("connect") || name == QStringLiteral("play"))
         return QStyle::SP_MediaPlay;
-    if (name == QStringLiteral("disconnect") || name == QStringLiteral("stop"))
+    if (name == QStringLiteral("disconnect"))
         return QStyle::SP_MediaStop;
     if (name == QStringLiteral("pause"))
         return QStyle::SP_MediaPause;
     if (name == QStringLiteral("save"))
         return QStyle::SP_DialogSaveButton;
-    if (name == QStringLiteral("clear") || name == QStringLiteral("trash"))
+    if (name == QStringLiteral("clear"))
         return QStyle::SP_DialogResetButton;
     if (name == QStringLiteral("refresh"))
         return QStyle::SP_BrowserReload;
-    if (name == QStringLiteral("search") || name == QStringLiteral("filter"))
-        return QStyle::SP_FileDialogContentsView;
-    if (name == QStringLiteral("folder") || name == QStringLiteral("folder-open"))
+    if (name == QStringLiteral("folder-open"))
         return QStyle::SP_DirOpenIcon;
-    if (name == QStringLiteral("info") || name == QStringLiteral("about"))
+    if (name == QStringLiteral("info"))
         return QStyle::SP_MessageBoxInformation;
     if (name == QStringLiteral("settings"))
         return QStyle::SP_FileDialogDetailedView;

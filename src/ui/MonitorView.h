@@ -35,9 +35,6 @@ public:
 
     void appendEntries(const QVector<TrafficEntry> &entries);
     void clearView();
-    bool autoScroll() const;
-    void setPaused(bool paused);
-    bool isPaused() const { return m_paused; }
     ViewMode viewMode() const;
     void setViewMode(ViewMode mode);
     int hexBytesPerRow() const { return m_bytesPerRow; }
@@ -64,7 +61,8 @@ private slots:
     void applyFilterText(const QString &text);
 
 private:
-    QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
+    bool autoScroll() const;
+    QString formatEntry(const TrafficEntry &e) const;
     QString timestampPrefix(const TrafficEntry &e) const;
     bool passesFilter(const TrafficEntry &e) const;
     bool findText(const QString &needle, bool forward);

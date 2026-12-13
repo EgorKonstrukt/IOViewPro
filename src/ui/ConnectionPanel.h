@@ -36,7 +36,6 @@ public:
     void setSerialSelection(const QString &portName, int baud);
     /// Backend-specific one-liner (line format, TCP client count, …).
     void setExtraStatus(const QString &text);
-    void refreshPorts();
 
     /// Live modem-input LEDs (CTS/DSR/DCD/RI). valid=false greys them out.
     void setModemLines(bool cts, bool dsr, bool dcd, bool ri, bool valid);
@@ -61,6 +60,7 @@ private:
     void buildTcpClientPage();
     void buildTcpServerPage();
     void buildUdpPage();
+    void refreshPorts();
 
     QComboBox *m_typeBox = nullptr;
     QStackedWidget *m_stack = nullptr;

@@ -8,8 +8,6 @@
 #include <QIcon>
 #include <QString>
 
-class QToolBar;
-
 namespace ioview {
 
 /// Central icon resolver.
@@ -21,9 +19,6 @@ class IconLoader {
 public:
     /// Logical icon, e.g. "connect", "disconnect", "clear", "save".
     static QIcon icon(const QString &name);
-
-    /// Convenience: assign toolbar button icon + accessible text in one call.
-    static void apply(QToolBar *bar, const QString &actionName) = delete; // reserved for future use
 };
 
 } // namespace ioview

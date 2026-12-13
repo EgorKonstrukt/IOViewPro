@@ -179,16 +179,6 @@ void MonitorView::updateFindCount()
     m_findCount->setText(tr("%1 found").arg(plain.count(needle)));
 }
 
-void MonitorView::setPaused(bool paused)
-{
-    if (m_pauseBtn->isChecked() != paused) {
-        const QSignalBlocker blocker(m_pauseBtn);
-        m_pauseBtn->setChecked(paused);
-        m_pauseBtn->setIcon(IconLoader::icon(paused ? QStringLiteral("play") : QStringLiteral("pause")));
-    }
-    m_paused = paused;
-}
-
 bool MonitorView::autoScroll() const
 {
     return m_text->verticalScrollBar()->value() >= m_text->verticalScrollBar()->maximum() - 4;
@@ -319,7 +309,7 @@ void MonitorView::onFlushTimeout()
 
         if (!visible)
             continue;
-        pushSegment(formatEntry(e, entryOffset), e.direction);
+        pushSegment(formatEntry(e), e.direction);
     }
     if (mode == ViewMode::Hex)
         flushCarry();
@@ -445,7 +435,9 @@ QString MonitorView::timestampPrefix(const TrafficEntry &e) const
     return QStringLiteral("[%1] ").arg(formatTime(e.timestamp));
 }
 
-QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) const
+// Only called for non-Hex modes: onFlushTimeout renders Hex itself via a
+// continuous carry buffer, so there is deliberately no Hex arm here.
+QString MonitorView::formatEntry(const TrafficEntry &e) const
 {
     QString out = timestampPrefix(e);
     out += e.isRx() ? QStringLiteral("RX ") : QStringLiteral("TX ");
@@ -456,16 +448,12 @@ QString MonitorView::formatEntry(const TrafficEntry &e, quint64 streamOffset) co
             out += QChar(u'\n');
         break;
     case ViewMode::Hex:
-        out += QStringLiteral("(%1 bytes)\n").arg(e.payload.size());
-        out += HexCodec::toHexDump(e.payload, m_bytesPerRow, streamOffset);
-        break;
+        break; // unreachable: Hex rendering lives in onFlushTimeout
     case ViewMode::Mixed:
         out += HexCodec::toMixed(e.payload);
         out += QChar(u'\n');
         break;
     }
-    // Stream offset is now advanced separately in onFlushTimeout for every entry (filtered or not),
-    // so formatEntry no longer advances it — avoids double-counting rendered entries.
     return out;
 }
 
