@@ -1,9 +1,9 @@
-name: ci-windows
+name: CI
 on:
   push:
   pull_request:
 jobs:
-  build:
+  build-windows:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -12,16 +12,29 @@ jobs:
         with:
           version: '6.8.0'
           arch: 'win64_msvc2022_64'
-          modules: 'qtbase qtsvg qttools'
+          modules: 'qtbase qtsvg'
           cache: true
-      - name: Fetch qlementine icons
-        shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
+      # The action exports QT_ROOT_DIR; build-windows.ps1 honors it.
       - name: Build + test + deploy
-        shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
         with:
           name: IOViewPro-portable
           path: build/windows-release/deploy
+
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6.8 (gcc 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: 'linux_gcc_64'
+          modules: 'qtbase qtsvg'
+          cache: true
+      - name: Build + test
+        env:
+          CMAKE_PREFIX_PATH: ${{ env.QT_ROOT_DIR }}
+        run: bash tools/build-linux.sh --config Release

@@ -4,7 +4,7 @@
   Configure + build IOViewPro on Windows (MSVC + stock Qt 6, no QtSerialPort needed).
 
 .DESCRIPTION
-  Auto-detects Qt (C:\Qt\<ver>\msvc2022_64), activates the MSVC environment via
+  Auto-detects Qt ($env:QT_ROOT_DIR, else newest C:\Qt\<ver>\<arch>), activates the MSVC environment via
   VsDevCmd, configures with NMake Makefiles, builds, runs tests, installs to
   <BuildDir>\deploy and runs windeployqt so the folder is runnable/portable.
 
@@ -31,17 +31,40 @@ $DeployDir = Join-Path $BuildDir 'deploy'
 
 # --- Qt auto-detect ------------------------------------------------------------
 if ([string]::IsNullOrWhiteSpace($QtPrefix)) {
-    $candidates = Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending |
-        ForEach-Object {
-            $p = Join-Path $_.FullName 'msvc2022_64'
-            if (Test-Path (Join-Path $p 'bin\qmake.exe')) { return $p }
-            if (Test-Path (Join-Path $p 'bin\windeployqt.exe')) { return $p }
-        } | Where-Object { $_ }
-    if ($candidates.Count -eq 0) {
-        throw 'Qt msvc2022_64 not found under C:\Qt. Pass -QtPrefix explicitly.'
+    # CI (jurplel/install-qt-action) exports QT_ROOT_DIR pointing at its
+    # install tree, whose arch subdir is named win64_msvc2022_64 -- not the
+    # official-installer layout under C:\Qt. Honor the env first.
+    if (-not [string]::IsNullOrWhiteSpace($env:QT_ROOT_DIR) -and
+        (Test-Path (Join-Path $env:QT_ROOT_DIR 'bin\qmake.exe'))) {
+        $QtPrefix = $env:QT_ROOT_DIR
     }
-    $QtPrefix = $candidates[0]
+    else {
+        # Local installs: any C:\Qt\<version>\<arch> dir holding qmake.exe,
+        # newest version first (numeric sort: 6.10 must beat 6.9).
+        $withDeploy = @()
+        $qmakeOnly = @()
+        $verDirs = Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
+            Sort-Object @{ Expression = { try { [version]$_.Name } catch { [version]'0.0.0' } } } -Descending
+        foreach ($verDir in $verDirs) {
+            $archDirs = @(Get-ChildItem $verDir.FullName -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending)
+            foreach ($archDir in ($archDirs + $verDir)) {
+                if (Test-Path (Join-Path $archDir.FullName 'bin\qmake.exe')) {
+                    if (Test-Path (Join-Path $archDir.FullName 'bin\windeployqt.exe')) {
+                        $withDeploy += $archDir.FullName
+                    }
+                    else {
+                        $qmakeOnly += $archDir.FullName
+                    }
+                }
+            }
+        }
+        $candidates = @($withDeploy + $qmakeOnly)
+        if ($candidates.Count -eq 0) {
+            throw 'No Qt install with bin\qmake.exe found under C:\Qt (and QT_ROOT_DIR unset). Pass -QtPrefix explicitly.'
+        }
+        $QtPrefix = $candidates[0]
+    }
 }
 $QtBin = Join-Path $QtPrefix 'bin'
 if (-not (Test-Path (Join-Path $QtBin 'windeployqt.exe'))) {
@@ -70,11 +93,11 @@ Write-Host "-- MSVC: $VsDevCmd"
 # --- configure -----------------------------------------------------------------
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 $cmakeArgs = @(
-    '-S', "`"$RepoRoot`",
-    '-B', "`"$BuildDir`",
-    '-G', 'NMake Makefiles',
+    '-S', "`"$RepoRoot`"",
+    '-B', "`"$BuildDir`"",
+    '-G "NMake Makefiles"',
     "-DCMAKE_BUILD_TYPE=$Config",
-    "-DCMAKE_PREFIX_PATH=`"$QtPrefix`"
+    "-DCMAKE_PREFIX_PATH=`"$QtPrefix`""
 )
 if ($SkipTests) { $cmakeArgs += '-DIOVIEW_ENABLE_TESTS=OFF' }
 
