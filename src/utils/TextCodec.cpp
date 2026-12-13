@@ -3,11 +3,6 @@
 
 namespace ioview {
 
-bool TextCodec::isPrintableAscii(quint8 b)
-{
-    return (b >= 32 && b < 127) || b == '\r' || b == '\n' || b == '\t';
-}
-
 QString TextCodec::toDisplayText(const QByteArray &data)
 {
     QString out;
@@ -21,14 +16,6 @@ QString TextCodec::toDisplayText(const QByteArray &data)
         else
             out.append(QChar(u'.'));
     }
-    return out;
-}
-
-QString TextCodec::normalizeLineEndings(const QString &text)
-{
-    QString out = text;
-    out.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
-    out.replace(QChar(u'\r'), QChar(u'\n'));
     return out;
 }
 

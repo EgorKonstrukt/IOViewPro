@@ -33,15 +33,6 @@ SerialSettings SerialSettings::fromMap(const QVariantMap &m)
     return s;
 }
 
-QVariantMap TcpClientSettings::toMap() const
-{
-    return {
-        {QStringLiteral("host"), host},
-        {QStringLiteral("port"), port},
-        {QStringLiteral("timeoutMs"), timeoutMs},
-    };
-}
-
 TcpClientSettings TcpClientSettings::fromMap(const QVariantMap &m)
 {
     TcpClientSettings s;
@@ -54,14 +45,6 @@ TcpClientSettings TcpClientSettings::fromMap(const QVariantMap &m)
     return s;
 }
 
-QVariantMap TcpServerSettings::toMap() const
-{
-    return {
-        {QStringLiteral("listenPort"), listenPort},
-        {QStringLiteral("maxClients"), maxClients},
-    };
-}
-
 TcpServerSettings TcpServerSettings::fromMap(const QVariantMap &m)
 {
     TcpServerSettings s;
@@ -69,15 +52,6 @@ TcpServerSettings TcpServerSettings::fromMap(const QVariantMap &m)
     s.listenPort = qBound<quint16>(1, static_cast<quint16>(m.value(QStringLiteral("listenPort"), 3333).toUInt()), 65535);
     s.maxClients = qMax(1, m.value(QStringLiteral("maxClients"), 8).toInt());
     return s;
-}
-
-QVariantMap UdpSettings::toMap() const
-{
-    return {
-        {QStringLiteral("localPort"), localPort},
-        {QStringLiteral("remoteHost"), remoteHost},
-        {QStringLiteral("remotePort"), remotePort},
-    };
 }
 
 UdpSettings UdpSettings::fromMap(const QVariantMap &m)

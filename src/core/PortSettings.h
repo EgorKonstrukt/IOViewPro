@@ -47,7 +47,6 @@ struct TcpClientSettings {
     quint16 port = 3333;
     int timeoutMs = 3000;
 
-    QVariantMap toMap() const;
     static TcpClientSettings fromMap(const QVariantMap &m);
 };
 
@@ -56,7 +55,6 @@ struct TcpServerSettings {
     quint16 listenPort = 3333;
     int maxClients = 8;
 
-    QVariantMap toMap() const;
     static TcpServerSettings fromMap(const QVariantMap &m);
 };
 
@@ -82,7 +80,6 @@ struct UdpSettings {
     QString remoteHost = QStringLiteral("192.168.4.1");
     quint16 remotePort = 4444;
 
-    QVariantMap toMap() const;
     static UdpSettings fromMap(const QVariantMap &m);
 };
 

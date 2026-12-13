@@ -61,7 +61,6 @@ public:
         bool valid = false;
     };
     ModemLines modemLines() const;
-    SerialSettings settings() const { return m_settings; }
 
 private:
     void readerLoop();
