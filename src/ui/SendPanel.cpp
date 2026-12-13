@@ -79,7 +79,6 @@ SendPanel::SendPanel(Session *session, QWidget *parent)
     m_macroTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_macroTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     m_macroTable->verticalHeader()->setVisible(false);
-    connect(m_macroTable, &QTableWidget::cellChanged, this, &SendPanel::onMacroCellChanged);
     // Row double-click transmits the macro. Connected once here: connecting in
     // setMacros() would stack a duplicate handler on every reload.
     connect(m_macroTable, &QTableWidget::cellDoubleClicked, this, &SendPanel::onMacroDoubleClicked);
@@ -273,16 +272,6 @@ QVector<Macro> SendPanel::macros() const
         out.push_back(m);
     }
     return out;
-}
-
-void SendPanel::onMacroCellChanged(int, int)
-{
-    // Persisted by MainWindow on close; nothing to do live.
-}
-
-void SendPanel::focusInput()
-{
-    m_input->setFocus();
 }
 
 } // namespace ioview

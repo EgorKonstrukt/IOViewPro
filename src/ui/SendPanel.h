@@ -41,9 +41,7 @@ private slots:
     void onLoopToggled(bool on);
     void onLoopTimeout();
     void onSendFile();
-    void onMacroCellChanged(int row, int col);
     void onMacroDoubleClicked(int row, int col);
-    void focusInput();
 
 private:
     QByteArray buildPayload(QString *error) const;

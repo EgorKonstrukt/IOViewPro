@@ -34,9 +34,6 @@ public:
 
     void appendEntries(const QVector<TrafficEntry> &entries);
     void clearView();
-    bool autoScroll() const;
-    void setPaused(bool paused);
-    bool isPaused() const { return m_paused; }
     ViewMode viewMode() const;
     void setViewMode(ViewMode mode);
     bool showTimestamp() const;
@@ -54,7 +51,8 @@ private slots:
     void applyFilterText(const QString &text);
 
 private:
-    QString formatEntry(const TrafficEntry &e, quint64 streamOffset) const;
+    bool autoScroll() const;
+    QString formatEntry(const TrafficEntry &e) const;
     bool passesFilter(const TrafficEntry &e) const;
 
     QPlainTextEdit *m_text = nullptr;
