@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — deterministic in-process transport for tests.
 #pragma once
 

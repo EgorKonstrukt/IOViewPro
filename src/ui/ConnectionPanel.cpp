@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — ConnectionPanel implementation.
 #include "ui/ConnectionPanel.h"
 

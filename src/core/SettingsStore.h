@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — QSettings facade: window state, last connection, macros, view toggles.
 #pragma once
 

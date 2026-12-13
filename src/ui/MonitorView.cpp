@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MonitorView implementation (batched rendering, ~12 Hz flush).
 #include "ui/MonitorView.h"
 #include "ui/IconLoader.h"

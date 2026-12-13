@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — HexCodec implementation (no QtSerialPort dependency).
 #include "utils/HexCodec.h"
 

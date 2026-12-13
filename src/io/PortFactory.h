@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — one-line factory: ConnectionPanel asks for a backend, gets one.
 #pragma once
 

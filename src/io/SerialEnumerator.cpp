@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — serial port enumeration (SetupAPI on Windows, /dev scan on POSIX).
 #include "io/SerialEnumerator.h"
 

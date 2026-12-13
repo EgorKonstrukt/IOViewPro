@@ -101,6 +101,6 @@ Enable timestamps + HEX dump when framing binary protocols; use Mixed for AT-sty
 
 ## License
 
-MIT — see `LICENSE`. Button icons are
+MPL-2.0 — see `LICENSE`. Button icons are
 [qlementine-icons](https://github.com/oclero/qlementine-icons) by Olivier Cléro
 (MIT); attribution in `assets/icons/README.md`.

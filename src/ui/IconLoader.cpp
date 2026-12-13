@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — IconLoader: qlementine-first, QStyle fallback.
 #include "ui/IconLoader.h"
 

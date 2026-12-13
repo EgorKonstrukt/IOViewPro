@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — USB inventory implementation (SetupAPI / sysfs).
 #include "io/UsbInfoProvider.h"
 

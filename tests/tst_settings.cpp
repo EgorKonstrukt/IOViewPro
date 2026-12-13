@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — SettingsStore persistence, defaults and validation.
 #include "core/SettingsStore.h"
 

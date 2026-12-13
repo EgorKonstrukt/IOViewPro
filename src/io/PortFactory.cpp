@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 #include "io/PortFactory.h"
 
 #include "io/SerialPortBackend.h"

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MPL-2.0
 // IOViewPro — Session: owns one port, buffers traffic, reconnects, logs.
 #pragma once
 
