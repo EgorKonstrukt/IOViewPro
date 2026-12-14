@@ -16,6 +16,7 @@ inline const QColor kLedOff{"#555555"};     ///< Controller LED idle.
 inline const QColor kLedOn{"#2fbf71"};      ///< Controller LED lit.
 inline const QColor kRx{"#1fae5f"};         ///< Monitor RX foreground.
 inline const QColor kTx{"#2f8fe8"};         ///< Monitor TX foreground.
-inline const QColor kInvalidBg{"#5a1d1d"};  ///< Invalid-regex field background.
+// Invalid-input field styling is a hard-coded fg/bg pair in MonitorViewFind
+// (readable on both light and dark system themes), so no constant lives here.
 
 } // namespace ioview::palette

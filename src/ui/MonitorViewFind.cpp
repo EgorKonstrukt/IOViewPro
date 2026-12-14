@@ -89,7 +89,8 @@ void MonitorView::applyFilterText(const QString &text)
             m_filterEdit->setStyleSheet(QString());
             m_filterEdit->setToolTip(tr("Filter (text or /regex/)"));
         } else {
-            m_filterEdit->setStyleSheet(QStringLiteral("background: %1;").arg(palette::kInvalidBg.name()));
+            // Self-contained fg/bg pair: readable on light and dark themes alike.
+            m_filterEdit->setStyleSheet(QStringLiteral("background: #f8d7da; color: #842029;"));
             m_filterEdit->setToolTip(tr("Invalid regex: %1").arg(m_filterRe.errorString()));
         }
     } else {
