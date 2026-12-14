@@ -89,6 +89,15 @@ private:
     void checkWaitDeadlines();
     QJsonObject makeToolsList() const;
     QJsonObject callTool(const QString &name, const QJsonObject &args, bool *ok, QString *error) const;
+    // Tool groups, chained by callTool: each sets *handled when the name is its own.
+    QJsonObject callConnectionTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
+                                   QString *error) const;
+    QJsonObject callDataTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
+                             QString *error) const;
+    QJsonObject callSerialLineTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
+                                   QString *error) const;
+    QJsonObject callSessionTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
+                                QString *error) const;
     QJsonObject statusObject() const;
     QJsonObject statsObject() const;
     static QJsonObject toolErrorResult(const QString &message);

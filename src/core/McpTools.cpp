@@ -230,51 +230,5 @@ QJsonObject McpServer::makeToolsList() const
     return result;
 }
 
-QJsonObject McpServer::statusObject() const
-{
-    QJsonObject out;
-    const bool open = m_session && m_session->isOpen();
-    out.insert(QStringLiteral("connected"), open);
-    out.insert(QStringLiteral("version"), QStringLiteral(IOVIEW_VERSION));
-    out.insert(QStringLiteral("uptimeMs"), m_session ? m_session->uptimeMs() : 0);
-    out.insert(QStringLiteral("autoReconnect"), m_session ? m_session->autoReconnect() : false);
-    out.insert(QStringLiteral("listening"), isListening());
-    out.insert(QStringLiteral("mcpEndpoint"), endpoint());
-
-    QJsonObject port;
-    if (m_session && m_session->port()) {
-        port.insert(QStringLiteral("type"), portTypeName(m_session->port()->type()));
-        port.insert(QStringLiteral("displayName"), m_session->port()->displayName());
-        port.insert(QStringLiteral("extraStatus"), m_session->port()->extraStatus());
-    }
-    out.insert(QStringLiteral("port"), port);
-    out.insert(QStringLiteral("displayName"), m_session ? m_session->displayName() : QString());
-    out.insert(QStringLiteral("stats"), statsObject());
-
-    QJsonObject logging;
-    logging.insert(QStringLiteral("active"), m_session ? m_session->isLogging() : false);
-    logging.insert(QStringLiteral("path"), m_session ? m_session->logPath() : QString());
-    out.insert(QStringLiteral("logging"), logging);
-    return out;
-}
-
-QJsonObject McpServer::statsObject() const
-{
-    QJsonObject stats;
-    if (m_session) {
-        stats.insert(QStringLiteral("rxBytes"), m_session->rxBytes());
-        stats.insert(QStringLiteral("txBytes"), m_session->txBytes());
-        stats.insert(QStringLiteral("rxPackets"), m_session->rxPackets());
-        stats.insert(QStringLiteral("txPackets"), m_session->txPackets());
-        stats.insert(QStringLiteral("errors"), m_session->errors());
-        stats.insert(QStringLiteral("bufferedEntries"), m_session->bufferedEntries());
-        stats.insert(QStringLiteral("bufferedBytes"), m_session->bufferedBytes());
-        stats.insert(QStringLiteral("droppedEntries"), m_session->droppedEntries());
-        stats.insert(QStringLiteral("appendedEntries"), m_session->buffer().appendedCount());
-    }
-    return stats;
-}
-
-
 } // namespace ioview
 

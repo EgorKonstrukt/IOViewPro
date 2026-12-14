@@ -79,6 +79,10 @@ set(CORE_SOURCES
     src/core/McpUtil.cpp
     src/core/McpTransport.cpp
     src/core/McpTools.cpp
+    src/core/McpCallConnection.cpp
+    src/core/McpCallData.cpp
+    src/core/McpCallSerialLine.cpp
+    src/core/McpCallSession.cpp
     src/io/AbstractPort.h
     src/io/PortFactory.h
     src/io/PortFactory.cpp
