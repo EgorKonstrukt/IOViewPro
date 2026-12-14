@@ -46,22 +46,31 @@ move code.
 - `src/core/Session.*` — owns exactly one `AbstractPort`, coalesces traffic
   into `entriesReady` batches (50 ms), tracks RX/TX counters, reconnects with
   exponential back-off, writes the TSV log.
-- `src/core/SettingsStore.*` — `QSettings` facade (profiles, macros, geometry).
+- `src/core/SettingsStore.*` — `QSettings` facade (macros, geometry, connection
+  and view state, controller widgets, MCP prefs).
+- `src/core/McpServer.*` (+ `McpTransport/McpTools/McpCall*/McpUtil` units) —
+  opt-in localhost JSON-RPC 2.0 endpoint and stdio transport for LLM clients;
+  tools drive the same `Session` the GUI uses.
 - `src/core/FileLogger.*` — append-only TSV with size rotation.
-- `src/io/AbstractPort.h` — the only contract panels may program against.
-- `src/io/SerialPortBackend.*` — Win32 overlapped reader thread / POSIX
-  termios thread; DCB/termios mapping lives here and nowhere else.
+- `src/io/AbstractPort.h` — the only contract panels may program against,
+  including serial line control (`setDtr/setRts/sendBreak/modemLines`, refusing
+  defaults on non-serial transports).
+- `src/io/SerialPortBackend.*` — Win32 blocking-timeout reader thread /
+  POSIX termios thread (shared state in `SerialPortBackend.cpp`, platform
+  implementations in `SerialPortBackendWin.cpp` / `SerialPortBackendPosix.cpp`,
+  baud table in `SerialBaud.*`); DCB/termios mapping lives here and nowhere else.
 - `src/io/TcpClientBackend / TcpServerBackend / UdpBackend` — thin QtNetwork
   wrappers with identical signals.
 - `src/io/SerialEnumerator / UsbInfoProvider` — OS inventory, no I/O.
-- `src/utils/HexCodec / TextCodec / Crc` — pure functions, fully unit-tested.
+- `src/utils/HexCodec / TextCodec / Crc` — pure functions (HexCodec and Crc
+  unit-tested directly; TextCodec exercised through the UI tests).
 - `src/ui/*` — Widgets only; no business logic beyond formatting. Built as the
   static `ioview_ui` library (the executable holds just `main` and platform
   integration) so `tst_ui` can drive the widgets offscreen.
 
 ## Threading contract
 
-1. Port backends emit `bytesReceived(QByteArray)` from their worker thread.
+1. Port backends emit `bytesReceived(QByteArray, source)` from their worker thread.
 2. `Session::onPortBytes` appends to `TrafficBuffer` under a mutex and bumps
    atomics — it never formats strings.
 3. A 50 ms `QTimer` in the GUI thread drains new entries and emits one
@@ -74,13 +83,14 @@ unaffected).
 
 ## Adding a backend
 
-1. Subclass `AbstractPort`, implement `open/close/write/displayName/type`.
-2. Register in `PortFactory::create(type, settings, parent)`.
+1. Subclass `AbstractPort`, implement `open/close/write/displayName/type/isOpen`.
+2. Register a factory in `PortFactory` (`createSerial` / `createTcpClient` /
+   `createTcpServer` / `createUdp`).
 3. Add a config page in `ConnectionPanel` and a stats line — nothing else changes.
 
-Raw USB transfers follow this path too (`UsbRawBackend`, compiled only with
-`-DIOVIEW_ENABLE_LIBUSB=ON`); the default build ships inspection-only so no
-driver or Zadig step is required.
+Raw USB transfers are planned behind the same `AbstractPort` contract; no raw
+backend ships in this build — USB support is inspection-only today, so no
+driver or Zadig step is ever required.
 
 ## Error handling
 
@@ -92,6 +102,8 @@ driver or Zadig step is required.
 
 ## Persistence
 
-`QSettings("IOViewPro", "IOViewPro")`: window geometry, last backend + settings,
-monitor toggles, macro table. Profiles are versioned (`settingsVersion=1`) so
-future migrations stay trivial.
+`QSettings("IOViewPro", "IOViewPro")` with versioned key prefix `v2/`: window
+geometry/state, last backend + per-transport settings, monitor toggles, macro
+table, controller widgets, MCP preferences. 1.x `v1/` keys are deliberately
+not migrated: while they exist the app opens with `v2/` defaults and shows a
+clean-slate dialog on every launch; confirming deletes the legacy keys.

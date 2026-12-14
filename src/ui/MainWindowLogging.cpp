@@ -116,7 +116,7 @@ void MainWindow::onShowAbout()
     box.setWindowTitle(tr("About IOViewPro"));
     box.setIconPixmap(QIcon(QStringLiteral(":/app/app-icon.svg")).pixmap(64, 64));
     box.setTextFormat(Qt::RichText);
-    box.setText(tr("<b>IOViewPro %1</b><br>Professional low-level USB / COM / TCP / UDP debugger.<br><br>"
+    box.setText(tr("<b>IOViewPro %1</b><br>Multi-transport terminal and device-control platform for serial / USB / TCP / UDP.<br><br>"
                    "Serial: native Win32/termios backend (no QtSerialPort needed).<br>"
                    "Icons: <a href=\"https://github.com/oclero/qlementine-icons\">qlementine-icons</a> (MIT).<br>"
                    "License: MPL-2.0.")

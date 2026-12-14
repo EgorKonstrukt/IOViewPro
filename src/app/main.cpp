@@ -85,7 +85,7 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("Professional low-level USB / COM / TCP / UDP debugger"));
+        QStringLiteral("Multi-transport terminal and device-control platform (serial/USB/TCP/UDP)"));
     parser.addHelpOption();
     parser.addVersionOption();
     const QCommandLineOption portOpt(

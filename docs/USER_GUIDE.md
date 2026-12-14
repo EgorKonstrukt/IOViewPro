@@ -23,7 +23,7 @@ MCP server described in section 6b (default `127.0.0.1:4721`).
 2. Pick the preset matching your board (e.g. **ESP32 (UART bridge)**) — baud,
    framing and flow fill in automatically.
 3. Pick the COM port. Known USB-UART bridges are tagged in the list, e.g.
-   `COM4 — USB-SERIAL CH340 (COM4) [CH340]` or `[Espressif USB-JTAG/Serial]`
+   `COM4 — USB-SERIAL CH340 [CH340]` or `[Espressif USB-JTAG/Serial]`
    for ESP32-S2/S3 native USB ("USB JTAG/serial debug unit" in Device Manager).
 4. Set baud/parity/flow to match firmware. When in doubt: 115200 8-N-1, no flow.
 5. Toggle **DTR/RTS** if the board needs it for auto-reset (ESP32/Arduino).
@@ -35,18 +35,16 @@ and IOViewPro re-attaches automatically.
 ## 1b. ESP32 specifics
 
 - **Classic devkit** (CP2102/CH340 + auto-reset circuit): preset
-  *ESP32 / ESP8266 (UART bridge)*, then **ESP32 RUN** to reboot into firmware
-  or **ESP32 BOOT** to drop into the ROM download mode for `esptool.py`.
-  The buttons drive the same DTR=GPIO0 / RTS=EN sequence esptool uses.
+  *ESP32 / ESP8266 (UART bridge)*. The esptool-style DTR=GPIO0 / RTS=EN reset
+  sequences are available as MCP tools (`serial_esp32_boot` drops into ROM
+  download mode for `esptool.py`, `serial_esp32_run` reboots into firmware) —
+  see section 6b — or drive DTR/RTS from a Controller widget (section 3b).
 - **Native USB** (ESP32-S2/S3/C3 showing as *USB JTAG/serial debug unit*):
-  preset *ESP32 native USB (S2/S3/C3)*. BOOT/RUN buttons do not apply here
-  (no auto-reset circuit) — use the board's BOOT + RESET buttons instead,
-  holding BOOT while tapping RESET.
+  preset *ESP32 native USB (S2/S3/C3)*. There is no auto-reset circuit here —
+  use the board's BOOT + RESET buttons instead, holding BOOT while tapping RESET.
 - **ROM log at 115200**: a clean boot prints `ESP-ROM:esp32s3-...` lines; if
   you see garbage, the crystal/flash-voltage strappings are the next suspects,
   not the baud rate.
-- **CTS/DSR/DCD/RI LEDs** in the Connection dock show live modem inputs —
-  handy to confirm the bridge enumerates handshaking before blaming firmware.
 
 ## 2. Watch traffic
 
@@ -100,15 +98,15 @@ and `controller_invoke` (by id or case-insensitive name).
 ## 5. USB inspector
 
 The **USB** dock lists VID/PID, serial, manufacturer and product without drivers.
-Use it to confirm the board enumerates before chasing firmware bugs. Raw
-endpoint I/O requires a libusb build (`-DIOVIEW_ENABLE_LIBUSB=ON`, WinUSB/Zadig
-driver) and is intentionally out of the default installer.
+Use it to confirm the board enumerates before chasing firmware bugs. The
+inspector is read-only — raw endpoint transfers are not part of this build,
+so no WinUSB/Zadig driver step is ever needed.
 
 ## 6. Logging and export
 
-- **File → Start logging** writes `timestamp<TAB>dir<TAB>hex` TSV with rotation
-  (10 MB default). The status bar keeps a `● REC <file>` indicator (full path
-  in its tooltip) while logging is active.
+- **File → Start logging** writes TSV rows `timestamp<TAB>dir<TAB>source<TAB>hex`
+  with rotation (10 MB default). The status bar keeps a `● REC <file>`
+  indicator (full path in its tooltip) while logging is active.
 - **File → Export view** dumps the current (filtered) buffer to TXT or CSV.
 
 ## 6b. MCP server for LLM clients
@@ -162,7 +160,7 @@ CRC-16-CCITT / CRC-32, copy the result. The text⇄hex converter lives there too
 | Send | `Ctrl+Enter` (from send box) |
 | Clear view | `Ctrl+L` |
 | Find | `Ctrl+F` |
-| Start/stop logging | `Ctrl+G` |
+| Start logging | `Ctrl+G` |
 | Macros 1–8 | `Ctrl+1…8` |
 
 ## 9. Troubleshooting

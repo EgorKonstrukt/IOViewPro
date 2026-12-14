@@ -189,7 +189,7 @@ jobs:
           name: IOViewPro ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           body: |
-            Professional low-level debugger for **serial/COM (USB-UART), USB inspection, TCP and UDP** — built for firmware and hardware engineers.
+            Multi-transport terminal and device-control platform for **serial/COM (USB-UART), USB devices, TCP and UDP** — built for firmware and hardware engineers.
 
             ## Downloads
 

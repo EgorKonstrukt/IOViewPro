@@ -2,12 +2,13 @@
 
 # IOViewPro
 
-Professional low-level debugger for **serial/COM (USB-UART), USB device inspection,
-TCP and UDP** — built for firmware and hardware engineers who live in terminals.
+Multi-transport terminal and device-control platform for **serial/COM (USB-UART),
+USB devices, TCP and UDP** — built for firmware and hardware engineers.
 
-Persistent listener, hex dump, macros, auto-reconnect, logging, CRC tools.
-Qt 6 + modern C++17. Native serial backend (Win32 / termios), zero exotic
-Qt modules required.
+A low-level traffic core (hex dump, macros, auto-reconnect, logging, CRC tools)
+plus a custom controller surface and an opt-in MCP server for LLM-driven
+test rigs. Qt 6 + modern C++17. Native serial backend (Win32 / termios),
+zero exotic Qt modules required.
 
 ![Qt](https://img.shields.io/badge/Qt-6.4%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-1.2.1-blue)
 
@@ -17,12 +18,15 @@ Qt modules required.
 
 ## Features
 
-- **Serial/COM**: native backend (overlapped reads on Windows, termios on POSIX),
-  arbitrary baud rates, 5–8 data bits, parity, 1/1.5/2 stop bits, RTS/CTS–DTR/DSR–XON/XOFF,
-  DTR/RTS toggles, BREAK, live CTS/DSR/DCD/RI LEDs, USB VID/PID in port list.
-- **MCU presets + ESP32 tools**: one-click profiles (ESP32 UART/native-USB/921600,
-  Arduino, STM32, nRF52); **ESP32 BOOT/RUN** buttons driving the DTR=GPIO0/RTS=EN
-  reset sequences; known-bridge tagging (CH340/CP210x/FTDI/Espressif USB-JTAG).
+- **Serial/COM**: native backend (blocking timeout reads on Windows, termios on
+  POSIX), arbitrary baud rates, 5–8 data bits, parity (Mark/Space on Windows),
+  1/2 stop bits (2 needs 5 data bits on Windows), RTS/CTS and XON/XOFF flow
+  control, DTR/RTS asserted at open, USB VID/PID in the port list. Live line
+  control (DTR/RTS, BREAK, modem inputs, ESP32 reset sequences) is available
+  through the MCP tools below.
+- **MCU presets**: one-click profiles (ESP32 UART/native-USB/921600, Arduino,
+  STM32, nRF52, Modbus RTU, GPS/NMEA); known-bridge tagging
+  (CH340/CP210x/FTDI/Espressif USB-JTAG).
 - **Persistent listen**: background reader thread, coalesced UI batches, ring buffer
   (20k entries / 8 MB), pause without data loss, auto-reconnect with back-off.
 - **Views**: Text / Hex dump / Mixed, per-line timestamps, RX/TX coloring,
@@ -32,9 +36,10 @@ Qt modules required.
 - **Custom controller**: build your own control surface in the Controller
   dock — buttons, toggles, sliders, spin boxes, checkboxes, text senders
   and RX-watch LEDs with editable command templates; layout persists.
-- **TCP client / TCP server / UDP**: full duplex, server shows client list.
-- **USB inspector**: VID/PID/serial/manufacturer tree (SetupAPI on Windows,
-  sysfs on Linux). Raw bulk/interrupt transfers behind `IOVIEW_ENABLE_LIBUSB`.
+- **TCP client / TCP server / UDP**: full duplex; the server page reports the
+  connected-client count.
+- **USB inspector**: read-only VID/PID/serial/manufacturer tree (SetupAPI on
+  Windows, sysfs on Linux). Raw endpoint transfers are not part of this build.
 - **Logging**: TSV session log with rotation, export TXT/CSV.
 - **Tools**: CRC-8/16/32 + checksums, text⇄hex converter.
 - **MCP server**: opt-in localhost (127.0.0.1) Model Context Protocol endpoint
@@ -117,7 +122,7 @@ src/ui/                   MainWindow + panels (all Qt Widgets)
 assets/                   icons.qrc, app icon, .rc version stamp
 installer/IOViewPro.iss   Inno Setup 7 script (x64, per-user + per-machine)
 tools/                    build-windows.ps1, build-linux.sh, fetch-icons.*, package-inno.ps1
-tests/                    QtTest unit tests (HexCodec, CRC)
+tests/                    QtTest suites (11): codecs, CRC, buffer, session, settings, network, MCP, UI, chips, hardware (opt-in)
 docs/                     ARCHITECTURE.md, USER_GUIDE.md
 ```
 
@@ -127,7 +132,7 @@ Typical starting points (Connection panel → Serial):
 
 | Board | Baud | Data | Parity | Stop | Flow |
 |---|---|---|---|---|---|
-| Arduino Uno/Nano | 115200 | 8 | None | 1 | None |
+| Arduino Uno/Nano | 9600 | 8 | None | 1 | None |
 | ESP32 (ROM log) | 115200 | 8 | None | 1 | None |
 | STM32 VCP | 115200–921600 | 8 | None | 1 | None |
 | nRF52 | 115200 | 8 | None | 1 | RTS/CTS if HWFC wired |

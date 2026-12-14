@@ -7,7 +7,7 @@ cmake_minimum_required(VERSION 3.21)
 # ---------------------------------------------------------------------------
 project(IOViewPro
     VERSION 1.2.1
-    DESCRIPTION "Professional low-level USB / COM / TCP / UDP debugger"
+    DESCRIPTION "Multi-transport terminal and device-control platform (serial/USB/TCP/UDP)"
     HOMEPAGE_URL "https://github.com/EgorKonstrukt/IOViewPro"
     LANGUAGES CXX
 )
