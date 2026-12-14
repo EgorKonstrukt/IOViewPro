@@ -46,6 +46,8 @@ public:
     void setTcpServer(const TcpServerSettings &s);
     UdpSettings udp() const;
     void setUdp(const UdpSettings &s);
+    UsbSettings usb() const;
+    void setUsb(const UsbSettings &s);
     bool autoReconnect() const;
     void setAutoReconnect(bool on);
 

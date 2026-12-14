@@ -167,6 +167,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::restoreAll()
 {
+    m_conn->loadUsbFromStore(m_store->usb());
     m_conn->loadFromStore(m_store->serial(), m_store->tcpClient(), m_store->tcpServer(),
                           m_store->udp(), m_store->lastPortType(), m_store->autoReconnect());
     m_monitor->setViewMode(static_cast<MonitorView::ViewMode>(m_store->viewMode()));
@@ -199,6 +200,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     m_store->setTcpClient(m_conn->tcpClientSettings());
     m_store->setTcpServer(m_conn->tcpServerSettings());
     m_store->setUdp(m_conn->udpSettings());
+    m_store->setUsb(m_conn->usbSettings());
     m_store->setAutoReconnect(m_conn->autoReconnect());
     m_store->setViewMode(static_cast<int>(m_monitor->viewMode()));
     m_store->setShowTimestamp(m_monitor->showTimestamp());
@@ -241,6 +243,9 @@ void MainWindow::rebuildPortFromPanel()
         break;
     case PortType::Udp:
         port = PortFactory::createUdp(m_conn->udpSettings());
+        break;
+    case PortType::Usb:
+        port = PortFactory::createUsb(m_conn->usbSettings());
         break;
     }
     if (!port) {

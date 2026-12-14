@@ -27,6 +27,9 @@ ConnectionPanel::ConnectionPanel(QWidget *parent)
     auto *top = new QHBoxLayout();
     m_typeBox = new QComboBox(this);
     m_typeBox->addItems({tr("Serial / COM"), tr("TCP client"), tr("TCP server"), tr("UDP")});
+#ifdef IOVIEW_HAVE_LIBUSB
+    m_typeBox->addItem(tr("USB (raw)"));
+#endif
     connect(m_typeBox, static_cast<void (QComboBox::*)(int)>(&QComboBox::currentIndexChanged), this, [this](int i) { m_stack->setCurrentIndex(i); });
     m_refreshBtn = new QPushButton(this);
     m_refreshBtn->setIcon(IconLoader::icon(QStringLiteral("refresh")));
@@ -41,6 +44,9 @@ ConnectionPanel::ConnectionPanel(QWidget *parent)
     buildTcpClientPage();
     buildTcpServerPage();
     buildUdpPage();
+#ifdef IOVIEW_HAVE_LIBUSB
+    buildUsbPage();
+#endif
     root->addWidget(m_stack, 1);
 
     m_autoRe = new QCheckBox(tr("Auto-reconnect"), this);

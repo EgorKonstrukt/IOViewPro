@@ -107,6 +107,18 @@ QJsonObject McpServer::makeToolsList() const
                              QStringLiteral("Bind a UDP socket with a default remote endpoint."),
                              schemaObject(props, {QStringLiteral("localPort"), QStringLiteral("remoteHost"), QStringLiteral("remotePort")})));
     }
+#ifdef IOVIEW_HAVE_LIBUSB
+    {
+        QJsonObject props;
+        props.insert(QStringLiteral("vid"), intProp(QStringLiteral("USB vendor ID (decimal)"), 1, 65535, 0x303A));
+        props.insert(QStringLiteral("pid"), intProp(QStringLiteral("USB product ID (decimal)"), 1, 65535, 0x1001));
+        props.insert(QStringLiteral("serial"), prop(QStringLiteral("string"), QStringLiteral("Device serial (optional; empty = first match)")));
+        props.insert(QStringLiteral("interface"), intProp(QStringLiteral("Interface number (-1 = auto-detect)"), -1, 255, -1));
+        tools.append(toolDef(QStringLiteral("connect_usb"),
+                             QStringLiteral("Open a raw USB device (libusb bulk transport) by VID/PID."),
+                             schemaObject(props, {QStringLiteral("vid"), QStringLiteral("pid")})));
+    }
+#endif
 
     tools.append(toolDef(QStringLiteral("disconnect"),
                          QStringLiteral("Disconnect the current transport and cancel retries."),

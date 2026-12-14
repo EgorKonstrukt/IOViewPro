@@ -114,10 +114,28 @@ if(WIN32)
 endif()
 
 if(IOVIEW_ENABLE_LIBUSB)
-    # TODO: UsbRawBackend.h/.cpp don't exist yet — add files before enabling this option.
-    # For now, the option links libusb but compiles no backend (dead code placeholder).
-    find_package(libusb-1.0 CONFIG REQUIRED)
-    target_link_libraries(ioview_core PUBLIC libusb-1.0::libusb-1.0)
+    # Raw USB backend (UsbRawBackend). Discovery: CMake CONFIG package first
+    # (vcpkg), then pkg-config (Linux distros), else a clear error.
+    find_package(libusb-1.0 CONFIG QUIET)
+    if(TARGET libusb-1.0::libusb-1.0)
+        target_link_libraries(ioview_core PUBLIC libusb-1.0::libusb-1.0)
+    else()
+        find_package(PkgConfig QUIET)
+        if(PkgConfig_FOUND)
+            pkg_check_modules(LIBUSB libusb-1.0)
+        endif()
+        if(LIBUSB_FOUND)
+            target_include_directories(ioview_core PUBLIC ${LIBUSB_INCLUDE_DIRS})
+            target_link_libraries(ioview_core PUBLIC ${LIBUSB_LIBRARIES})
+            target_link_directories(ioview_core PUBLIC ${LIBUSB_LIBRARY_DIRS})
+        else()
+            message(FATAL_ERROR
+                "IOVIEW_ENABLE_LIBUSB=ON but libusb-1.0 was not found. Install the "
+                "libusb development package (apt: libusb-1.0-0-dev; vcpkg: libusb) "
+                "or disable the option.")
+        endif()
+    endif()
+    target_sources(ioview_core PRIVATE src/io/UsbRawBackend.h src/io/UsbRawBackend.cpp)
     target_compile_definitions(ioview_core PUBLIC IOVIEW_HAVE_LIBUSB=1)
 endif()
 

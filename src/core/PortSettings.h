@@ -9,7 +9,7 @@
 namespace ioview {
 
 /// Transport selected in the Connection panel.
-enum class PortType { Serial, TcpClient, TcpServer, Udp };
+enum class PortType { Serial, TcpClient, TcpServer, Udp, Usb };
 
 /// Single source for the network defaults used by the settings structs,
 /// their fromMap() fallbacks, the store, the UI pages and MCP schemas.
@@ -28,6 +28,8 @@ inline QString portTypeName(PortType t)
         return QStringLiteral("TCP server");
     case PortType::Udp:
         return QStringLiteral("UDP");
+    case PortType::Usb:
+        return QStringLiteral("USB");
     }
     return QStringLiteral("?");
 }
@@ -87,6 +89,20 @@ struct UdpSettings {
     quint16 remotePort = kDefaultUdpPort;
 
     static UdpSettings fromMap(const QVariantMap &m);
+};
+
+/// Raw USB device parameters (libusb build only; see UsbRawBackend).
+/// Zero endpoints / interfaceNumber -1 mean "auto-detect first match".
+struct UsbSettings {
+    quint16 vid = 0x303A; ///< ESP32-S3 native USB (common devkit default).
+    quint16 pid = 0x1001;
+    QString serial;       ///< Optional device serial to disambiguate twins.
+    int interfaceNumber = -1; ///< -1 = first interface with an IN+OUT pair.
+    int transferType = 2;     ///< libusb transfer type: 2=bulk, 3=interrupt.
+    quint8 inEndpoint = 0;    ///< 0 = auto-detect (full endpoint address).
+    quint8 outEndpoint = 0;   ///< 0 = auto-detect (full endpoint address).
+
+    static UsbSettings fromMap(const QVariantMap &m);
 };
 
 } // namespace ioview

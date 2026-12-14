@@ -51,10 +51,16 @@ void SettingsStore::setWindowState(const QByteArray &s)
 
 PortType SettingsStore::lastPortType() const
 {
-    // Validate enum value to valid range (0..3); fall back to Serial for out-of-range
+    // Validate enum value to valid range (0..4); fall back to Serial for out-of-range
     const int raw = m_settings.value(QStringLiteral("v2/conn/type"), 0).toInt();
-    if (raw < 0 || raw > 3)
+    if (raw < 0 || raw > 4)
         return PortType::Serial;
+#ifdef IOVIEW_HAVE_LIBUSB
+    // Usb is selectable; without libusb builds it falls through as Serial below.
+#else
+    if (raw == static_cast<int>(PortType::Usb))
+        return PortType::Serial;
+#endif
     return static_cast<PortType>(raw);
 }
 void SettingsStore::setLastPortType(PortType t)
@@ -111,6 +117,29 @@ void SettingsStore::setTcpServer(const TcpServerSettings &s)
 {
     m_settings.setValue(QStringLiteral("v2/tcpServer/listenPort"), s.listenPort);
     m_settings.setValue(QStringLiteral("v2/tcpServer/maxClients"), s.maxClients);
+}
+
+UsbSettings SettingsStore::usb() const
+{
+    const UsbSettings d;
+    return UsbSettings::fromMap(
+        {{QStringLiteral("vid"), m_settings.value(QStringLiteral("v2/usb/vid"), d.vid)},
+         {QStringLiteral("pid"), m_settings.value(QStringLiteral("v2/usb/pid"), d.pid)},
+         {QStringLiteral("serial"), m_settings.value(QStringLiteral("v2/usb/serial"), d.serial)},
+         {QStringLiteral("interfaceNumber"), m_settings.value(QStringLiteral("v2/usb/interfaceNumber"), d.interfaceNumber)},
+         {QStringLiteral("transferType"), m_settings.value(QStringLiteral("v2/usb/transferType"), d.transferType)},
+         {QStringLiteral("inEndpoint"), m_settings.value(QStringLiteral("v2/usb/inEndpoint"), (int)d.inEndpoint)},
+         {QStringLiteral("outEndpoint"), m_settings.value(QStringLiteral("v2/usb/outEndpoint"), (int)d.outEndpoint)}});
+}
+void SettingsStore::setUsb(const UsbSettings &s)
+{
+    m_settings.setValue(QStringLiteral("v2/usb/vid"), s.vid);
+    m_settings.setValue(QStringLiteral("v2/usb/pid"), s.pid);
+    m_settings.setValue(QStringLiteral("v2/usb/serial"), s.serial);
+    m_settings.setValue(QStringLiteral("v2/usb/interfaceNumber"), s.interfaceNumber);
+    m_settings.setValue(QStringLiteral("v2/usb/transferType"), s.transferType);
+    m_settings.setValue(QStringLiteral("v2/usb/inEndpoint"), (int)s.inEndpoint);
+    m_settings.setValue(QStringLiteral("v2/usb/outEndpoint"), (int)s.outEndpoint);
 }
 
 UdpSettings SettingsStore::udp() const

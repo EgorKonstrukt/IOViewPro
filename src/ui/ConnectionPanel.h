@@ -29,6 +29,8 @@ public:
     TcpClientSettings tcpClientSettings() const;
     TcpServerSettings tcpServerSettings() const;
     UdpSettings udpSettings() const;
+    /// Raw USB settings (defaults when libusb support is not compiled in).
+    UsbSettings usbSettings() const;
     bool autoReconnect() const;
 
     void setConnected(bool connected, const QString &status);
@@ -40,6 +42,8 @@ public:
     void loadFromStore(const SerialSettings &s, const TcpClientSettings &tc,
                        const TcpServerSettings &ts, const UdpSettings &u,
                        PortType last, bool autoRe);
+    /// Fill the USB page from persisted settings (no-op without libusb build).
+    void loadUsbFromStore(const UsbSettings &u);
 
 signals:
     void connectRequested();
@@ -53,6 +57,7 @@ private:
     void buildTcpClientPage();
     void buildTcpServerPage();
     void buildUdpPage();
+    void buildUsbPage();
     void refreshPorts();
 
     QComboBox *m_typeBox = nullptr;
@@ -85,6 +90,12 @@ private:
     QSpinBox *m_udpLocal = nullptr;
     QLineEdit *m_udpHost = nullptr;
     QSpinBox *m_udpRemote = nullptr;
+
+    // Raw USB page (widgets exist only in libusb builds).
+    QSpinBox *m_usbVid = nullptr;
+    QSpinBox *m_usbPid = nullptr;
+    QLineEdit *m_usbSerial = nullptr;
+    QSpinBox *m_usbIface = nullptr;
 
     bool m_connected = false;
 };

@@ -15,6 +15,8 @@ public:
     static AbstractPort *createTcpClient(const TcpClientSettings &s, QObject *parent = nullptr);
     static AbstractPort *createTcpServer(const TcpServerSettings &s, QObject *parent = nullptr);
     static AbstractPort *createUdp(const UdpSettings &s, QObject *parent = nullptr);
+    /// Raw USB (libusb). Returns nullptr when built without libusb support.
+    static AbstractPort *createUsb(const UsbSettings &s, QObject *parent = nullptr);
 };
 
 } // namespace ioview

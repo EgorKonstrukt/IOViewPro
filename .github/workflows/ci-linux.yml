@@ -12,7 +12,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential ninja-build \
             libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
-            libfontconfig1 libxcb-cursor0
+            libfontconfig1 libxcb-cursor0 libusb-1.0-0-dev
       - name: Install Qt 6.8
         uses: jurplel/install-qt-action@v4
         with:
@@ -28,3 +28,9 @@ jobs:
           cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-release --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
+      - name: Build + test (libusb raw USB backend)
+        run: |
+          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          cmake -S . -B build/linux-libusb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" -DIOVIEW_ENABLE_LIBUSB=ON
+          cmake --build build/linux-libusb --parallel
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-libusb --output-on-failure

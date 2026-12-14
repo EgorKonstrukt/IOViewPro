@@ -64,6 +64,21 @@ UdpSettings UdpSettings::fromMap(const QVariantMap &m)
     return s;
 }
 
+UsbSettings UsbSettings::fromMap(const QVariantMap &m)
+{
+    UsbSettings s;
+    // Bound before narrowing, same rule as the network settings above.
+    s.vid = static_cast<quint16>(qBound<quint32>(0, m.value(QStringLiteral("vid"), s.vid).toUInt(), 65535));
+    s.pid = static_cast<quint16>(qBound<quint32>(0, m.value(QStringLiteral("pid"), s.pid).toUInt(), 65535));
+    s.serial = m.value(QStringLiteral("serial"), s.serial).toString();
+    s.interfaceNumber = qBound(-1, m.value(QStringLiteral("interfaceNumber"), s.interfaceNumber).toInt(), 255);
+    const int tt = m.value(QStringLiteral("transferType"), s.transferType).toInt();
+    s.transferType = (tt == 3) ? 3 : 2; // bulk unless interrupt explicitly chosen
+    s.inEndpoint = static_cast<quint8>(qBound(0, m.value(QStringLiteral("inEndpoint"), (int)s.inEndpoint).toInt(), 255));
+    s.outEndpoint = static_cast<quint8>(qBound(0, m.value(QStringLiteral("outEndpoint"), (int)s.outEndpoint).toInt(), 255));
+    return s;
+}
+
 QVector<SerialPreset> serialPresets()
 {
     // Ordered by daily usefulness for firmware work. DTR defaults to ON:

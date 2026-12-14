@@ -32,6 +32,7 @@ private slots:
     void viewModeClamped();
     void themeAndMcpDefaultsAndRoundTrip();
     void legacyDataLifecycle();
+    void usbRoundTripAndClamps();
 };
 
 void TestSettings::defaults()
@@ -190,6 +191,43 @@ void TestSettings::legacyDataLifecycle()
     afterUpgrade.setMcpPort(7777);
     SettingsStore reloaded;
     QCOMPARE(reloaded.mcpPort(), quint16(7777));
+}
+
+void TestSettings::usbRoundTripAndClamps()
+{
+    SettingsStore store;
+    const UsbSettings d = store.usb();
+    QCOMPARE(d.vid, quint16(0x303A));
+    QCOMPARE(d.pid, quint16(0x1001));
+    QCOMPARE(d.interfaceNumber, -1);
+    QCOMPARE(d.transferType, 2);
+
+    UsbSettings s;
+    s.vid = 0x0403;
+    s.pid = 0x6001;
+    s.serial = QStringLiteral("FT1234");
+    s.interfaceNumber = 1;
+    s.transferType = 3;
+    s.inEndpoint = 0x81;
+    s.outEndpoint = 0x02;
+    store.setUsb(s);
+    const UsbSettings r = store.usb();
+    QCOMPARE(r.vid, s.vid);
+    QCOMPARE(r.pid, s.pid);
+    QCOMPARE(r.serial, s.serial);
+    QCOMPARE(r.interfaceNumber, s.interfaceNumber);
+    QCOMPARE(r.transferType, s.transferType);
+    QCOMPARE(r.inEndpoint, s.inEndpoint);
+    QCOMPARE(r.outEndpoint, s.outEndpoint);
+
+    // Corrupt values clamp instead of wrapping into a different device.
+    const UsbSettings c = UsbSettings::fromMap({{QStringLiteral("vid"), 70000},
+                                                {QStringLiteral("pid"), -1},
+                                                {QStringLiteral("interfaceNumber"), 9999},
+                                                {QStringLiteral("transferType"), 42}});
+    QCOMPARE(c.vid, quint16(65535));
+    QCOMPARE(c.interfaceNumber, 255);
+    QCOMPARE(c.transferType, 2); // unknown types fall back to bulk
 }
 
 QTEST_MAIN(TestSettings)

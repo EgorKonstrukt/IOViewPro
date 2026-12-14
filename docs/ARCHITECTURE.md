@@ -88,9 +88,10 @@ unaffected).
    `createTcpServer` / `createUdp`).
 3. Add a config page in `ConnectionPanel` and a stats line — nothing else changes.
 
-Raw USB transfers are planned behind the same `AbstractPort` contract; no raw
-backend ships in this build — USB support is inspection-only today, so no
-driver or Zadig step is ever required.
+Raw USB transfers live behind the same `AbstractPort` contract
+(`UsbRawBackend`, libusb; compiled only with `-DIOVIEW_ENABLE_LIBUSB=ON`).
+The default build ships inspection-only (`UsbInfoProvider`) so no driver or
+Zadig step is ever required unless you opt into the raw transport.
 
 ## Error handling
 

@@ -105,6 +105,30 @@ QJsonObject McpServer::callConnectionTool(const QString &name, const QJsonObject
         return statusObject();
     }
 
+#ifdef IOVIEW_HAVE_LIBUSB
+    if (name == QStringLiteral("connect_usb")) {
+    *handled = true;
+        const int vid = static_cast<int>(args.value(QStringLiteral("vid")).toDouble(0));
+        const int pid = static_cast<int>(args.value(QStringLiteral("pid")).toDouble(0));
+        if (vid < 1 || vid > 65535 || pid < 1 || pid > 65535)
+            return fail(QStringLiteral("connect_usb requires valid vid and pid (1..65535)."));
+        UsbSettings s;
+        s.vid = static_cast<quint16>(vid);
+        s.pid = static_cast<quint16>(pid);
+        s.serial = args.value(QStringLiteral("serial")).toString().trimmed();
+        s.interfaceNumber = static_cast<int>(args.value(QStringLiteral("interface")).toDouble(-1));
+        AbstractPort *port = PortFactory::createUsb(s);
+        if (!port)
+            return fail(QStringLiteral("USB backend unavailable in this build."));
+        m_session->setPort(port);
+        if (!m_session->connectPort()) {
+            const QString detail = m_session->port() ? m_session->port()->extraStatus() : QString();
+            return fail(detail.isEmpty() ? QStringLiteral("Failed to open USB device.") : detail);
+        }
+        return statusObject();
+    }
+#endif
+
     if (name == QStringLiteral("disconnect")) {
     *handled = true;
         m_session->disconnectPort();

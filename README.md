@@ -38,8 +38,10 @@ zero exotic Qt modules required.
   and RX-watch LEDs with editable command templates; layout persists.
 - **TCP client / TCP server / UDP**: full duplex; the server page reports the
   connected-client count.
-- **USB inspector**: read-only VID/PID/serial/manufacturer tree (SetupAPI on
-  Windows, sysfs on Linux). Raw endpoint transfers are not part of this build.
+- **USB inspector**: VID/PID/serial/manufacturer tree (SetupAPI on Windows,
+  sysfs on Linux). Builds with `-DIOVIEW_ENABLE_LIBUSB=ON` also ship a raw
+  USB transport (bulk/interrupt byte stream by VID/PID, USB page in the
+  Connection panel, `connect_usb` MCP tool).
 - **Logging**: TSV session log with rotation, export TXT/CSV.
 - **Tools**: CRC-8/16/32 + checksums, text⇄hex converter.
 - **MCP server**: opt-in localhost (127.0.0.1) Model Context Protocol endpoint
