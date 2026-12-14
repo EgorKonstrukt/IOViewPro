@@ -77,6 +77,8 @@ set(CORE_SOURCES
     src/io/PortFactory.cpp
     src/io/SerialPortBackend.h
     src/io/SerialPortBackend.cpp
+    src/io/EspSerialTransport.h
+    src/io/EspSerialTransport.cpp
     src/io/SerialEnumerator.h
     src/io/SerialEnumerator.cpp
     src/io/TcpClientBackend.h
@@ -159,6 +161,8 @@ set(UI_SOURCES
     src/ui/ConnectionPanel.cpp
     src/ui/ConnectionPanelSerialPage.cpp
     src/ui/ConnectionPanelNetworkPages.cpp
+    src/ui/EspPanel.h
+    src/ui/EspPanel.cpp
     src/ui/ControllerPanel.h
     src/ui/ControllerPanel.cpp
     src/ui/ControllerSurface.cpp

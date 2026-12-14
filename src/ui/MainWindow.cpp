@@ -10,6 +10,7 @@
 #include "io/PortFactory.h"
 #include "ui/ConnectionPanel.h"
 #include "ui/ControllerPanel.h"
+#include "ui/EspPanel.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
 #include "ui/MonitorView.h"
@@ -107,6 +108,13 @@ MainWindow::MainWindow(QWidget *parent)
     controllerDock->setWidget(m_controller);
     addDockWidget(Qt::RightDockWidgetArea, controllerDock);
     tabifyDockWidget(statsDock, controllerDock);
+
+    m_espPanel = new EspPanel(this);
+    auto *espDock = new QDockWidget(tr("ESP tools"), this);
+    espDock->setObjectName(QStringLiteral("dockEsp"));
+    espDock->setWidget(m_espPanel);
+    addDockWidget(Qt::RightDockWidgetArea, espDock);
+    tabifyDockWidget(statsDock, espDock);
     statsDock->raise();
     connect(m_controller, &ControllerPanel::transmitError, this, &MainWindow::onTransmitError);
     connect(m_session, &Session::entriesReady, m_controller, &ControllerPanel::onEntries);

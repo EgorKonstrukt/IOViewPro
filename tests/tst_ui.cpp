@@ -4,6 +4,7 @@
 #include "core/SettingsStore.h"
 #include "ui/ConnectionPanel.h"
 #include "ui/ControllerPanel.h"
+#include "ui/EspPanel.h"
 #include "ui/IconLoader.h"
 #include "ui/MainWindow.h"
 #include "ui/MonitorView.h"
@@ -410,6 +411,7 @@ void TestUi::mainWindowStartupOptions()
     {
         MainWindow window;
         QCOMPARE(window.windowTitle(), QStringLiteral("IOViewPro"));
+        QVERIFY(window.findChild<EspPanel *>() != nullptr); // ESP tools dock exists
         // Preselect + logging, without connecting (no hardware in unit tests).
         window.applyStartupOptions(QStringLiteral("COM42"), 921600, false, logPath);
         sizeWhileOpen = QFileInfo(logPath).size();

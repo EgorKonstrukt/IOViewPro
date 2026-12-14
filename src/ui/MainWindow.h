@@ -13,6 +13,7 @@ namespace ioview {
 
 class ConnectionPanel;
 class ControllerPanel;
+class EspPanel;
 class McpServer;
 class MonitorView;
 class SendPanel;
@@ -84,6 +85,7 @@ private:
     QAction *m_crcAction = nullptr;
     ConnectionPanel *m_conn = nullptr;
     ControllerPanel *m_controller = nullptr;
+    EspPanel *m_espPanel = nullptr;
     MonitorView *m_monitor = nullptr;
     SendPanel *m_send = nullptr;
     StatsPanel *m_stats = nullptr;
