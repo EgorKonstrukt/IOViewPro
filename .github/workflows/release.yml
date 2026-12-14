@@ -72,68 +72,6 @@ jobs:
           path: installer/Output/*.exe
           if-no-files-found: error
 
-  windows7:
-    name: Windows 7 legacy (Qt 5.15 MinGW)
-    runs-on: windows-2022
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-      - name: Install Qt 5.15.2 MinGW via aqtinstall
-        shell: pwsh
-        run: |
-          pip install aqtinstall
-          aqt install-qt windows desktop 5.15.2 win64_mingw81 -O "$env:RUNNER_TEMP/Qt5"
-          aqt install-tool windows desktop tools_mingw81 qt.tools.win64_mingw810 -O "$env:RUNNER_TEMP/Qt5"
-      - name: Build and test (Qt 5.15.2 / MinGW 8.1)
-        shell: pwsh
-        run: |
-          $qt5 = ("$env:RUNNER_TEMP/Qt5/5.15.2/mingw81_64" -replace '\\', '/')
-          $mingw = ("$env:RUNNER_TEMP/Qt5/Tools/mingw810_64/bin" -replace '\\', '/')
-          $env:PATH = "$mingw;$qt5/bin;$env:PATH"
-          cmake -S . -B build\windows7 -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DIOVIEW_QT_VERSION=5 "-DCMAKE_PREFIX_PATH=$qt5" "-DCMAKE_CXX_COMPILER=$mingw/g++.exe" "-DCMAKE_RC_COMPILER=$mingw/windres.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build build\windows7 --parallel
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ctest --test-dir build\windows7 --output-on-failure
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Stage portable folder and package ZIP
-        shell: pwsh
-        run: |
-          $qt5 = ("$env:RUNNER_TEMP/Qt5/5.15.2/mingw81_64" -replace '\\', '/')
-          $mingw = ("$env:RUNNER_TEMP/Qt5/Tools/mingw810_64/bin" -replace '\\', '/')
-          $env:PATH = "$mingw;$qt5/bin;$env:PATH"
-          $tag = "${{ inputs.tag || github.ref_name }}"
-          $ver = $tag.TrimStart('v')
-          New-Item -ItemType Directory -Force -Path dist7 | Out-Null
-          Copy-Item build\windows7\IOViewPro.exe dist7\
-          Copy-Item LICENSE, README.md dist7\
-          # Manual runtime staging: aqtinstall's Qt 5.15 windeployqt cannot find
-          # its platform plugin ("Unable to find the platform plugin").
-          foreach ($dll in 'Qt5Core', 'Qt5Gui', 'Qt5Network', 'Qt5Widgets', 'Qt5Svg', 'libEGL', 'libGLESv2') {
-            Copy-Item "$qt5\bin\$dll.dll" dist7\
-          }
-          foreach ($dll in 'libstdc++-6', 'libgcc_s_seh-1', 'libwinpthread-1') {
-            Copy-Item "$mingw\$dll.dll" dist7\
-          }
-          foreach ($sub in 'platforms', 'imageformats', 'iconengines', 'styles') {
-            New-Item -ItemType Directory -Force -Path "dist7\$sub" | Out-Null
-          }
-          Copy-Item "$qt5\plugins\platforms\qwindows.dll" dist7\platforms\
-          foreach ($plugin in 'qsvg', 'qgif', 'qico', 'qjpeg') {
-            Copy-Item "$qt5\plugins\imageformats\$plugin.dll" "dist7\imageformats\" -ErrorAction SilentlyContinue
-          }
-          Copy-Item "$qt5\plugins\iconengines\qsvgicon.dll" dist7\iconengines\
-          Copy-Item "$qt5\plugins\styles\qwindowsvistastyle.dll" dist7\styles\ -ErrorAction SilentlyContinue
-          Compress-Archive -Path dist7\* -DestinationPath "IOViewPro-$ver-windows7-x64-portable.zip" -CompressionLevel Optimal
-      - name: Upload Windows 7 ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows7-portable
-          path: IOViewPro-*-windows7-x64-portable.zip
-
   linux:
     name: Linux x64 portable
     runs-on: ubuntu-22.04
@@ -235,7 +173,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, windows7, linux, flatpak, snap]
+    needs: [windows, linux, flatpak, snap]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -259,7 +197,6 @@ jobs:
             |---|---|
             | `IOViewPro-<version>-windows10-x64-portable.zip` | Windows 10+ (x64), Qt 6.8 / MSVC portable build |
             | `IOViewPro-Setup-<version>-x64.exe` | Windows 10+ (x64) Inno Setup installer (also on WinGet: `winget install EgorKonstrukt.IOViewPro`) |
-            | `IOViewPro-<version>-windows7-x64-portable.zip` | Windows 7 SP1 (x64) legacy build, Qt 5.15 / MinGW — for old PCs |
             | `IOViewPro-<version>-linux-x64-portable.tar.gz` | Linux (x64): extract and run `./bin/IOViewPro` |
             | `IOViewPro-<version>-linux-x64.deb` | Debian/Ubuntu package (`sudo apt install ./IOViewPro-<version>-linux-x64.deb`) |
             | `IOViewPro-<version>-x86_64.AppImage` | Linux AppImage: `./IOViewPro-<version>-x86_64.AppImage` |
@@ -272,7 +209,6 @@ jobs:
 
             - **MCP server for LLM clients** — opt-in localhost HTTP (`--mcp`, 127.0.0.1:4721) or headless stdio (`--mcp-stdio`): status, port/USB enumeration, connect/disconnect, send text/hex, `wait_for_pattern`, `search_capture`, `save_capture`, serial line tools (DTR/RTS/BREAK, ESP32 BOOT/RUN sequences), statistics reset, logging and custom-controller invocation.
             - **Custom controller builder** — compose your own control surface in the Controller dock (buttons, toggles, sliders, knobs, spin boxes, checkboxes, text senders, RX-watch LEDs) with editable command templates; the layout persists.
-            - **Windows 7 legacy build** (`-DIOVIEW_QT_VERSION=5`) for old PCs, alongside the modern Qt 6 build.
             - Continuous hex dump across chunks, RX/TX coloring, regex find, relative timestamps, background file streaming with progress/cancel.
 
             License: MPL-2.0. See `CHANGELOG.md` for the full change list and `docs/USER_GUIDE.md` for usage.

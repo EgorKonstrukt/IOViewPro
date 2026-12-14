@@ -60,8 +60,8 @@ flatpak install ./IOViewPro-v<version>-x86_64.flatpak  # sandbox bundle
 sudo snap install ioviewpro_<version>_amd64.snap --dangerous
 ```
 
-Portable archives (`.zip` / `.tar.gz`) for Windows 10+, Windows 7 (legacy
-PCs) and Linux are in the same release — unpack anywhere and run.
+Portable archives (`.zip` / `.tar.gz`) for Windows 10+ and Linux are in the
+same release — unpack anywhere and run.
 
 ## Quick start
 
@@ -91,20 +91,8 @@ with `%ERRORLEVEL%` checks instead of `$ErrorActionPreference`.
 
 See `docs/USER_GUIDE.md` and `docs/ARCHITECTURE.md` for details.
 
-**Windows 7 (legacy PCs):** the modern build requires Windows 10+. For
-Windows 7 SP1 (x64) use the legacy Qt 5.15.2 build (`win64_mingw81`),
-which is API-compatible with the same sources:
-
-```powershell
-cmake -S . -B build\windows7 -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release `
-  -DIOVIEW_QT_VERSION=5 -DCMAKE_PREFIX_PATH=C:/Qt/5.15.2/mingw81_64
-cmake --build build\windows7
-# stage Qt/MinGW runtime next to the exe with Qt 5.15 windeployqt
-C:\Qt\5.15.2\mingw81_64\bin\windeployqt.exe --release build\windows7\IOViewPro.exe
-```
-
-Release builds for Windows 10+, Windows 7 and Linux are produced by
-`.github/workflows/release.yml` on `v*` tags.
+Supported platforms are **Windows 10+ (x64)** and **Linux (x64)**; releases
+are produced by `.github/workflows/release.yml` on `v*` tags.
 
 ### Linux
 

@@ -24,10 +24,8 @@ set(CMAKE_AUTORCC ON)
 option(IOVIEW_ENABLE_TESTS "Build unit tests (Qt Test)" ON)
 option(IOVIEW_ENABLE_LIBUSB "Enable raw USB bulk/interrupt backend (requires libusb-1.0)" OFF)
 option(IOVIEW_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-# 6 = modern build (Windows 10+ / current Linux). 5 = legacy build targeting
-# Windows 7 on old PCs: Qt 5.15 is the last Qt series that runs there.
-set(IOVIEW_QT_VERSION "6" CACHE STRING "Qt major version: 6 (modern) or 5 (Windows 7 legacy)")
-set_property(CACHE IOVIEW_QT_VERSION PROPERTY STRINGS 5 6)
+# Supported platforms: Windows 10+ and current Linux, Qt 6 only.
+set(IOVIEW_QT_VERSION "6")
 
 if(MSVC)
     add_compile_options(/W4 /permissive- /Zc:__cplusplus)
@@ -44,20 +42,8 @@ endif()
 # Qt -------------------------------------------------------------------------
 # Hint: pass -DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64 on Windows.
 set(IOVIEW_QT Qt${IOVIEW_QT_VERSION})
-if(IOVIEW_QT_VERSION EQUAL 5)
-    find_package(Qt5 5.15 REQUIRED COMPONENTS Core Widgets Network Svg Test)
-elseif(IOVIEW_QT_VERSION EQUAL 6)
-    find_package(Qt6 6.4 REQUIRED COMPONENTS Core Widgets Network Svg Test)
-    qt_standard_project_setup()
-else()
-    message(FATAL_ERROR "IOVIEW_QT_VERSION must be 5 or 6, got '${IOVIEW_QT_VERSION}'")
-endif()
-
-if(WIN32 AND IOVIEW_QT_VERSION EQUAL 5)
-    # Windows 7 is the oldest supported target of the legacy build: expose the
-    # Vista/7 APIs we use (CancelIoEx, device instance IDs) to MinGW headers.
-    add_compile_definitions(_WIN32_WINNT=0x0601 WINVER=0x0601)
-endif()
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Widgets Network Svg Test)
+qt_standard_project_setup()
 
 # Library: ioview_core (non-UI logic + backends, testable without widgets) ----
 set(CORE_SOURCES

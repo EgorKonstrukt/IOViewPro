@@ -12,7 +12,6 @@ the GitHub Release, and submits/updates the package in external stores.
 | Windows 10+ portable | `IOViewPro-<v>-windows10-x64-portable.zip` | `windows` job (Qt 6.8 MSVC) | — |
 | Windows installer | `IOViewPro-Setup-<v>-x64.exe` (Inno Setup) | `windows` job | — |
 | **WinGet** | same installer | `winget` job → PR to `microsoft/winget-pkgs` | automatic when `WINGET_TOKEN` secret is set |
-| Windows 7 legacy | `IOViewPro-<v>-windows7-x64-portable.zip` (Qt 5.15) | `windows7` job | — |
 | Linux portable | `IOViewPro-<v>-linux-x64-portable.tar.gz` | `linux` job via `tools/package-linux.sh` | — |
 | Linux **.deb** | `IOViewPro-<v>-linux-x64.deb` | same script (`dpkg-deb`) | attached to the release |
 | Linux **AppImage** | `IOViewPro-<v>-x86_64.AppImage` | same script + `appimagetool` | attached to the release |
