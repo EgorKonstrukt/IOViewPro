@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — USB inventory implementation (SetupAPI / sysfs).
 #include "io/UsbInfoProvider.h"
+#ifdef Q_OS_LINUX
+#include "io/Sysfs.h"
+#endif
 
 #include <QDir>
 #include <QFile>
@@ -85,8 +88,6 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
 }
 
 #elif defined(Q_OS_LINUX)
-
-#include "io/Sysfs.h"
 
 QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
 {

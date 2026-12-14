@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — serial port enumeration (SetupAPI on Windows, /dev scan on POSIX).
 #include "io/SerialEnumerator.h"
+#ifdef Q_OS_LINUX
+#include "io/Sysfs.h"
+#endif
 
 #include <QDir>
 #include <QRegularExpression>
@@ -153,9 +156,7 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 
 #else
 
-#ifdef Q_OS_LINUX
-#include "io/Sysfs.h"
-#endif // Q_OS_LINUX
+
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 {
