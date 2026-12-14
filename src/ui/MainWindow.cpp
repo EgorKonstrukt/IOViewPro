@@ -8,34 +8,28 @@
 #include "core/Session.h"
 #include "core/SettingsStore.h"
 #include "io/PortFactory.h"
-#include "io/SerialPortBackend.h"
 #include "ui/ConnectionPanel.h"
-#include "ui/Palette.h"
 #include "ui/ControllerPanel.h"
-#include "ui/Palette.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
 #include "ui/MonitorView.h"
-#include "ui/Palette.h"
 #include "ui/SendPanel.h"
 #include "ui/StatsPanel.h"
 #include "ui/UsbPanel.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QCloseEvent>
-#include <QDesktopServices>
 #include <QDockWidget>
-#include <QFileDialog>
-#include <QFileInfo>
 #include <QIcon>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QSignalBlocker>
 #include <QStatusBar>
-#include <QTimer>
 #include <QToolBar>
 
 namespace ioview {
@@ -143,6 +137,27 @@ MainWindow::MainWindow(QWidget *parent)
     resizeDocks({connDock, statsDock}, {320, 340}, Qt::Horizontal);
     resizeDocks({sendDock}, {190}, Qt::Vertical);
     restoreAll();
+
+    // 2.0 clean slate: 1.x settings ("v1/") are not migrated. Ask on every
+    // launch until the user confirms; confirming deletes the legacy keys.
+    if (m_store->hasLegacyData()) {
+        QMessageBox box(this);
+        box.setWindowTitle(tr("IOViewPro 2.0 — new settings format"));
+        box.setIcon(QMessageBox::Information);
+        box.setText(tr("This version uses a new settings format. Your previous settings "
+                       "(ports, macros, window layout, controller widgets) were not migrated "
+                       "and still take up space on this computer."));
+        box.setInformativeText(tr("Choose \"Start fresh\" to delete the old settings now. "
+                                  "Choose \"Later\" and this question will be asked again "
+                                  "on the next launch; until then the app runs with defaults."));
+        QAbstractButton *freshBtn = box.addButton(tr("Start fresh"), QMessageBox::AcceptRole);
+        box.addButton(tr("Later"), QMessageBox::RejectRole);
+        box.exec();
+        if (box.clickedButton() == freshBtn) {
+            m_store->clearLegacyData();
+            onStatusMessage(tr("Old settings deleted. Starting with defaults."));
+        }
+    }
 }
 
 MainWindow::~MainWindow()

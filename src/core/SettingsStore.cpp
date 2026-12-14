@@ -15,48 +15,65 @@ SettingsStore::SettingsStore()
 {
 }
 
+bool SettingsStore::hasLegacyData()
+{
+    m_settings.sync(); // pick up keys written by the previous app version
+    // allKeys() (not childGroups()): group reporting differs between the
+    // registry and INI backends, key paths do not.
+    for (const QString &key : m_settings.allKeys())
+        if (key.startsWith(QStringLiteral("v1/")))
+            return true;
+    return false;
+}
+
+void SettingsStore::clearLegacyData()
+{
+    m_settings.remove(QStringLiteral("v1"));
+    m_settings.sync();
+}
+
 QByteArray SettingsStore::windowGeometry() const
 {
-    return m_settings.value(QStringLiteral("v1/window/geometry")).toByteArray();
+    return m_settings.value(QStringLiteral("v2/window/geometry")).toByteArray();
 }
 void SettingsStore::setWindowGeometry(const QByteArray &g)
 {
-    m_settings.setValue(QStringLiteral("v1/window/geometry"), g);
+    m_settings.setValue(QStringLiteral("v2/window/geometry"), g);
 }
 QByteArray SettingsStore::windowState() const
 {
-    return m_settings.value(QStringLiteral("v1/window/state")).toByteArray();
+    return m_settings.value(QStringLiteral("v2/window/state")).toByteArray();
 }
 void SettingsStore::setWindowState(const QByteArray &s)
 {
-    m_settings.setValue(QStringLiteral("v1/window/state"), s);
+    m_settings.setValue(QStringLiteral("v2/window/state"), s);
 }
 
 PortType SettingsStore::lastPortType() const
 {
     // Validate enum value to valid range (0..3); fall back to Serial for out-of-range
-    const int raw = m_settings.value(QStringLiteral("v1/conn/type"), 0).toInt();
+    const int raw = m_settings.value(QStringLiteral("v2/conn/type"), 0).toInt();
     if (raw < 0 || raw > 3)
         return PortType::Serial;
     return static_cast<PortType>(raw);
 }
 void SettingsStore::setLastPortType(PortType t)
 {
-    m_settings.setValue(QStringLiteral("v1/conn/type"), static_cast<int>(t));
+    m_settings.setValue(QStringLiteral("v2/conn/type"), static_cast<int>(t));
 }
 
 SerialSettings SettingsStore::serial() const
 {
     // Pass explicit defaults to avoid invalid QVariants for missing keys
     QVariantMap m;
-    m.insert(QStringLiteral("portName"), m_settings.value(QStringLiteral("v1/serial/portName"), QString()));
-    m.insert(QStringLiteral("baudRate"), m_settings.value(QStringLiteral("v1/serial/baudRate"), 115200));
-    m.insert(QStringLiteral("dataBits"), m_settings.value(QStringLiteral("v1/serial/dataBits"), 8));
-    m.insert(QStringLiteral("parity"), m_settings.value(QStringLiteral("v1/serial/parity"), 0));
-    m.insert(QStringLiteral("stopBits"), m_settings.value(QStringLiteral("v1/serial/stopBits"), 1));
-    m.insert(QStringLiteral("flowControl"), m_settings.value(QStringLiteral("v1/serial/flowControl"), 0));
-    m.insert(QStringLiteral("dtr"), m_settings.value(QStringLiteral("v1/serial/dtr"), true));
-    m.insert(QStringLiteral("rts"), m_settings.value(QStringLiteral("v1/serial/rts"), false));
+    m.insert(QStringLiteral("portName"), m_settings.value(QStringLiteral("v2/serial/portName"), QString()));
+    m.insert(QStringLiteral("baudRate"), m_settings.value(QStringLiteral("v2/serial/baudRate"), 115200));
+    m.insert(QStringLiteral("dataBits"), m_settings.value(QStringLiteral("v2/serial/dataBits"), 8));
+    m.insert(QStringLiteral("parity"), m_settings.value(QStringLiteral("v2/serial/parity"), 0));
+    m.insert(QStringLiteral("stopBits"), m_settings.value(QStringLiteral("v2/serial/stopBits"), 1));
+    m.insert(QStringLiteral("flowControl"), m_settings.value(QStringLiteral("v2/serial/flowControl"), 0));
+    m.insert(QStringLiteral("dtr"), m_settings.value(QStringLiteral("v2/serial/dtr"), true));
+    m.insert(QStringLiteral("rts"), m_settings.value(QStringLiteral("v2/serial/rts"), false));
     SerialSettings s = SerialSettings::fromMap(m);
     if (s.baudRate <= 0)
         s.baudRate = 115200;
@@ -66,126 +83,126 @@ void SettingsStore::setSerial(const SerialSettings &s)
 {
     const QVariantMap m = s.toMap();
     for (auto it = m.begin(); it != m.end(); ++it)
-        m_settings.setValue(QStringLiteral("v1/serial/") + it.key(), it.value());
+        m_settings.setValue(QStringLiteral("v2/serial/") + it.key(), it.value());
     m_settings.sync(); // flush user-critical serial settings
 }
 
 TcpClientSettings SettingsStore::tcpClient() const
 {
     return TcpClientSettings::fromMap(
-        {{QStringLiteral("host"), m_settings.value(QStringLiteral("v1/tcpClient/host"), QString::fromLatin1(kDefaultHost))},
-         {QStringLiteral("port"), m_settings.value(QStringLiteral("v1/tcpClient/port"), kDefaultTcpPort)},
-         {QStringLiteral("timeoutMs"), m_settings.value(QStringLiteral("v1/tcpClient/timeoutMs"), 3000)}});
+        {{QStringLiteral("host"), m_settings.value(QStringLiteral("v2/tcpClient/host"), QString::fromLatin1(kDefaultHost))},
+         {QStringLiteral("port"), m_settings.value(QStringLiteral("v2/tcpClient/port"), kDefaultTcpPort)},
+         {QStringLiteral("timeoutMs"), m_settings.value(QStringLiteral("v2/tcpClient/timeoutMs"), 3000)}});
 }
 void SettingsStore::setTcpClient(const TcpClientSettings &s)
 {
-    m_settings.setValue(QStringLiteral("v1/tcpClient/host"), s.host);
-    m_settings.setValue(QStringLiteral("v1/tcpClient/port"), s.port);
-    m_settings.setValue(QStringLiteral("v1/tcpClient/timeoutMs"), s.timeoutMs);
+    m_settings.setValue(QStringLiteral("v2/tcpClient/host"), s.host);
+    m_settings.setValue(QStringLiteral("v2/tcpClient/port"), s.port);
+    m_settings.setValue(QStringLiteral("v2/tcpClient/timeoutMs"), s.timeoutMs);
 }
 
 TcpServerSettings SettingsStore::tcpServer() const
 {
     return TcpServerSettings::fromMap(
-        {{QStringLiteral("listenPort"), m_settings.value(QStringLiteral("v1/tcpServer/listenPort"), kDefaultTcpPort)},
-         {QStringLiteral("maxClients"), m_settings.value(QStringLiteral("v1/tcpServer/maxClients"), 8)}});
+        {{QStringLiteral("listenPort"), m_settings.value(QStringLiteral("v2/tcpServer/listenPort"), kDefaultTcpPort)},
+         {QStringLiteral("maxClients"), m_settings.value(QStringLiteral("v2/tcpServer/maxClients"), 8)}});
 }
 void SettingsStore::setTcpServer(const TcpServerSettings &s)
 {
-    m_settings.setValue(QStringLiteral("v1/tcpServer/listenPort"), s.listenPort);
-    m_settings.setValue(QStringLiteral("v1/tcpServer/maxClients"), s.maxClients);
+    m_settings.setValue(QStringLiteral("v2/tcpServer/listenPort"), s.listenPort);
+    m_settings.setValue(QStringLiteral("v2/tcpServer/maxClients"), s.maxClients);
 }
 
 UdpSettings SettingsStore::udp() const
 {
     return UdpSettings::fromMap(
-        {{QStringLiteral("localPort"), m_settings.value(QStringLiteral("v1/udp/localPort"), kDefaultUdpPort)},
-         {QStringLiteral("remoteHost"), m_settings.value(QStringLiteral("v1/udp/remoteHost"), QString::fromLatin1(kDefaultHost))},
-         {QStringLiteral("remotePort"), m_settings.value(QStringLiteral("v1/udp/remotePort"), kDefaultUdpPort)}});
+        {{QStringLiteral("localPort"), m_settings.value(QStringLiteral("v2/udp/localPort"), kDefaultUdpPort)},
+         {QStringLiteral("remoteHost"), m_settings.value(QStringLiteral("v2/udp/remoteHost"), QString::fromLatin1(kDefaultHost))},
+         {QStringLiteral("remotePort"), m_settings.value(QStringLiteral("v2/udp/remotePort"), kDefaultUdpPort)}});
 }
 void SettingsStore::setUdp(const UdpSettings &s)
 {
-    m_settings.setValue(QStringLiteral("v1/udp/localPort"), s.localPort);
-    m_settings.setValue(QStringLiteral("v1/udp/remoteHost"), s.remoteHost);
-    m_settings.setValue(QStringLiteral("v1/udp/remotePort"), s.remotePort);
+    m_settings.setValue(QStringLiteral("v2/udp/localPort"), s.localPort);
+    m_settings.setValue(QStringLiteral("v2/udp/remoteHost"), s.remoteHost);
+    m_settings.setValue(QStringLiteral("v2/udp/remotePort"), s.remotePort);
 }
 
 bool SettingsStore::autoReconnect() const
 {
-    return m_settings.value(QStringLiteral("v1/conn/autoReconnect"), true).toBool();
+    return m_settings.value(QStringLiteral("v2/conn/autoReconnect"), true).toBool();
 }
 void SettingsStore::setAutoReconnect(bool on)
 {
-    m_settings.setValue(QStringLiteral("v1/conn/autoReconnect"), on);
+    m_settings.setValue(QStringLiteral("v2/conn/autoReconnect"), on);
 }
 
 bool SettingsStore::mcpEnabled() const
 {
-    return m_settings.value(QStringLiteral("v1/mcp/enabled"), false).toBool();
+    return m_settings.value(QStringLiteral("v2/mcp/enabled"), false).toBool();
 }
 void SettingsStore::setMcpEnabled(bool on)
 {
-    m_settings.setValue(QStringLiteral("v1/mcp/enabled"), on);
+    m_settings.setValue(QStringLiteral("v2/mcp/enabled"), on);
     m_settings.sync();
 }
 quint16 SettingsStore::mcpPort() const
 {
-    const int raw = m_settings.value(QStringLiteral("v1/mcp/port"), 4721).toInt();
+    const int raw = m_settings.value(QStringLiteral("v2/mcp/port"), 4721).toInt();
     return static_cast<quint16>(qBound(1, raw, 65535));
 }
 void SettingsStore::setMcpPort(quint16 port)
 {
-    m_settings.setValue(QStringLiteral("v1/mcp/port"), static_cast<int>(qBound(1, static_cast<int>(port), 65535)));
+    m_settings.setValue(QStringLiteral("v2/mcp/port"), static_cast<int>(qBound(1, static_cast<int>(port), 65535)));
     m_settings.sync();
 }
 
 int SettingsStore::viewMode() const
 {
     // Clamp to valid range {0,1,2} to prevent invalid modes reaching UI
-    return qBound(0, m_settings.value(QStringLiteral("v1/view/mode"), 0).toInt(), 2);
+    return qBound(0, m_settings.value(QStringLiteral("v2/view/mode"), 0).toInt(), 2);
 }
 void SettingsStore::setViewMode(int m)
 {
-    m_settings.setValue(QStringLiteral("v1/view/mode"), m);
+    m_settings.setValue(QStringLiteral("v2/view/mode"), m);
 }
 bool SettingsStore::showTimestamp() const
 {
-    return m_settings.value(QStringLiteral("v1/view/timestamp"), true).toBool();
+    return m_settings.value(QStringLiteral("v2/view/timestamp"), true).toBool();
 }
 void SettingsStore::setShowTimestamp(bool on)
 {
-    m_settings.setValue(QStringLiteral("v1/view/timestamp"), on);
+    m_settings.setValue(QStringLiteral("v2/view/timestamp"), on);
 }
 int SettingsStore::hexBytesPerRow() const
 {
-    const int raw = m_settings.value(QStringLiteral("v1/view/hexBytesPerRow"), 16).toInt();
+    const int raw = m_settings.value(QStringLiteral("v2/view/hexBytesPerRow"), 16).toInt();
     return (raw == 8 || raw == 16 || raw == 32 || raw == 64) ? raw : 16;
 }
 void SettingsStore::setHexBytesPerRow(int bytes)
 {
     const int valid = (bytes == 8 || bytes == 16 || bytes == 32 || bytes == 64) ? bytes : 16;
-    m_settings.setValue(QStringLiteral("v1/view/hexBytesPerRow"), valid);
+    m_settings.setValue(QStringLiteral("v2/view/hexBytesPerRow"), valid);
 }
 bool SettingsStore::lineWrap() const
 {
-    return m_settings.value(QStringLiteral("v1/view/lineWrap"), true).toBool();
+    return m_settings.value(QStringLiteral("v2/view/lineWrap"), true).toBool();
 }
 void SettingsStore::setLineWrap(bool on)
 {
-    m_settings.setValue(QStringLiteral("v1/view/lineWrap"), on);
+    m_settings.setValue(QStringLiteral("v2/view/lineWrap"), on);
 }
 bool SettingsStore::relativeTimestamp() const
 {
-    return m_settings.value(QStringLiteral("v1/view/relativeTimestamp"), false).toBool();
+    return m_settings.value(QStringLiteral("v2/view/relativeTimestamp"), false).toBool();
 }
 void SettingsStore::setRelativeTimestamp(bool on)
 {
-    m_settings.setValue(QStringLiteral("v1/view/relativeTimestamp"), on);
+    m_settings.setValue(QStringLiteral("v2/view/relativeTimestamp"), on);
 }
 
 QJsonArray SettingsStore::controllerWidgets() const
 {
-    const QByteArray raw = m_settings.value(QStringLiteral("v1/controller/widgets")).toByteArray();
+    const QByteArray raw = m_settings.value(QStringLiteral("v2/controller/widgets")).toByteArray();
     if (raw.isEmpty())
         return {};
     const QJsonDocument doc = QJsonDocument::fromJson(raw);
@@ -194,7 +211,7 @@ QJsonArray SettingsStore::controllerWidgets() const
 
 void SettingsStore::setControllerWidgets(const QJsonArray &widgets)
 {
-    m_settings.setValue(QStringLiteral("v1/controller/widgets"),
+    m_settings.setValue(QStringLiteral("v2/controller/widgets"),
                         QJsonDocument(widgets).toJson(QJsonDocument::Compact));
 }
 
@@ -206,7 +223,7 @@ QVector<Macro> SettingsStore::macros() const
                                   QStringLiteral(""), QStringLiteral("")};
     for (int i = 0; i < kMacroSlots; ++i) {
         Macro m;
-        const QString base = QStringLiteral("v1/macro/%1/").arg(i);
+        const QString base = QStringLiteral("v2/macro/%1/").arg(i);
         m.name = m_settings.value(base + QStringLiteral("name"), defaults.value(i)).toString();
         m.payload = m_settings.value(base + QStringLiteral("payload")).toString();
         m.isHex = m_settings.value(base + QStringLiteral("hex"), false).toBool();
@@ -222,7 +239,7 @@ void SettingsStore::setMacros(const QVector<Macro> &macros)
                  static_cast<int>(macros.size()), kMacroSlots);
     for (int i = 0; i < kMacroSlots; ++i) {
         const Macro m = (i < macros.size()) ? macros.at(i) : Macro{};
-        const QString base = QStringLiteral("v1/macro/%1/").arg(i);
+        const QString base = QStringLiteral("v2/macro/%1/").arg(i);
         m_settings.setValue(base + QStringLiteral("name"), m.name);
         m_settings.setValue(base + QStringLiteral("payload"), m.payload);
         m_settings.setValue(base + QStringLiteral("hex"), m.isHex);

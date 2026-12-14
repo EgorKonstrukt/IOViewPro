@@ -31,6 +31,7 @@ private slots:
     void macrosTruncateToSlots();
     void viewModeClamped();
     void themeAndMcpDefaultsAndRoundTrip();
+    void legacyDataLifecycle();
 };
 
 void TestSettings::defaults()
@@ -78,16 +79,16 @@ void TestSettings::clampsCorruptSerialValues()
 {
     {
         QSettings raw(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro"));
-        raw.setValue(QStringLiteral("v1/serial/baudRate"), -5);
-        raw.setValue(QStringLiteral("v1/serial/dataBits"), 99);
-        raw.setValue(QStringLiteral("v1/serial/parity"), 42);
-        raw.setValue(QStringLiteral("v1/serial/stopBits"), 0);
-        raw.setValue(QStringLiteral("v1/serial/flowControl"), 7);
-        raw.setValue(QStringLiteral("v1/conn/type"), 99);
-        raw.setValue(QStringLiteral("v1/tcpClient/port"), 70000);
-        raw.setValue(QStringLiteral("v1/tcpServer/listenPort"), 0);
-        raw.setValue(QStringLiteral("v1/udp/localPort"), 99999);
-        raw.setValue(QStringLiteral("v1/udp/remotePort"), 70000);
+        raw.setValue(QStringLiteral("v2/serial/baudRate"), -5);
+        raw.setValue(QStringLiteral("v2/serial/dataBits"), 99);
+        raw.setValue(QStringLiteral("v2/serial/parity"), 42);
+        raw.setValue(QStringLiteral("v2/serial/stopBits"), 0);
+        raw.setValue(QStringLiteral("v2/serial/flowControl"), 7);
+        raw.setValue(QStringLiteral("v2/conn/type"), 99);
+        raw.setValue(QStringLiteral("v2/tcpClient/port"), 70000);
+        raw.setValue(QStringLiteral("v2/tcpServer/listenPort"), 0);
+        raw.setValue(QStringLiteral("v2/udp/localPort"), 99999);
+        raw.setValue(QStringLiteral("v2/udp/remotePort"), 70000);
         raw.sync();
     }
     SettingsStore store;
@@ -163,6 +164,32 @@ void TestSettings::themeAndMcpDefaultsAndRoundTrip()
     QCOMPARE(reloaded.hexBytesPerRow(), 16);
     reloaded.setMcpPort(0); // clamped back into the valid listen range
     QCOMPARE(reloaded.mcpPort(), quint16(1));
+}
+
+void TestSettings::legacyDataLifecycle()
+{
+    { // scoped: a live QSettings cache must not shadow the legacy write below
+        SettingsStore store;
+        QVERIFY(!store.hasLegacyData());
+    }
+
+    // Simulate a 1.x install: legacy "v1/" keys written by the old app.
+    {
+        QSettings legacy(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro"));
+        legacy.setValue(QStringLiteral("v1/serial/baudRate"), 9600);
+        legacy.sync();
+    }
+    SettingsStore afterUpgrade;
+    QVERIFY(afterUpgrade.hasLegacyData());
+    QCOMPARE(afterUpgrade.serial().baudRate, 115200); // v2 defaults, v1 ignored
+
+    afterUpgrade.clearLegacyData();
+    QVERIFY(!afterUpgrade.hasLegacyData());
+
+    // v2 round-trip is unaffected by the cleanup.
+    afterUpgrade.setMcpPort(7777);
+    SettingsStore reloaded;
+    QCOMPARE(reloaded.mcpPort(), quint16(7777));
 }
 
 QTEST_MAIN(TestSettings)
