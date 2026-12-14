@@ -75,6 +75,10 @@ set(CORE_SOURCES
     src/core/FileLogger.cpp
     src/core/McpServer.h
     src/core/McpServer.cpp
+    src/core/McpUtil.h
+    src/core/McpUtil.cpp
+    src/core/McpTransport.cpp
+    src/core/McpTools.cpp
     src/io/AbstractPort.h
     src/io/PortFactory.h
     src/io/PortFactory.cpp
