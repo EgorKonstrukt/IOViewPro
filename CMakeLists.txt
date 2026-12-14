@@ -98,6 +98,15 @@ set(CORE_SOURCES
     src/utils/Timestamp.h
 )
 
+if(WIN32)
+    list(APPEND CORE_SOURCES src/io/SerialPortBackendWin.cpp)
+else()
+    list(APPEND CORE_SOURCES
+        src/io/SerialPortBackendPosix.cpp
+        src/io/SerialBaud.h
+        src/io/SerialBaud.cpp)
+endif()
+
 add_library(ioview_core STATIC ${CORE_SOURCES})
 target_include_directories(ioview_core PUBLIC src)
 target_link_libraries(ioview_core PUBLIC ${IOVIEW_QT}::Core ${IOVIEW_QT}::Network)
