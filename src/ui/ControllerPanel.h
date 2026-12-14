@@ -48,7 +48,6 @@ public:
 
     /// Append a widget definition (used by tests and the Add dialog flow).
     bool addWidget(const ControllerWidget &widget);
-    void clearWidgets();
 
     /// Invoke a widget by id or (case-insensitive) name, as MCP does.
     /// Toggles accept 1/0/true/false/on/off (empty flips); sliders/spins

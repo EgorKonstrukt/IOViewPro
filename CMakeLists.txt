@@ -147,6 +147,11 @@ set(UI_SOURCES
     src/ui/ConnectionPanel.cpp
     src/ui/ControllerPanel.h
     src/ui/ControllerPanel.cpp
+    src/ui/ControllerSurface.cpp
+    src/ui/ControllerWidgetJson.h
+    src/ui/ControllerWidgetJson.cpp
+    src/ui/ControllerWidgetEditor.h
+    src/ui/ControllerWidgetEditor.cpp
     src/ui/MonitorView.h
     src/ui/MonitorView.cpp
     src/ui/SendPanel.h
