@@ -145,6 +145,8 @@ set(UI_SOURCES
     src/ui/MainWindow.cpp
     src/ui/ConnectionPanel.h
     src/ui/ConnectionPanel.cpp
+    src/ui/ConnectionPanelSerialPage.cpp
+    src/ui/ConnectionPanelNetworkPages.cpp
     src/ui/ControllerPanel.h
     src/ui/ControllerPanel.cpp
     src/ui/ControllerSurface.cpp
