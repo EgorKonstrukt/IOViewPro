@@ -5,6 +5,7 @@
 #include <QIcon>
 #include <QPalette>
 #include <QStyleFactory>
+#include <QStyleHints>
 
 namespace ioview {
 
@@ -21,10 +22,18 @@ Application::Application(int &argc, char **argv)
     QFont mono(QStringLiteral("Cascadia Mono"), 10);
     mono.setStyleHint(QFont::Monospace);
     setFont(mono);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    connect(styleHints(), &QStyleHints::colorSchemeChanged, this, [](Qt::ColorScheme) { applyTheme(); });
+#endif
 }
 
-void Application::applyTheme(bool dark)
+void Application::applyTheme()
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    const bool dark = styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+#else
+    const bool dark = true;
+#endif
     QPalette pal;
     if (dark) {
         const QColor window(0x1e, 0x1e, 0x1e);

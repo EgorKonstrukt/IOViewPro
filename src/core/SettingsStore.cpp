@@ -119,16 +119,6 @@ void SettingsStore::setAutoReconnect(bool on)
     m_settings.setValue(QStringLiteral("v1/conn/autoReconnect"), on);
 }
 
-bool SettingsStore::darkTheme() const
-{
-    return m_settings.value(QStringLiteral("v1/view/darkTheme"), true).toBool();
-}
-void SettingsStore::setDarkTheme(bool dark)
-{
-    m_settings.setValue(QStringLiteral("v1/view/darkTheme"), dark);
-    m_settings.sync();
-}
-
 bool SettingsStore::mcpEnabled() const
 {
     return m_settings.value(QStringLiteral("v1/mcp/enabled"), false).toBool();

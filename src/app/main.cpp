@@ -87,7 +87,7 @@ int main(int argc, char *argv[])
     // keeps the linker from discarding the resource object.
     Q_INIT_RESOURCE(icons);
     ioview::Application app(argc, argv);
-    ioview::Application::applyTheme(true); // dark-first: engineers live at night
+    ioview::Application::applyTheme(); // follow the OS color scheme
 
     QCommandLineParser parser;
     parser.setApplicationDescription(

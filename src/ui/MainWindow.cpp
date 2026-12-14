@@ -164,11 +164,6 @@ void MainWindow::restoreAll()
     m_monitor->setRelativeTimestamp(m_store->relativeTimestamp());
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
-    Application::applyTheme(m_store->darkTheme());
-    if (m_themeAction) {
-        const QSignalBlocker blocker(m_themeAction);
-        m_themeAction->setChecked(m_store->darkTheme());
-    }
     if (!m_store->windowGeometry().isEmpty())
         restoreGeometry(m_store->windowGeometry());
     if (!m_store->windowState().isEmpty())

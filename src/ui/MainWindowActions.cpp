@@ -54,15 +54,6 @@ void MainWindow::buildMenus()
     m_clearAction->setIcon(IconLoader::icon(QStringLiteral("clear")));
     m_clearAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
     connect(m_clearAction, &QAction::triggered, this, &MainWindow::onClearAll);
-    m_themeAction = tools->addAction(tr("Dark theme"));
-    m_themeAction->setCheckable(true);
-    m_themeAction->setChecked(true);
-    m_themeAction->setToolTip(tr("Toggle the dark interface theme"));
-    connect(m_themeAction, &QAction::toggled, this, [this](bool dark) {
-        m_store->setDarkTheme(dark);
-        Application::applyTheme(dark);
-        onStatusMessage(dark ? tr("Dark theme on.") : tr("Light theme on."));
-    });
     tools->addSeparator();
     m_mcpAction = tools->addAction(tr("MCP server (127.0.0.1)"));
     m_mcpAction->setCheckable(true);

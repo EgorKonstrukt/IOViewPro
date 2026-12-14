@@ -12,7 +12,11 @@ class Application : public QApplication {
     Q_OBJECT
 public:
     Application(int &argc, char **argv);
-    static void applyTheme(bool dark);
+    /// Apply the palette matching the OS color scheme (dark palette on dark
+    /// systems, system defaults otherwise). Re-applied automatically when
+    /// the OS scheme changes. Requires Qt 6.5+ for live following; older Qt
+    /// keeps the dark palette.
+    static void applyTheme();
 };
 
 } // namespace ioview

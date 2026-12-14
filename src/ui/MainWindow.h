@@ -91,7 +91,6 @@ private:
     SettingsStore *m_store = nullptr;
     McpServer *m_mcp = nullptr;
     QAction *m_mcpAction = nullptr;
-    QAction *m_themeAction = nullptr;
     // Shared by the menus and the toolbar (one QAction per command).
     QAction *m_connectAction = nullptr;
     QAction *m_disconnectAction = nullptr;
