@@ -86,15 +86,7 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
 
 #elif defined(Q_OS_LINUX)
 
-namespace {
-QString readFirstLine(const QString &path)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
-        return {};
-    return QString::fromUtf8(f.readLine()).trimmed();
-}
-} // namespace
+#include "io/Sysfs.h"
 
 QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
 {
@@ -104,8 +96,8 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
         if (name.startsWith(QStringLiteral("usb")))
             continue; // root hubs add noise; keep real devices
         const QString base = sys.filePath(name) + QChar(u'/');
-        const QString vidStr = readFirstLine(base + QStringLiteral("idVendor"));
-        const QString pidStr = readFirstLine(base + QStringLiteral("idProduct"));
+        const QString vidStr = readSysfsLine(base + QStringLiteral("idVendor"));
+        const QString pidStr = readSysfsLine(base + QStringLiteral("idProduct"));
         if (vidStr.isEmpty() || pidStr.isEmpty())
             continue;
         bool okV = false, okP = false;
@@ -116,9 +108,9 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
         UsbDeviceInfo info;
         info.vid = v;
         info.pid = p;
-        info.manufacturer = readFirstLine(base + QStringLiteral("manufacturer"));
-        info.description = readFirstLine(base + QStringLiteral("product"));
-        info.serial = readFirstLine(base + QStringLiteral("serial"));
+        info.manufacturer = readSysfsLine(base + QStringLiteral("manufacturer"));
+        info.description = readSysfsLine(base + QStringLiteral("product"));
+        info.serial = readSysfsLine(base + QStringLiteral("serial"));
         info.hardwareId = QStringLiteral("USB VID:PID=%1:%2").arg(vidStr.toUpper(), pidStr.toUpper());
         info.location = name;
         out.push_back(info);

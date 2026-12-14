@@ -154,16 +154,7 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
 #else
 
 #ifdef Q_OS_LINUX
-namespace {
-// Single-line sysfs/file reader (Linux USB lookup).
-QString readSysLine(const QString &path)
-{
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
-        return {};
-    return QString::fromUtf8(f.readLine()).trimmed();
-}
-} // namespace
+#include "io/Sysfs.h"
 #endif // Q_OS_LINUX
 
 QVector<SerialPortInfo> SerialEnumerator::availablePorts()
@@ -192,8 +183,8 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
                 QDir d(link);
                 for (int up = 0; up < 3 && !info.vid; ++up) {
                     bool okV = false, okP = false;
-                    const quint16 v = readSysLine(d.filePath(QStringLiteral("idVendor"))).toUShort(&okV, 16);
-                    const quint16 p = readSysLine(d.filePath(QStringLiteral("idProduct"))).toUShort(&okP, 16);
+                    const quint16 v = readSysfsLine(d.filePath(QStringLiteral("idVendor"))).toUShort(&okV, 16);
+                    const quint16 p = readSysfsLine(d.filePath(QStringLiteral("idProduct"))).toUShort(&okP, 16);
                     if (okV && okP) {
                         info.vid = v;
                         info.pid = p;

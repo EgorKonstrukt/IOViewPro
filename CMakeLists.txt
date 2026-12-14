@@ -98,6 +98,7 @@ set(CORE_SOURCES
     src/io/UdpBackend.cpp
     src/io/UsbInfoProvider.h
     src/io/UsbInfoProvider.cpp
+    src/io/Sysfs.h
     src/utils/HexCodec.h
     src/utils/HexCodec.cpp
     src/utils/TextCodec.h
