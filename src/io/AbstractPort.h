@@ -31,6 +31,21 @@ public:
     /// Extra one-line state for the status bar (line states, peer list...).
     virtual QString extraStatus() const { return {}; }
 
+    // -- serial line control (serial transports only; defaults refuse) -------
+    /// Live modem-input states (CTS/DSR/DCD/RI). valid=false when unsupported.
+    struct ModemLines {
+        bool cts = false;
+        bool dsr = false;
+        bool dcd = false;
+        bool ri = false;
+        bool valid = false;
+    };
+    virtual bool setDtr(bool /*on*/) { return false; }
+    virtual bool setRts(bool /*on*/) { return false; }
+    /// Assert BREAK for ms milliseconds (blocking, short).
+    virtual bool sendBreak(int /*ms*/ = 250) { return false; }
+    virtual ModemLines modemLines() const { return {}; }
+
 public slots:
     /// Open with the settings supplied at construction. Emits opened() or
     /// errorOccurred() exactly once per call (false return + signal).

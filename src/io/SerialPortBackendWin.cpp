@@ -202,7 +202,7 @@ bool SerialPortBackend::sendBreak(int ms)
     return ClearCommBreak(h) != 0;
 }
 
-SerialPortBackend::ModemLines SerialPortBackend::modemLines() const
+AbstractPort::ModemLines SerialPortBackend::modemLines() const
 {
     ModemLines lines;
     std::lock_guard<std::mutex> lock(m_mutex);

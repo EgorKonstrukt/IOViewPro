@@ -3,7 +3,7 @@
 #include "ui/MainWindow.h"
 
 #include "core/Session.h"
-#include "io/SerialPortBackend.h"
+#include "io/AbstractPort.h"
 #include "ui/ConnectionPanel.h"
 
 #include <QStatusBar>
@@ -11,18 +11,21 @@
 
 namespace ioview {
 
-/// Fetch the live serial backend or report why line control is unavailable.
-static SerialPortBackend *liveSerial(Session *session, QString *reason = nullptr)
+/// Fetch the live transport or report why line control is unavailable.
+static AbstractPort *liveSerial(Session *session, QString *reason = nullptr)
 {
     if (!session || !session->isOpen()) {
         if (reason)
             *reason = MainWindow::tr("Connect first — no open port.");
         return nullptr;
     }
-    auto *serial = qobject_cast<SerialPortBackend *>(session->port());
-    if (!serial && reason)
-        *reason = MainWindow::tr("Line control needs a Serial port (not TCP/UDP).");
-    return serial;
+    AbstractPort *port = session->port();
+    if (port && port->type() != PortType::Serial) {
+        if (reason)
+            *reason = MainWindow::tr("Line control needs a Serial port (not TCP/UDP).");
+        return nullptr;
+    }
+    return port;
 }
 
 void MainWindow::onDtrToggled(bool on)
@@ -103,7 +106,7 @@ void MainWindow::startEspSequence(const QVector<LineStep> &steps, const QString 
 void MainWindow::onEspStep()
 {
     // Re-check liveness every step: the user may yank the cable mid-sequence.
-    auto *serial = qobject_cast<SerialPortBackend *>(m_session ? m_session->port() : nullptr);
+    AbstractPort *serial = m_session ? m_session->port() : nullptr;
     if (!serial || !serial->isOpen())
         return;
     if (m_espIndex >= m_espSteps.size()) {
@@ -131,12 +134,7 @@ void MainWindow::onPollModemLines()
         return;
     }
     m_conn->setExtraStatus(port->extraStatus()); // "8-N-1", "3 client(s)", …
-    auto *serial = qobject_cast<SerialPortBackend *>(port);
-    if (!serial) {
-        m_conn->setModemLines(false, false, false, false, false);
-        return;
-    }
-    const auto lines = serial->modemLines();
+    const auto lines = port->modemLines(); // invalid on non-serial transports
     m_conn->setModemLines(lines.cts, lines.dsr, lines.dcd, lines.ri, lines.valid);
 }
 

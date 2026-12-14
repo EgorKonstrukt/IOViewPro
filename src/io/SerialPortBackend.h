@@ -48,19 +48,10 @@ public:
     qint64 write(const QByteArray &data) override;
 
     // -- line control (best effort; failures surface as errorOccurred) -------
-    bool setDtr(bool on);
-    bool setRts(bool on);
-    /// Assert BREAK for ms milliseconds (blocking, short).
-    bool sendBreak(int ms = 250);
-    /// Live modem-input states (CTS/DSR/DCD/RI). valid=false when closed.
-    struct ModemLines {
-        bool cts = false;
-        bool dsr = false;
-        bool dcd = false;
-        bool ri = false;
-        bool valid = false;
-    };
-    ModemLines modemLines() const;
+    bool setDtr(bool on) override;
+    bool setRts(bool on) override;
+    bool sendBreak(int ms = 250) override;
+    ModemLines modemLines() const override;
 
 private:
     void readerLoop();

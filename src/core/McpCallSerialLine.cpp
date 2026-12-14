@@ -4,7 +4,7 @@
 
 #include "core/McpUtil.h"
 #include "core/Session.h"
-#include "io/SerialPortBackend.h"
+#include "io/AbstractPort.h"
 #include <QThread>
 
 namespace ioview {
@@ -23,7 +23,7 @@ QJsonObject McpServer::callSerialLineTool(const QString &name, const QJsonObject
 
     if (name == QStringLiteral("serial_set_dtr") || name == QStringLiteral("serial_set_rts")) {
     *handled = true;
-        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        AbstractPort *serialPort = m_session->port();
         if (!serialPort || !m_session->isOpen())
             return fail(QStringLiteral("Serial line control requires an open serial port."));
         if (!args.contains(QStringLiteral("on")) || !args.value(QStringLiteral("on")).isBool())
@@ -40,7 +40,7 @@ QJsonObject McpServer::callSerialLineTool(const QString &name, const QJsonObject
 
     if (name == QStringLiteral("serial_send_break")) {
     *handled = true;
-        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        AbstractPort *serialPort = m_session->port();
         if (!serialPort || !m_session->isOpen())
             return fail(QStringLiteral("Serial line control requires an open serial port."));
         const int ms = qBound(1, static_cast<int>(args.value(QStringLiteral("ms")).toDouble(250)), 1000);
@@ -53,10 +53,12 @@ QJsonObject McpServer::callSerialLineTool(const QString &name, const QJsonObject
 
     if (name == QStringLiteral("serial_modem_lines")) {
     *handled = true;
-        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        AbstractPort *serialPort = m_session->port();
         if (!serialPort || !m_session->isOpen())
             return fail(QStringLiteral("Serial line control requires an open serial port."));
-        const SerialPortBackend::ModemLines lines = serialPort->modemLines();
+        const AbstractPort::ModemLines lines = serialPort->modemLines();
+        if (!lines.valid)
+            return fail(QStringLiteral("Serial line control requires an open serial port."));
         QJsonObject out;
         out.insert(QStringLiteral("cts"), lines.cts);
         out.insert(QStringLiteral("dsr"), lines.dsr);
@@ -68,7 +70,7 @@ QJsonObject McpServer::callSerialLineTool(const QString &name, const QJsonObject
 
     if (name == QStringLiteral("serial_esp32_boot") || name == QStringLiteral("serial_esp32_run")) {
     *handled = true;
-        auto *serialPort = qobject_cast<SerialPortBackend *>(m_session->port());
+        AbstractPort *serialPort = m_session->port();
         if (!serialPort || !m_session->isOpen())
             return fail(QStringLiteral("Serial line control requires an open serial port."));
         const bool boot = name == QStringLiteral("serial_esp32_boot");
