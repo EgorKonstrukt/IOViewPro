@@ -27,15 +27,10 @@ void ConnectionPanel::buildSerialPage()
             return;
         const SerialPreset &p = presets.at(i);
         m_baudBox->setCurrentText(QString::number(p.baudRate));
-        auto setByData = [](QComboBox *box, int v) {
-            const int k = box->findData(v);
-            if (k >= 0)
-                box->setCurrentIndex(k);
-        };
-        setByData(m_dataBox, p.dataBits);
-        setByData(m_parityBox, p.parity);
-        setByData(m_stopBox, p.stopBits);
-        setByData(m_flowBox, p.flowControl);
+        selectByData(m_dataBox, p.dataBits);
+        selectByData(m_parityBox, p.parity);
+        selectByData(m_stopBox, p.stopBits);
+        selectByData(m_flowBox, p.flowControl);
         m_dtrBox->setChecked(p.dtr);
         m_rtsBox->setChecked(p.rts);
     });

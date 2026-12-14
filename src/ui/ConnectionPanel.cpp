@@ -223,15 +223,10 @@ void ConnectionPanel::loadFromStore(const SerialSettings &s, const TcpClientSett
             m_portBox->setCurrentIndex(idx);
     }
     m_baudBox->setCurrentText(QString::number(s.baudRate));
-    auto setByData = [](QComboBox *box, int v) {
-        const int i = box->findData(v);
-        if (i >= 0)
-            box->setCurrentIndex(i);
-    };
-    setByData(m_dataBox, s.dataBits);
-    setByData(m_parityBox, s.parity);
-    setByData(m_stopBox, s.stopBits);
-    setByData(m_flowBox, s.flowControl);
+    selectByData(m_dataBox, s.dataBits);
+    selectByData(m_parityBox, s.parity);
+    selectByData(m_stopBox, s.stopBits);
+    selectByData(m_flowBox, s.flowControl);
     m_dtrBox->setChecked(s.dtr);
     m_rtsBox->setChecked(s.rts);
     m_tcHost->setText(tc.host);
@@ -244,5 +239,11 @@ void ConnectionPanel::loadFromStore(const SerialSettings &s, const TcpClientSett
     m_autoRe->setChecked(autoRe);
 }
 
+void ConnectionPanel::selectByData(QComboBox *box, int value)
+{
+    const int i = box->findData(value);
+    if (i >= 0)
+        box->setCurrentIndex(i);
+}
 
 } // namespace ioview

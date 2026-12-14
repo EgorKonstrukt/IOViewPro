@@ -56,6 +56,9 @@ signals:
     void espRunRequested();  ///< ESP32: reset into flashed firmware.
 
 private:
+    /// Select the combo item whose data() equals value (no-op when absent).
+    static void selectByData(QComboBox *box, int value);
+
     void buildSerialPage();
     void buildTcpClientPage();
     void buildTcpServerPage();
