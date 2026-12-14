@@ -20,6 +20,7 @@ ioview_add_test(tst_network tst_network.cpp)
 ioview_add_test(tst_mcp tst_mcp.cpp)
 ioview_add_test(tst_esp tst_EspLoader.cpp)
 ioview_add_test(tst_capture tst_Capture.cpp)
+ioview_add_test(tst_lua tst_Lua.cpp)
 ioview_add_test(tst_ui tst_ui.cpp)
 target_link_libraries(tst_ui PRIVATE ioview_ui)
 # Headless: widgets still work without a display.

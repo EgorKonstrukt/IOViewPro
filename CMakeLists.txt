@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # ---------------------------------------------------------------------------
-# IOViewPro — professional low-level I/O debugger (Serial/COM, USB info,
+# IOViewPro — multi-transport terminal platform (Serial/COM, USB info,
 # TCP/UDP). Qt 6 + modern C++17, native serial backend (no QtSerialPort
 # dependency so the stock Qt 6.8 MSVC package is sufficient).
 # ---------------------------------------------------------------------------
@@ -9,7 +9,7 @@ project(IOViewPro
     VERSION 1.2.1
     DESCRIPTION "Multi-transport terminal and device-control platform (serial/USB/TCP/UDP)"
     HOMEPAGE_URL "https://github.com/EgorKonstrukt/IOViewPro"
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 set(CMAKE_CXX_STANDARD 17)
@@ -67,6 +67,8 @@ set(CORE_SOURCES
     src/core/SettingsStoreUsb.cpp
     src/core/FileLogger.h
     src/core/FileLogger.cpp
+    src/core/LuaEngine.h
+    src/core/LuaEngine.cpp
     src/core/EspTransport.h
     src/core/EspLoader.h
     src/core/EspLoader.cpp
@@ -116,9 +118,15 @@ else()
         src/io/SerialBaud.cpp)
 endif()
 
+# Vendored Lua 5.5 (see third_party/lua/README.vendor.md) --------------------
+file(GLOB IOVIEW_LUA_SOURCES third_party/lua/*.c)
+add_library(ioview_lua STATIC ${IOVIEW_LUA_SOURCES})
+target_include_directories(ioview_lua PUBLIC third_party/lua)
+set_target_properties(ioview_lua PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+
 add_library(ioview_core STATIC ${CORE_SOURCES})
 target_include_directories(ioview_core PUBLIC src)
-target_link_libraries(ioview_core PUBLIC ${IOVIEW_QT}::Core ${IOVIEW_QT}::Network)
+target_link_libraries(ioview_core PUBLIC ${IOVIEW_QT}::Core ${IOVIEW_QT}::Network ioview_lua)
 target_compile_definitions(ioview_core PUBLIC IOVIEW_VERSION="${PROJECT_VERSION}")
 
 if(WIN32)

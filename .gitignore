@@ -55,7 +55,9 @@ dist/
 *.snap
 
 # Vendored upstream icons (fetched, not committed)
-third_party/
+third_party/*
+!third_party/lua/
+!third_party/lua/**
 assets/icons/upstream/
 
 # Logs / captures (never commit session data)
