@@ -108,6 +108,14 @@ so no WinUSB/Zadig driver step is ever needed.
   with rotation (10 MB default). The status bar keeps a `● REC <file>`
   indicator (full path in its tooltip) while logging is active.
 - **File → Export view** dumps the current (filtered) buffer to TXT or CSV.
+- **File → Save capture (binary)** writes the retained buffer to a lossless
+  `.iovcap` file; **File → Load capture** appends such a file back into the
+  buffer for viewing, diffing or replay. Two captures can be compared with
+  the MCP `diff_captures` tool, and `replay_capture` sends a capture's
+  payloads back to the device at a configurable pace.
+- **Capture triggers** (MCP `set_capture_triggers`): rules watch the traffic;
+  when an entry matches the pattern, a window (N entries before/after) is
+  written to a binary capture file automatically.
 
 ## 6b. MCP server for LLM clients
 

@@ -2,6 +2,8 @@
 // IOViewPro — MCP tool handlers: data exchange/capture.
 #include "core/McpServer.h"
 
+#include "core/CaptureAnalysis.h"
+#include "core/CaptureFile.h"
 #include "core/McpUtil.h"
 #include "core/Session.h"
 #include "utils/HexCodec.h"
@@ -90,6 +92,91 @@ QJsonObject McpServer::callDataTool(const QString &name, const QJsonObject &args
         QJsonObject out;
         out.insert(QStringLiteral("cleared"), true);
         out.insert(QStringLiteral("bufferedEntries"), m_session->bufferedEntries());
+        return out;
+    }
+
+    if (name == QStringLiteral("save_capture_binary")) {
+    *handled = true;
+        const QString path = args.value(QStringLiteral("path")).toString().trimmed();
+        if (path.isEmpty())
+            return fail(QStringLiteral("save_capture_binary requires a file path."));
+        QString saveError;
+        if (!m_session->saveCaptureBinary(path, &saveError))
+            return fail(saveError.isEmpty() ? QStringLiteral("Cannot write capture file.") : saveError);
+        QJsonObject out;
+        out.insert(QStringLiteral("saved"), true);
+        out.insert(QStringLiteral("path"), path);
+        out.insert(QStringLiteral("entries"), m_session->bufferedEntries());
+        return out;
+    }
+
+    if (name == QStringLiteral("replay_capture")) {
+    *handled = true;
+        const QString path = args.value(QStringLiteral("path")).toString().trimmed();
+        if (path.isEmpty())
+            return fail(QStringLiteral("replay_capture requires a file path."));
+        const int intervalMs = qBound(0, static_cast<int>(args.value(QStringLiteral("intervalMs")).toDouble(0)), 60000);
+        QVector<TrafficEntry> entries;
+        QString readError;
+        if (!readCaptureFile(path, &entries, &readError))
+            return fail(readError);
+        if (!m_session->replayEntries(entries, intervalMs))
+            return fail(QStringLiteral("Replay failed: not connected or empty capture."));
+        QJsonObject out;
+        out.insert(QStringLiteral("replaying"), m_session->isReplaying());
+        out.insert(QStringLiteral("entries"), entries.size());
+        out.insert(QStringLiteral("intervalMs"), intervalMs);
+        return out;
+    }
+
+    if (name == QStringLiteral("diff_captures")) {
+    *handled = true;
+        const QString pathA = args.value(QStringLiteral("pathA")).toString().trimmed();
+        const QString pathB = args.value(QStringLiteral("pathB")).toString().trimmed();
+        if (pathA.isEmpty() || pathB.isEmpty())
+            return fail(QStringLiteral("diff_captures requires pathA and pathB."));
+        QVector<TrafficEntry> a, b;
+        QString error;
+        if (!readCaptureFile(pathA, &a, &error))
+            return fail(error);
+        if (!readCaptureFile(pathB, &b, &error))
+            return fail(error);
+        const CaptureDiff d = diffCaptures(a, b);
+        QJsonObject out;
+        out.insert(QStringLiteral("equal"), d.equal);
+        out.insert(QStringLiteral("commonPrefix"), d.commonPrefix);
+        out.insert(QStringLiteral("firstMismatch"), d.firstMismatch);
+        out.insert(QStringLiteral("firstDifferingByte"), d.firstDifferingByte);
+        out.insert(QStringLiteral("entriesOnlyInA"), d.entriesOnlyInA);
+        out.insert(QStringLiteral("entriesOnlyInB"), d.entriesOnlyInB);
+        return out;
+    }
+
+    if (name == QStringLiteral("set_capture_triggers")) {
+    *handled = true;
+        const QJsonArray arr = args.value(QStringLiteral("rules")).toArray();
+        QVector<CaptureTriggerRule> rules;
+        for (const QJsonValue &v : arr) {
+            const QJsonObject o = v.toObject();
+            CaptureTriggerRule rule;
+            rule.pattern = o.value(QStringLiteral("pattern")).toString();
+            if (rule.pattern.isEmpty())
+                return fail(QStringLiteral("Each capture trigger requires a non-empty pattern."));
+            rule.useRegex = o.value(QStringLiteral("regex")).toBool(false);
+            rule.caseSensitive = o.value(QStringLiteral("caseSensitive")).toBool(false);
+            rule.preEntries = qBound(0, o.value(QStringLiteral("pre")).toInt(10), 10000);
+            rule.postEntries = qBound(0, o.value(QStringLiteral("post")).toInt(10), 10000);
+            rule.outputPath = o.value(QStringLiteral("path")).toString().trimmed();
+            if (rule.outputPath.isEmpty())
+                return fail(QStringLiteral("Each capture trigger requires an output path."));
+            rule.direction = o.value(QStringLiteral("direction")).toString().compare(QStringLiteral("tx"), Qt::CaseInsensitive) == 0
+                ? Direction::Tx
+                : Direction::Rx;
+            rules.append(rule);
+        }
+        m_session->setCaptureTriggers(rules);
+        QJsonObject out;
+        out.insert(QStringLiteral("rules"), rules.size());
         return out;
     }
 

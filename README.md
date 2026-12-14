@@ -42,7 +42,9 @@ zero exotic Qt modules required.
   sysfs on Linux). Builds with `-DIOVIEW_ENABLE_LIBUSB=ON` also ship a raw
   USB transport (bulk/interrupt byte stream by VID/PID, USB page in the
   Connection panel, `connect_usb` MCP tool).
-- **Logging**: TSV session log with rotation, export TXT/CSV.
+- **Logging & capture analysis**: TSV session log with rotation, TXT/CSV
+  export, lossless binary captures (`.iovcap`) with load-back, entry diff,
+  capture triggers (pattern → window saved to file) and paced replay.
 - **Tools**: CRC-8/16/32 + checksums, text⇄hex converter.
 - **MCP server**: opt-in localhost (127.0.0.1) Model Context Protocol endpoint
   for LLM clients — status, port/USB enumeration, connect/disconnect,

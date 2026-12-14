@@ -59,6 +59,8 @@ private slots:
     void onExportView();
     void onSaveCaptureCsv();
     void onSaveCaptureTsv();
+    void onSaveCaptureBinary();
+    void onLoadCapture();
     void onClearAll();
     void onShowCrcTools();
     void onShowAbout();

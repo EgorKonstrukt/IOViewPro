@@ -98,6 +98,35 @@ void MainWindow::saveCaptureDialog(bool csv)
     onStatusMessage(tr("Capture saved to %1").arg(path));
 }
 
+void MainWindow::onSaveCaptureBinary()
+{
+    const QString path = QFileDialog::getSaveFileName(this, tr("Save capture (binary)"),
+                                                      QStringLiteral("capture.iovcap"),
+                                                      tr("IOViewPro capture (*.iovcap)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!m_session->saveCaptureBinary(path, &error)) {
+        QMessageBox::warning(this, tr("Save capture"), tr("Cannot write %1: %2").arg(path, error));
+        return;
+    }
+    onStatusMessage(tr("Capture saved to %1").arg(path));
+}
+
+void MainWindow::onLoadCapture()
+{
+    const QString path = QFileDialog::getOpenFileName(this, tr("Load capture"), QString(),
+                                                      tr("IOViewPro capture (*.iovcap)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!m_session->loadCaptureFile(path, &error)) {
+        QMessageBox::warning(this, tr("Load capture"), tr("Cannot read %1: %2").arg(path, error));
+        return;
+    }
+    onStatusMessage(tr("Capture loaded into the buffer (%1 entries now).").arg(m_session->bufferedEntries()));
+}
+
 void MainWindow::onClearAll()
 {
     m_session->clear();

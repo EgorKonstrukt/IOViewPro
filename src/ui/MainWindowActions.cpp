@@ -31,6 +31,10 @@ void MainWindow::buildMenus()
     connect(saveCsv, &QAction::triggered, this, &MainWindow::onSaveCaptureCsv);
     auto *saveTsv = file->addAction(tr("Save capture as TSV…"));
     connect(saveTsv, &QAction::triggered, this, &MainWindow::onSaveCaptureTsv);
+    auto *saveBin = file->addAction(tr("Save capture (binary)…"));
+    connect(saveBin, &QAction::triggered, this, &MainWindow::onSaveCaptureBinary);
+    auto *loadCap = file->addAction(tr("Load capture…"));
+    connect(loadCap, &QAction::triggered, this, &MainWindow::onLoadCapture);
     file->addSeparator();
     auto *quit = file->addAction(tr("E&xit"));
     quit->setShortcut(QKeySequence::Quit);
