@@ -95,6 +95,9 @@ MainWindow::MainWindow(QWidget *parent)
             onStatusMessage(tr("File sent (%1 bytes).").arg(sent));
     });
 
+    // RealTerm-style skeleton: monitor dominates the center, transmit stays
+    // pinned at the bottom, and the secondary panels share one tabbed
+    // right dock instead of stacking three full-height columns.
     m_stats = new StatsPanel(m_session, this);
     auto *statsDock = new QDockWidget(tr("Statistics"), this);
     statsDock->setObjectName(QStringLiteral("dockStats"));
@@ -106,12 +109,15 @@ MainWindow::MainWindow(QWidget *parent)
     usbDock->setObjectName(QStringLiteral("dockUsb"));
     usbDock->setWidget(m_usb);
     addDockWidget(Qt::RightDockWidgetArea, usbDock);
+    tabifyDockWidget(statsDock, usbDock);
 
     m_controller = new ControllerPanel(m_session, m_store, this);
     auto *controllerDock = new QDockWidget(tr("Controller"), this);
     controllerDock->setObjectName(QStringLiteral("dockController"));
     controllerDock->setWidget(m_controller);
     addDockWidget(Qt::RightDockWidgetArea, controllerDock);
+    tabifyDockWidget(statsDock, controllerDock);
+    statsDock->raise();
     connect(m_controller, &ControllerPanel::transmitError, this, &MainWindow::onTransmitError);
     connect(m_session, &Session::entriesReady, m_controller, &ControllerPanel::onEntries);
     m_mcp->setControllerLister([this] {
@@ -137,6 +143,9 @@ MainWindow::MainWindow(QWidget *parent)
     buildMenus();
     buildToolbar();
     buildStatusBar();
+    // DefaultRealTerm proportions; a saved window state (restoreAll) wins.
+    resizeDocks({connDock, statsDock}, {320, 340}, Qt::Horizontal);
+    resizeDocks({sendDock}, {190}, Qt::Vertical);
     restoreAll();
 }
 
