@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MonitorView implementation (batched rendering, ~12 Hz flush).
 #include "ui/MonitorView.h"
+#include "ui/Palette.h"
 #include "ui/IconLoader.h"
 
 #include "utils/HexCodec.h"
@@ -81,7 +82,7 @@ MonitorView::MonitorView(QWidget *parent)
     bar->addWidget(m_findEdit);
     m_findCount = new QLabel(this);
     m_findCount->setMinimumWidth(64);
-    m_findCount->setStyleSheet(QStringLiteral("color: #848d97;"));
+    m_findCount->setStyleSheet(QStringLiteral("color: %1;").arg(palette::kMutedText.name()));
     bar->addWidget(m_findCount);
     // Ctrl+F focuses the find box; Shift+Enter searches backwards.
     auto *findShortcut = new QShortcut(QKeySequence::Find, this);

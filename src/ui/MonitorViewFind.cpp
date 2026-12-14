@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MonitorView find/filter helpers.
 #include "ui/MonitorView.h"
+#include "ui/Palette.h"
 
 #include "utils/HexCodec.h"
 
@@ -88,7 +89,7 @@ void MonitorView::applyFilterText(const QString &text)
             m_filterEdit->setStyleSheet(QString());
             m_filterEdit->setToolTip(tr("Filter (text or /regex/)"));
         } else {
-            m_filterEdit->setStyleSheet(QStringLiteral("background: #5a1d1d;"));
+            m_filterEdit->setStyleSheet(QStringLiteral("background: %1;").arg(palette::kInvalidBg.name()));
             m_filterEdit->setToolTip(tr("Invalid regex: %1").arg(m_filterRe.errorString()));
         }
     } else {

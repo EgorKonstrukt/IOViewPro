@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — ControllerPanel UI surface: rebuild from definitions, LED watch.
 #include "ui/ControllerPanel.h"
+#include "ui/Palette.h"
 
 #include <QCheckBox>
 #include <QDial>
@@ -28,7 +29,7 @@ void ControllerPanel::rebuild()
     if (m_widgets.isEmpty()) {
         auto *empty = new QLabel(tr("No controls yet — pick a type above and press Add to build your own controller."), m_canvas);
         empty->setWordWrap(true);
-        empty->setStyleSheet(QStringLiteral("color: #848d97;"));
+        empty->setStyleSheet(QStringLiteral("color: %1;").arg(palette::kMutedText.name()));
         m_grid->addWidget(empty, 0, 0, 1, 2);
         return;
     }
@@ -40,7 +41,7 @@ void ControllerPanel::rebuild()
 
         auto *head = new QHBoxLayout();
         auto *kind = new QLabel(typeLabel(w.type), box);
-        kind->setStyleSheet(QStringLiteral("color: #848d97;"));
+        kind->setStyleSheet(QStringLiteral("color: %1;").arg(palette::kMutedText.name()));
         head->addWidget(kind);
         head->addStretch(1);
         auto *editBtn = new QPushButton(tr("Edit"), box);
@@ -141,11 +142,11 @@ void ControllerPanel::rebuild()
             layout->addLayout(row);
         } else if (w.type == QStringLiteral("led")) {
             auto *dot = new QLabel(QStringLiteral("●"), box);
-            dot->setStyleSheet(QStringLiteral("color: #555555; font-size: 20px;"));
+            dot->setStyleSheet(QStringLiteral("color: %1; font-size: 20px;").arg(palette::kLedOff.name()));
             layout->addWidget(dot);
             auto *timer = new QTimer(box);
             timer->setSingleShot(true);
-            connect(timer, &QTimer::timeout, this, [dot] { dot->setStyleSheet(QStringLiteral("color: #555555; font-size: 20px;")); });
+            connect(timer, &QTimer::timeout, this, [dot] { dot->setStyleSheet(QStringLiteral("color: %1; font-size: 20px;").arg(palette::kLedOff.name())); });
             m_ledDots.insert(id, dot);
             m_ledTimers.insert(id, timer);
         }
@@ -159,7 +160,7 @@ void ControllerPanel::flashLed(const QString &id)
     QLabel *dot = m_ledDots.value(id);
     if (!dot)
         return;
-    dot->setStyleSheet(QStringLiteral("color: #2fbf71; font-size: 20px;"));
+    dot->setStyleSheet(QStringLiteral("color: %1; font-size: 20px;").arg(palette::kLedOn.name()));
     if (QTimer *timer = m_ledTimers.value(id))
         timer->start(700);
 }

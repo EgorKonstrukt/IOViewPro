@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MainWindow menus, toolbar and status bar construction.
 #include "ui/MainWindow.h"
+#include "ui/Palette.h"
 
 #include "app/Application.h"
 #include "core/SettingsStore.h"
@@ -94,7 +95,7 @@ void MainWindow::buildToolbar()
 void MainWindow::buildStatusBar()
 {
     m_statusDot = new QLabel(QStringLiteral("○"), this);
-    m_statusDot->setStyleSheet(QStringLiteral("color: #848d97; font-size: 14px;"));
+    m_statusDot->setStyleSheet(QStringLiteral("color: %1; font-size: 14px;").arg(palette::kMutedText.name()));
     m_statusText = new QLabel(tr("Disconnected."), this);
     m_statusStats = new QLabel(this);
     m_logLabel = new QLabel(this);

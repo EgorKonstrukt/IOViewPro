@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MainWindow implementation.
 #include "ui/MainWindow.h"
+#include "ui/Palette.h"
 
 #include "app/Application.h"
 #include "core/McpServer.h"
@@ -9,10 +10,13 @@
 #include "io/PortFactory.h"
 #include "io/SerialPortBackend.h"
 #include "ui/ConnectionPanel.h"
+#include "ui/Palette.h"
 #include "ui/ControllerPanel.h"
+#include "ui/Palette.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
 #include "ui/MonitorView.h"
+#include "ui/Palette.h"
 #include "ui/SendPanel.h"
 #include "ui/StatsPanel.h"
 #include "ui/UsbPanel.h"
@@ -261,8 +265,8 @@ void MainWindow::onConnectionChanged(bool open)
         m_modemTimer->stop();
     }
     m_statusDot->setText(open ? QStringLiteral("●") : QStringLiteral("○"));
-    m_statusDot->setStyleSheet(open ? QStringLiteral("color: #3fb950; font-size: 14px;")
-                                    : QStringLiteral("color: #848d97; font-size: 14px;"));
+    m_statusDot->setStyleSheet(open ? QStringLiteral("color: %1; font-size: 14px;").arg(palette::kOk.name())
+                                    : QStringLiteral("color: %1; font-size: 14px;").arg(palette::kMutedText.name()));
     m_statusText->setText(label);
     onStatusMessage(open ? tr("Connected: %1").arg(label) : tr("Disconnected."));
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — MonitorView rendering pipeline (batched flush, hex carry, timestamps).
 #include "ui/MonitorView.h"
+#include "ui/Palette.h"
 
 #include "utils/HexCodec.h"
 #include "utils/TextCodec.h"
@@ -92,9 +93,9 @@ void MonitorView::onFlushTimeout()
 
     const bool atBottom = autoScroll();
     QTextCharFormat rxFormat;
-    rxFormat.setForeground(QColor(QStringLiteral("#1fae5f")));
+    rxFormat.setForeground(palette::kRx);
     QTextCharFormat txFormat;
-    txFormat.setForeground(QColor(QStringLiteral("#2f8fe8")));
+    txFormat.setForeground(palette::kTx);
     m_text->moveCursor(QTextCursor::End);
     QTextCursor cursor = m_text->textCursor();
     for (const Segment &seg : segments)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — ConnectionPanel serial page (line settings, live control, modem LEDs).
 #include "ui/ConnectionPanel.h"
+#include "ui/Palette.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -127,7 +128,7 @@ void ConnectionPanel::buildSerialPage()
         auto *l = new QLabel(t);
         l->setAlignment(Qt::AlignCenter);
         l->setMinimumWidth(38);
-        l->setStyleSheet(QStringLiteral("color: #848d97; border: 1px solid #3a3a3a; border-radius: 3px;"));
+        l->setStyleSheet(QStringLiteral("color: %1; border: 1px solid %2; border-radius: 3px;").arg(palette::kMutedText.name(), palette::kBorder.name()));
         return l;
     };
     m_ctsLed = led(QStringLiteral("CTS"));
@@ -157,8 +158,8 @@ void ConnectionPanel::setModemLines(bool cts, bool dsr, bool dcd, bool ri, bool 
     };
     for (const Item it : {Item{m_ctsLed, cts}, Item{m_dsrLed, dsr}, Item{m_dcdLed, dcd}, Item{m_riLed, ri}}) {
         it.label->setStyleSheet(valid && it.on
-            ? QStringLiteral("color: #062b12; background: #3fb950; border: 1px solid #3fb950; border-radius: 3px;")
-            : QStringLiteral("color: #848d97; border: 1px solid #3a3a3a; border-radius: 3px;"));
+            ? QStringLiteral("color: %1; background: %2; border: 1px solid %2; border-radius: 3px;").arg(palette::kOkText.name(), palette::kOk.name())
+            : QStringLiteral("color: %1; border: 1px solid %2; border-radius: 3px;").arg(palette::kMutedText.name(), palette::kBorder.name()));
     }
 }
 

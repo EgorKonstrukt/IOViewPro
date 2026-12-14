@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "ui/ControllerPanel.h"
+#include "ui/Palette.h"
 
 #include "core/Session.h"
 #include "core/SettingsStore.h"
@@ -59,7 +60,7 @@ ControllerPanel::ControllerPanel(Session *session, SettingsStore *store, QWidget
                                "HEX accepts 48 65… Edit/Delete live on each widget."),
                             this);
     hint->setWordWrap(true);
-    hint->setStyleSheet(QStringLiteral("color: #848d97;"));
+    hint->setStyleSheet(QStringLiteral("color: %1;").arg(palette::kMutedText.name()));
     root->addWidget(hint);
 
     if (m_store) {

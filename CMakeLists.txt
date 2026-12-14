@@ -142,6 +142,7 @@ set(UI_SOURCES
     src/app/Application.cpp
     src/ui/IconLoader.h
     src/ui/IconLoader.cpp
+    src/ui/Palette.h
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
     src/ui/MainWindowMcp.cpp
