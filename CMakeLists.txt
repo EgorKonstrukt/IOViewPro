@@ -68,6 +68,7 @@ set(CORE_SOURCES
     src/core/PortSettings.cpp
     src/core/Session.h
     src/core/Session.cpp
+    src/core/SessionCapture.cpp
     src/core/SettingsStore.h
     src/core/SettingsStore.cpp
     src/core/FileLogger.h
