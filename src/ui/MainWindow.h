@@ -92,6 +92,12 @@ private:
     McpServer *m_mcp = nullptr;
     QAction *m_mcpAction = nullptr;
     QAction *m_themeAction = nullptr;
+    // Shared by the menus and the toolbar (one QAction per command).
+    QAction *m_connectAction = nullptr;
+    QAction *m_disconnectAction = nullptr;
+    QAction *m_clearAction = nullptr;
+    QAction *m_startLogAction = nullptr;
+    QAction *m_crcAction = nullptr;
     ConnectionPanel *m_conn = nullptr;
     ControllerPanel *m_controller = nullptr;
     MonitorView *m_monitor = nullptr;

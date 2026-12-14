@@ -18,10 +18,10 @@ namespace ioview {
 void MainWindow::buildMenus()
 {
     auto *file = menuBar()->addMenu(tr("&File"));
-    auto *startLog = file->addAction(tr("Start logging…"));
-    startLog->setIcon(IconLoader::icon(QStringLiteral("save")));
-    startLog->setShortcut(QKeySequence(QStringLiteral("Ctrl+G")));
-    connect(startLog, &QAction::triggered, this, &MainWindow::onStartLogging);
+    m_startLogAction = file->addAction(tr("Start logging…"));
+    m_startLogAction->setIcon(IconLoader::icon(QStringLiteral("save")));
+    m_startLogAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+G")));
+    connect(m_startLogAction, &QAction::triggered, this, &MainWindow::onStartLogging);
     auto *stopLog = file->addAction(tr("Stop logging"));
     connect(stopLog, &QAction::triggered, this, &MainWindow::onStopLogging);
     auto *exportView = file->addAction(tr("Export view…"));
@@ -37,21 +37,23 @@ void MainWindow::buildMenus()
     connect(quit, &QAction::triggered, this, &QMainWindow::close);
 
     auto *conn = menuBar()->addMenu(tr("&Connection"));
-    auto *go = conn->addAction(tr("&Connect"));
-    go->setShortcut(QKeySequence(QStringLiteral("Ctrl+O")));
-    connect(go, &QAction::triggered, this, &MainWindow::onConnectRequested);
-    auto *stop = conn->addAction(tr("&Disconnect"));
-    stop->setShortcut(QKeySequence(QStringLiteral("Ctrl+D")));
-    connect(stop, &QAction::triggered, this, &MainWindow::onDisconnectRequested);
+    m_connectAction = conn->addAction(tr("&Connect"));
+    m_connectAction->setIcon(IconLoader::icon(QStringLiteral("connect")));
+    m_connectAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+O")));
+    connect(m_connectAction, &QAction::triggered, this, &MainWindow::onConnectRequested);
+    m_disconnectAction = conn->addAction(tr("&Disconnect"));
+    m_disconnectAction->setIcon(IconLoader::icon(QStringLiteral("disconnect")));
+    m_disconnectAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+D")));
+    connect(m_disconnectAction, &QAction::triggered, this, &MainWindow::onDisconnectRequested);
 
     auto *tools = menuBar()->addMenu(tr("&Tools"));
-    auto *crc = tools->addAction(tr("&CRC calculator…"));
-    crc->setIcon(IconLoader::icon(QStringLiteral("calculator")));
-    connect(crc, &QAction::triggered, this, &MainWindow::onShowCrcTools);
-    auto *clear = tools->addAction(tr("&Clear view"));
-    clear->setIcon(IconLoader::icon(QStringLiteral("clear")));
-    clear->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
-    connect(clear, &QAction::triggered, this, &MainWindow::onClearAll);
+    m_crcAction = tools->addAction(tr("&CRC calculator…"));
+    m_crcAction->setIcon(IconLoader::icon(QStringLiteral("calculator")));
+    connect(m_crcAction, &QAction::triggered, this, &MainWindow::onShowCrcTools);
+    m_clearAction = tools->addAction(tr("&Clear view"));
+    m_clearAction->setIcon(IconLoader::icon(QStringLiteral("clear")));
+    m_clearAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
+    connect(m_clearAction, &QAction::triggered, this, &MainWindow::onClearAll);
     m_themeAction = tools->addAction(tr("Dark theme"));
     m_themeAction->setCheckable(true);
     m_themeAction->setChecked(true);
@@ -78,18 +80,14 @@ void MainWindow::buildToolbar()
 {
     auto *bar = addToolBar(tr("Main"));
     bar->setObjectName(QStringLiteral("mainToolbar"));
-    auto *connectAct = bar->addAction(IconLoader::icon(QStringLiteral("connect")), tr("Connect"));
-    connect(connectAct, &QAction::triggered, this, &MainWindow::onConnectRequested);
-    auto *discAct = bar->addAction(IconLoader::icon(QStringLiteral("disconnect")), tr("Disconnect"));
-    connect(discAct, &QAction::triggered, this, &MainWindow::onDisconnectRequested);
+    // Same QActions as the menus: one identity (icon + shortcut) per command.
+    bar->addAction(m_connectAction);
+    bar->addAction(m_disconnectAction);
     bar->addSeparator();
-    auto *clearAct = bar->addAction(IconLoader::icon(QStringLiteral("clear")), tr("Clear"));
-    connect(clearAct, &QAction::triggered, this, &MainWindow::onClearAll);
-    auto *saveAct = bar->addAction(IconLoader::icon(QStringLiteral("save")), tr("Log…"));
-    connect(saveAct, &QAction::triggered, this, &MainWindow::onStartLogging);
+    bar->addAction(m_clearAction);
+    bar->addAction(m_startLogAction);
     bar->addSeparator();
-    auto *crcAct = bar->addAction(IconLoader::icon(QStringLiteral("calculator")), tr("CRC"));
-    connect(crcAct, &QAction::triggered, this, &MainWindow::onShowCrcTools);
+    bar->addAction(m_crcAction);
 }
 
 void MainWindow::buildStatusBar()
