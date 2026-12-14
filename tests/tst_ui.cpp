@@ -385,15 +385,6 @@ void TestUi::connectionPanelRoundTripAndConnectedState()
     QVERIFY(portBox);
     portBox->setCurrentText(QStringLiteral("COM55"));
     QCOMPARE(conn.serialSettings().portName, QStringLiteral("COM55"));
-
-    // Live line buttons are only usable while a serial connection is open.
-    QPushButton *dtr = buttonWithText(&conn, QStringLiteral("DTR"));
-    QVERIFY(dtr);
-    QVERIFY(!dtr->isEnabled());
-    conn.setConnected(true, QStringLiteral("COM42 @ 921600"));
-    QVERIFY(dtr->isEnabled());
-    conn.setConnected(false, QString());
-    QVERIFY(!dtr->isEnabled());
 }
 
 void TestUi::iconsLoadFromResources()

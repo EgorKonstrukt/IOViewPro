@@ -146,7 +146,6 @@ set(UI_SOURCES
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
     src/ui/MainWindowMcp.cpp
-    src/ui/MainWindowSerialLines.cpp
     src/ui/MainWindowLogging.cpp
     src/ui/MainWindowActions.cpp
     src/ui/ConnectionPanel.h

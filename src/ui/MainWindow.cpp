@@ -71,15 +71,11 @@ MainWindow::MainWindow(QWidget *parent)
     addDockWidget(Qt::LeftDockWidgetArea, connDock);
     connect(m_conn, &ConnectionPanel::connectRequested, this, &MainWindow::onConnectRequested);
     connect(m_conn, &ConnectionPanel::disconnectRequested, this, &MainWindow::onDisconnectRequested);
-    connect(m_conn, &ConnectionPanel::dtrToggled, this, &MainWindow::onDtrToggled);
-    connect(m_conn, &ConnectionPanel::rtsToggled, this, &MainWindow::onRtsToggled);
-    connect(m_conn, &ConnectionPanel::breakRequested, this, &MainWindow::onBreakRequested);
-    connect(m_conn, &ConnectionPanel::espBootRequested, this, &MainWindow::onEspBootRequested);
-    connect(m_conn, &ConnectionPanel::espRunRequested, this, &MainWindow::onEspRunRequested);
-
-    m_modemTimer = new QTimer(this);
-    m_modemTimer->setInterval(250);
-    connect(m_modemTimer, &QTimer::timeout, this, &MainWindow::onPollModemLines);
+    // Backend one-liner (line format, peer/client state) refreshes with traffic stats.
+    connect(m_session, &Session::statsChanged, this, [this] {
+        AbstractPort *port = m_session->port();
+        m_conn->setExtraStatus(port && port->isOpen() ? port->extraStatus() : QString());
+    });
 
     m_send = new SendPanel(m_session, this);
     auto *sendDock = new QDockWidget(tr("Transmit"), this);
@@ -259,15 +255,6 @@ void MainWindow::onConnectionChanged(bool open)
     const QString label = open ? m_session->displayName() : tr("Disconnected");
     setWindowTitle(open ? tr("IOViewPro — %1").arg(label) : QStringLiteral("IOViewPro"));
     m_conn->setConnected(open, label);
-    if (open) {
-        // Snapshot the asserted lines so ESP32 sequences restore them after.
-        m_lastDtr = m_conn->serialSettings().dtr;
-        m_lastRts = m_conn->serialSettings().rts;
-        m_modemTimer->start(); // polls modem lines (serial) or peer status (TCP/UDP)
-        onPollModemLines();
-    } else {
-        m_modemTimer->stop();
-    }
     m_statusDot->setText(open ? QStringLiteral("●") : QStringLiteral("○"));
     m_statusDot->setStyleSheet(open ? QStringLiteral("color: %1; font-size: 14px;").arg(palette::kOk.name())
                                     : QStringLiteral("color: %1; font-size: 14px;").arg(palette::kMutedText.name()));
