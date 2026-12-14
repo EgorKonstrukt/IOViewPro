@@ -154,6 +154,8 @@ set(UI_SOURCES
     src/ui/ControllerWidgetEditor.cpp
     src/ui/MonitorView.h
     src/ui/MonitorView.cpp
+    src/ui/MonitorViewRendering.cpp
+    src/ui/MonitorViewFind.cpp
     src/ui/SendPanel.h
     src/ui/SendPanel.cpp
     src/ui/StatsPanel.h
