@@ -52,6 +52,12 @@ set(CORE_SOURCES
     src/core/TrafficBuffer.cpp
     src/core/PortSettings.h
     src/core/PortSettings.cpp
+    src/core/CaptureFile.h
+    src/core/CaptureFile.cpp
+    src/core/CaptureTrigger.h
+    src/core/CaptureTrigger.cpp
+    src/core/CaptureAnalysis.h
+    src/core/CaptureAnalysis.cpp
     src/core/Session.h
     src/core/Session.cpp
     src/core/SessionCapture.cpp

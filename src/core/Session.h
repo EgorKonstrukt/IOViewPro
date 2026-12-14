@@ -2,6 +2,7 @@
 // IOViewPro — Session: owns one port, buffers traffic, reconnects, logs.
 #pragma once
 
+#include "core/CaptureTrigger.h"
 #include "core/FileLogger.h"
 #include "core/TrafficBuffer.h"
 #include "core/TrafficEntry.h"
@@ -60,6 +61,20 @@ public:
     // -- capture export (ring buffer, not the filtered view) ---------------------
     bool saveCaptureCsv(const QString &path, QString *error = nullptr);
     bool saveCaptureTsv(const QString &path, QString *error = nullptr);
+    bool saveCaptureBinary(const QString &path, QString *error = nullptr);
+    /// Append a binary capture file's entries to the buffer (view + diff/replay source).
+    bool loadCaptureFile(const QString &path, QString *error = nullptr);
+
+    // -- capture triggers ---------------------------------------------------------
+    /// Replace trigger rules; empty clears. Matches save binary capture windows.
+    void setCaptureTriggers(QVector<CaptureTriggerRule> rules);
+    int captureTriggerCount() const { return m_triggers.triggerCount(); }
+
+    // -- replay ---------------------------------------------------------------------
+    /// Send captured payloads back to the device at intervalMs pace (0 = all at once).
+    bool replayEntries(const QVector<TrafficEntry> &entries, int intervalMs = 0);
+    void stopReplay();
+    bool isReplaying() const { return m_replaying; }
 
 public slots:
     bool connectPort();
@@ -82,6 +97,7 @@ private slots:
     void onPortBytes(const QByteArray &data, const QString &source);
     void onBatchTimeout();
     void onReconnectTimeout();
+    void onReplayTimeout();
 
 private:
     void scheduleReconnect();
@@ -90,8 +106,13 @@ private:
     AbstractPort *m_port = nullptr;
     TrafficBuffer m_buffer;
     FileLogger m_logger;
+    CaptureTriggerEngine m_triggers;
     QTimer m_batchTimer;
     QTimer m_reconnectTimer;
+    QTimer m_replayTimer;
+    QVector<TrafficEntry> m_replayQueue;
+    int m_replayIndex = 0;
+    bool m_replaying = false;
     qint64 m_seen = 0; ///< absolute sequence number of the next entry to forward to the UI.
     bool m_autoReconnect = true;
     bool m_manualClose = true;

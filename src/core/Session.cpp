@@ -16,6 +16,66 @@ Session::Session(QObject *parent)
     connect(&m_batchTimer, &QTimer::timeout, this, &Session::onBatchTimeout);
     m_reconnectTimer.setSingleShot(true);
     connect(&m_reconnectTimer, &QTimer::timeout, this, &Session::onReconnectTimeout);
+    m_replayTimer.setSingleShot(false);
+    connect(&m_replayTimer, &QTimer::timeout, this, &Session::onReplayTimeout);
+    m_triggers.setCallback([this](const QString &, const QString &error) {
+        if (!error.isEmpty())
+            setStatus(tr("Capture trigger failed: %1").arg(error));
+    });
+}
+
+void Session::setCaptureTriggers(QVector<CaptureTriggerRule> rules)
+{
+    m_triggers.setRules(std::move(rules));
+    m_triggers.reset();
+}
+
+bool Session::replayEntries(const QVector<TrafficEntry> &entries, int intervalMs)
+{
+    if (!isOpen() || entries.isEmpty())
+        return false;
+    stopReplay();
+    m_replayQueue = entries;
+    m_replayIndex = 0;
+    m_replaying = true;
+    if (intervalMs <= 0) {
+        while (m_replayIndex < m_replayQueue.size()) {
+            if (!send(m_replayQueue[m_replayIndex++].payload)) {
+                stopReplay();
+                return false;
+            }
+        }
+        m_replaying = false;
+        m_replayQueue.clear();
+        return true;
+    }
+    m_replayTimer.setInterval(intervalMs);
+    onReplayTimeout(); // first entry now, the rest paced
+    if (m_replaying)
+        m_replayTimer.start();
+    return true;
+}
+
+void Session::stopReplay()
+{
+    m_replayTimer.stop();
+    m_replaying = false;
+    m_replayQueue.clear();
+    m_replayIndex = 0;
+}
+
+void Session::onReplayTimeout()
+{
+    if (!m_replaying || m_replayIndex >= m_replayQueue.size() || !isOpen()) {
+        stopReplay();
+        return;
+    }
+    if (!send(m_replayQueue[m_replayIndex++].payload)) {
+        stopReplay();
+        return;
+    }
+    if (m_replayIndex >= m_replayQueue.size())
+        stopReplay();
 }
 
 void Session::setPort(AbstractPort *port)
@@ -113,6 +173,7 @@ bool Session::send(const QByteArray &data)
     m_buffer.append(e);
     if (m_logger.isOpen())
         m_logger.log(formatDateTime(e.timestamp), QChar(u'T'), e.source, e.payload);
+    m_triggers.feed(e);
     emit statsChanged();
     return true;
 }
@@ -156,6 +217,7 @@ void Session::onPortOpened()
 
 void Session::onPortClosed()
 {
+    stopReplay();
     m_batchTimer.stop();
     onBatchTimeout(); // flush trailing bytes before announcing the close
     setStatus(tr("Disconnected."));
@@ -185,6 +247,7 @@ void Session::onPortBytes(const QByteArray &data, const QString &source)
     m_buffer.append(e);
     if (m_logger.isOpen())
         m_logger.log(formatDateTime(e.timestamp), QChar(u'R'), e.source, e.payload);
+    m_triggers.feed(e);
     emit statsChanged();
 }
 
