@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — entry point. Minimal: bootstrap, restore theme, show MainWindow.
 #include "app/Application.h"
+#include "app/HeadlessRunner.h"
 #include "core/McpServer.h"
 #include "core/Session.h"
 #include "ui/MainWindow.h"
@@ -59,10 +60,17 @@ int main(int argc, char *argv[])
     // AttachConsole is skipped here: it would replace the inherited
     // stdin/stdout pipe handles the MCP client gave us.
     bool stdioMode = false;
+    bool headlessMode = false;
     for (int i = 1; i < argc; ++i) {
-        if (QString::fromLocal8Bit(argv[i]) == QStringLiteral("--mcp-stdio"))
+        const QString arg = QString::fromLocal8Bit(argv[i]);
+        if (arg == QStringLiteral("--mcp-stdio"))
             stdioMode = true;
+        if (arg.startsWith(QStringLiteral("--capture-out")) || arg.startsWith(QStringLiteral("--send-hex"))
+            || arg.startsWith(QStringLiteral("--send-text")) || arg.startsWith(QStringLiteral("--lua")))
+            headlessMode = true;
     }
+    if (headlessMode)
+        return ioview::runHeadless(argc, argv);
     if (stdioMode) {
         QCoreApplication core(argc, argv);
         core.setOrganizationName(QStringLiteral("IOViewPro"));

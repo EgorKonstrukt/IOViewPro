@@ -208,6 +208,8 @@ target_include_directories(ioview_ui PUBLIC src)
 # Application: entry point + platform integration ----------------------------
 set(APP_SOURCES
     src/app/main.cpp
+    src/app/HeadlessRunner.h
+    src/app/HeadlessRunner.cpp
 )
 add_executable(IOViewPro ${APP_SOURCES})
 target_link_libraries(IOViewPro PRIVATE ioview_ui)

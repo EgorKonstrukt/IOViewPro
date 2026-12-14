@@ -187,6 +187,19 @@ void LuaEngine::stop()
     closeState();
 }
 
+bool LuaEngine::hasPendingWork() const
+{
+    if (!m_lua)
+        return false;
+    if (!findChildren<QTimer *>().isEmpty())
+        return true;
+    lua_getglobal(m_lua, "ioview");
+    lua_getfield(m_lua, -1, "onRx");
+    const bool fn = lua_isfunction(m_lua, -1);
+    lua_pop(m_lua, 2);
+    return fn;
+}
+
 QString LuaEngine::takeError()
 {
     const char *msg = m_lua ? lua_tostring(m_lua, -1) : nullptr;

@@ -24,6 +24,7 @@ class QTcpSocket;
 
 namespace ioview {
 
+class LuaEngine;
 class Session;
 
 class McpServer : public QObject {
@@ -91,6 +92,10 @@ private:
     QJsonObject makeToolsList() const;
     /// Capture-analysis tool definitions (appended by makeToolsList).
     void appendCaptureTools(QJsonArray &tools) const;
+    /// Lua automation tool definitions (appended by makeToolsList).
+    void appendAutomationTools(QJsonArray &tools) const;
+    /// Lazily created Lua engine bound to this server's session.
+    LuaEngine *luaEngine() const;
     QJsonObject callTool(const QString &name, const QJsonObject &args, bool *ok, QString *error) const;
     // Tool groups, chained by callTool: each sets *handled when the name is its own.
     QJsonObject callConnectionTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
@@ -112,6 +117,7 @@ private:
     static void writeStdioLine(const QString &line);
 
     Session *m_session = nullptr;
+    mutable LuaEngine *m_lua = nullptr; ///< Created on first run_lua call.
     ControllerLister m_controllerLister;
     ControllerInvoker m_controllerInvoker;
     QTcpServer m_server;

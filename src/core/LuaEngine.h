@@ -35,6 +35,8 @@ public:
     /// Close the Lua state and drop timers/callbacks.
     void stop();
     bool isRunning() const { return m_lua != nullptr; }
+    /// True while timers are pending or an onRx callback is installed.
+    bool hasPendingWork() const;
     const QStringList &output() const { return m_output; }
     void clearOutput() { m_output.clear(); }
 

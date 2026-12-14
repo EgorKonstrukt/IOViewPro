@@ -17,6 +17,25 @@ IOViewPro --port COM26 --baud 115200 --connect --log capture.tsv
 `--help` and `--version` are also available. `--mcp` starts the localhost
 MCP server described in section 6b (default `127.0.0.1:4721`).
 
+Headless modes (no window; exit code 0 = ok, 1 = runtime failure, 2 = usage):
+
+```
+IOViewPro --port COM26 --capture-out cap.iovcap --seconds 30   # timed binary capture
+IOViewPro --port COM26 --send-hex "01 02 FF" --wait-ms 2000    # send once, settle, exit
+IOViewPro --port COM26 --send-text "AT+GMR"                    # LF appended automatically
+IOViewPro --port COM26 --lua script.lua                        # sandboxed Lua automation
+IOViewPro --lua-inline "print(ioview.isOpen())"                # no port needed
+IOViewPro --lua script.lua --lua-full                         # trusted scripts: io/os/package
+```
+
+Lua scripts drive the session through the `ioview` table: `ioview.send(data)`,
+`ioview.sendText(s)`, `ioview.sendHex(s)`, `ioview.isOpen()`,
+`ioview.onRx = function(data, dir) ... end`, `ioview.after(ms, fn)` timers,
+and `ioview.stop()`. The same engine is exposed over MCP as `run_lua` /
+`stop_lua`. Sandboxed mode (default) loads only base/string/math/table/utf8
+and disables `dofile`/`loadfile`; `--lua-full` is an explicit opt-in for
+scripts you trust.
+
 ## 1. Connect to a microcontroller
 
 1. Open the **Connection** dock → type **Serial**.
@@ -143,7 +162,9 @@ status). Tools: `get_status`, `list_serial_ports`, `list_usb_devices`,
 `wait_for_pattern` (answers when matching traffic arrives or at timeout),
 `search_capture`, `save_capture`, `clear_capture`, `reset_stats`,
 `set_auto_reconnect`, `start_logging`,
-`stop_logging`, plus serial line control on an open serial port:
+`stop_logging`, `save_capture_binary`, `replay_capture`, `diff_captures`,
+`set_capture_triggers`, `run_lua` / `stop_lua` (Lua automation, sandboxed
+unless `fullAccess` is set), plus serial line control on an open serial port:
 `serial_set_dtr`, `serial_set_rts`, `serial_send_break`,
 `serial_modem_lines`, plus one-call ESP32 sequences `serial_esp32_boot`
 (ROM download mode) and `serial_esp32_run` (back to firmware).

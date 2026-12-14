@@ -237,6 +237,7 @@ QJsonObject McpServer::makeToolsList() const
                              schemaObject(props, {QStringLiteral("path")})));
     }
     appendCaptureTools(tools);
+    appendAutomationTools(tools);
 
 
     QJsonObject result;
