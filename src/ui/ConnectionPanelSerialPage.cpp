@@ -58,7 +58,6 @@ void ConnectionPanel::buildSerialPage()
     m_parityBox->addItem(tr("Space"), 4);
     m_stopBox = new QComboBox(page);
     m_stopBox->addItem(tr("1"), 1);
-    m_stopBox->addItem(tr("1.5"), 3);
     m_stopBox->addItem(tr("2"), 2);
     m_flowBox = new QComboBox(page);
     m_flowBox->addItem(tr("None"), 0);

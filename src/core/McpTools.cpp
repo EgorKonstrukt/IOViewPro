@@ -72,7 +72,7 @@ QJsonObject McpServer::makeToolsList() const
         props.insert(QStringLiteral("baudRate"), intProp(QStringLiteral("Baud rate"), 110, 4000000, 115200));
         props.insert(QStringLiteral("dataBits"), intProp(QStringLiteral("Data bits 5..8"), 5, 8, 8));
         props.insert(QStringLiteral("parity"), prop(QStringLiteral("string"), QStringLiteral("none|odd|even|mark|space (or 0..4)")));
-        props.insert(QStringLiteral("stopBits"), prop(QStringLiteral("string"), QStringLiteral("1, 1.5 or 2")));
+        props.insert(QStringLiteral("stopBits"), prop(QStringLiteral("string"), QStringLiteral("1 or 2")));
         props.insert(QStringLiteral("flowControl"), prop(QStringLiteral("string"), QStringLiteral("none|rtscts|xonlyxoff (or 0..2)")));
         props.insert(QStringLiteral("dtr"), prop(QStringLiteral("boolean"), QStringLiteral("Assert DTR on open")));
         props.insert(QStringLiteral("rts"), prop(QStringLiteral("boolean"), QStringLiteral("Assert RTS on open")));

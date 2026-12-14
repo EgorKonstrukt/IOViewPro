@@ -38,7 +38,7 @@ struct SerialSettings {
     int baudRate = 115200;       ///< Bits/s; 110..4000000 accepted, device decides.
     int dataBits = 8;            ///< 5..8.
     int parity = 0;              ///< 0=None 1=Odd 2=Even 3=Mark 4=Space.
-    int stopBits = 1;            ///< 1, 2, or 3 meaning 1.5 (Windows-only valid on 5 data bits).
+    int stopBits = 1;            ///< 1 or 2 (2 needs 5 data bits on Windows).
     int flowControl = 0;         ///< 0=None 1=RTS/CTS 2=XON/XOFF.
     bool dtr = true;             ///< Assert DTR on open (many boards need it for reset-less run).
     bool rts = false;            ///< Assert RTS on open.

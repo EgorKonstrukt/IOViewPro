@@ -29,8 +29,7 @@ QJsonObject McpServer::callConnectionTool(const QString &name, const QJsonObject
         static const QMap<QString, int> parityNames{{QStringLiteral("none"), 0}, {QStringLiteral("odd"), 1},
                                                     {QStringLiteral("even"), 2}, {QStringLiteral("mark"), 3},
                                                     {QStringLiteral("space"), 4}};
-        static const QMap<QString, int> stopNames{{QStringLiteral("1"), 1}, {QStringLiteral("1.5"), 3},
-                                                  {QStringLiteral("2"), 2}};
+        static const QMap<QString, int> stopNames{{QStringLiteral("1"), 1}, {QStringLiteral("2"), 2}};
         static const QMap<QString, int> flowNames{{QStringLiteral("none"), 0}, {QStringLiteral("rtscts"), 1},
                                                   {QStringLiteral("rts/cts"), 1}, {QStringLiteral("xonxoff"), 2},
                                                   {QStringLiteral("xon/xoff"), 2}};
@@ -41,9 +40,7 @@ QJsonObject McpServer::callConnectionTool(const QString &name, const QJsonObject
         s.dataBits = qBound(5, static_cast<int>(args.value(QStringLiteral("dataBits")).toDouble(8)), 8);
         s.parity = enumFromValue(args.value(QStringLiteral("parity")), parityNames, 0);
         s.parity = qBound(0, s.parity, 4);
-        s.stopBits = stopValue.isDouble() && stopValue.toDouble() == 1.5
-            ? 3
-            : qBound(1, enumFromValue(stopValue, stopNames, 1), 3);
+        s.stopBits = qBound(1, enumFromValue(stopValue, stopNames, 1), 2);
         s.flowControl = qBound(0, enumFromValue(args.value(QStringLiteral("flowControl")), flowNames, 0), 2);
         s.dtr = args.value(QStringLiteral("dtr")).toBool(true);
         s.rts = args.value(QStringLiteral("rts")).toBool(false);

@@ -26,7 +26,7 @@ SerialSettings SerialSettings::fromMap(const QVariantMap &m)
     s.baudRate = qBound(110, m.value(QStringLiteral("baudRate"), 115200).toInt(), 4000000);
     s.dataBits = qBound(5, m.value(QStringLiteral("dataBits"), 8).toInt(), 8);
     s.parity = qBound(0, m.value(QStringLiteral("parity"), 0).toInt(), 4);
-    s.stopBits = qBound(1, m.value(QStringLiteral("stopBits"), 1).toInt(), 3);
+    s.stopBits = (m.value(QStringLiteral("stopBits"), 1).toInt() == 2) ? 2 : 1; // legacy 3 (1.5) meant 1 on the wire
     s.flowControl = qBound(0, m.value(QStringLiteral("flowControl"), 0).toInt(), 2);
     s.dtr = m.value(QStringLiteral("dtr"), true).toBool();
     s.rts = m.value(QStringLiteral("rts"), false).toBool();

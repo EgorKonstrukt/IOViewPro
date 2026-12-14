@@ -40,7 +40,7 @@ void TestKnownHardware::presetsAreSane()
         QVERIFY(p.baudRate >= 110 && p.baudRate <= 4000000);
         QVERIFY(p.dataBits >= 5 && p.dataBits <= 8);
         QVERIFY(p.parity >= 0 && p.parity <= 4);
-        QVERIFY(p.stopBits >= 1 && p.stopBits <= 3);
+        QVERIFY(p.stopBits >= 1 && p.stopBits <= 2);
         QVERIFY(p.flowControl >= 0 && p.flowControl <= 2);
         hasModbus |= p.name.contains(QStringLiteral("Modbus"));
         hasGps |= p.name.contains(QStringLiteral("GPS"));
