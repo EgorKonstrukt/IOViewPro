@@ -59,6 +59,9 @@ set(CORE_SOURCES
     src/core/SettingsStore.cpp
     src/core/FileLogger.h
     src/core/FileLogger.cpp
+    src/core/EspTransport.h
+    src/core/EspLoader.h
+    src/core/EspLoader.cpp
     src/core/McpServer.h
     src/core/McpServer.cpp
     src/core/McpUtil.h
