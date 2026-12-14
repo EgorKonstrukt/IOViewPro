@@ -143,6 +143,10 @@ set(UI_SOURCES
     src/ui/IconLoader.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
+    src/ui/MainWindowMcp.cpp
+    src/ui/MainWindowSerialLines.cpp
+    src/ui/MainWindowLogging.cpp
+    src/ui/MainWindowActions.cpp
     src/ui/ConnectionPanel.h
     src/ui/ConnectionPanel.cpp
     src/ui/ConnectionPanelSerialPage.cpp
