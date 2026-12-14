@@ -158,6 +158,8 @@ set(UI_SOURCES
     src/ui/MonitorViewFind.cpp
     src/ui/SendPanel.h
     src/ui/SendPanel.cpp
+    src/ui/SendPanelFileTransfer.cpp
+    src/ui/SendPanelMacros.cpp
     src/ui/StatsPanel.h
     src/ui/StatsPanel.cpp
     src/ui/UsbPanel.h
