@@ -84,7 +84,7 @@ QJsonObject McpServer::makeToolsList() const
     {
         QJsonObject props;
         props.insert(QStringLiteral("host"), prop(QStringLiteral("string"), QStringLiteral("Remote host or IP")));
-        props.insert(QStringLiteral("port"), intProp(QStringLiteral("Remote TCP port"), 1, 65535, 3333));
+        props.insert(QStringLiteral("port"), intProp(QStringLiteral("Remote TCP port"), 1, 65535, kDefaultTcpPort));
         props.insert(QStringLiteral("timeoutMs"), intProp(QStringLiteral("Connect timeout"), 0, 60000, 3000));
         tools.append(toolDef(QStringLiteral("connect_tcp_client"),
                              QStringLiteral("Start an asynchronous TCP client connection; poll get_status for completion."),
@@ -92,7 +92,7 @@ QJsonObject McpServer::makeToolsList() const
     }
     {
         QJsonObject props;
-        props.insert(QStringLiteral("listenPort"), intProp(QStringLiteral("Local listen port"), 1, 65535, 3333));
+        props.insert(QStringLiteral("listenPort"), intProp(QStringLiteral("Local listen port"), 1, 65535, kDefaultTcpPort));
         props.insert(QStringLiteral("maxClients"), intProp(QStringLiteral("Maximum simultaneous clients"), 1, 256, 8));
         tools.append(toolDef(QStringLiteral("connect_tcp_server"),
                              QStringLiteral("Listen for TCP clients; their traffic enters the same capture."),
@@ -100,9 +100,9 @@ QJsonObject McpServer::makeToolsList() const
     }
     {
         QJsonObject props;
-        props.insert(QStringLiteral("localPort"), intProp(QStringLiteral("Local UDP bind port"), 0, 65535, 4444));
+        props.insert(QStringLiteral("localPort"), intProp(QStringLiteral("Local UDP bind port"), 0, 65535, kDefaultUdpPort));
         props.insert(QStringLiteral("remoteHost"), prop(QStringLiteral("string"), QStringLiteral("Default remote host")));
-        props.insert(QStringLiteral("remotePort"), intProp(QStringLiteral("Default remote port"), 1, 65535, 4444));
+        props.insert(QStringLiteral("remotePort"), intProp(QStringLiteral("Default remote port"), 1, 65535, kDefaultUdpPort));
         tools.append(toolDef(QStringLiteral("connect_udp"),
                              QStringLiteral("Bind a UDP socket with a default remote endpoint."),
                              schemaObject(props, {QStringLiteral("localPort"), QStringLiteral("remoteHost"), QStringLiteral("remotePort")})));

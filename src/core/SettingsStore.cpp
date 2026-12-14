@@ -73,8 +73,8 @@ void SettingsStore::setSerial(const SerialSettings &s)
 TcpClientSettings SettingsStore::tcpClient() const
 {
     return TcpClientSettings::fromMap(
-        {{QStringLiteral("host"), m_settings.value(QStringLiteral("v1/tcpClient/host"), QStringLiteral("192.168.4.1"))},
-         {QStringLiteral("port"), m_settings.value(QStringLiteral("v1/tcpClient/port"), 3333)},
+        {{QStringLiteral("host"), m_settings.value(QStringLiteral("v1/tcpClient/host"), QString::fromLatin1(kDefaultHost))},
+         {QStringLiteral("port"), m_settings.value(QStringLiteral("v1/tcpClient/port"), kDefaultTcpPort)},
          {QStringLiteral("timeoutMs"), m_settings.value(QStringLiteral("v1/tcpClient/timeoutMs"), 3000)}});
 }
 void SettingsStore::setTcpClient(const TcpClientSettings &s)
@@ -87,7 +87,7 @@ void SettingsStore::setTcpClient(const TcpClientSettings &s)
 TcpServerSettings SettingsStore::tcpServer() const
 {
     return TcpServerSettings::fromMap(
-        {{QStringLiteral("listenPort"), m_settings.value(QStringLiteral("v1/tcpServer/listenPort"), 3333)},
+        {{QStringLiteral("listenPort"), m_settings.value(QStringLiteral("v1/tcpServer/listenPort"), kDefaultTcpPort)},
          {QStringLiteral("maxClients"), m_settings.value(QStringLiteral("v1/tcpServer/maxClients"), 8)}});
 }
 void SettingsStore::setTcpServer(const TcpServerSettings &s)
@@ -99,9 +99,9 @@ void SettingsStore::setTcpServer(const TcpServerSettings &s)
 UdpSettings SettingsStore::udp() const
 {
     return UdpSettings::fromMap(
-        {{QStringLiteral("localPort"), m_settings.value(QStringLiteral("v1/udp/localPort"), 4444)},
-         {QStringLiteral("remoteHost"), m_settings.value(QStringLiteral("v1/udp/remoteHost"), QStringLiteral("192.168.4.1"))},
-         {QStringLiteral("remotePort"), m_settings.value(QStringLiteral("v1/udp/remotePort"), 4444)}});
+        {{QStringLiteral("localPort"), m_settings.value(QStringLiteral("v1/udp/localPort"), kDefaultUdpPort)},
+         {QStringLiteral("remoteHost"), m_settings.value(QStringLiteral("v1/udp/remoteHost"), QString::fromLatin1(kDefaultHost))},
+         {QStringLiteral("remotePort"), m_settings.value(QStringLiteral("v1/udp/remotePort"), kDefaultUdpPort)}});
 }
 void SettingsStore::setUdp(const UdpSettings &s)
 {

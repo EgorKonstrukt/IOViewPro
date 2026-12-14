@@ -36,10 +36,10 @@ SerialSettings SerialSettings::fromMap(const QVariantMap &m)
 TcpClientSettings TcpClientSettings::fromMap(const QVariantMap &m)
 {
     TcpClientSettings s;
-    s.host = m.value(QStringLiteral("host"), QStringLiteral("192.168.4.1")).toString();
+    s.host = m.value(QStringLiteral("host"), s.host).toString();
     // Bound before narrowing: qBound on an already-cast quint16 would let
     // truncation happen first (70000 -> 4464) and the clamp would be a no-op.
-    s.port = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("port"), 3333).toUInt(), 65535));
+    s.port = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("port"), s.port).toUInt(), 65535));
     // Clamp timeoutMs to non-negative
     s.timeoutMs = qMax(0, m.value(QStringLiteral("timeoutMs"), 3000).toInt());
     return s;
@@ -49,7 +49,7 @@ TcpServerSettings TcpServerSettings::fromMap(const QVariantMap &m)
 {
     TcpServerSettings s;
     // Bound before narrowing (see TcpClientSettings::fromMap).
-    s.listenPort = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("listenPort"), 3333).toUInt(), 65535));
+    s.listenPort = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("listenPort"), s.listenPort).toUInt(), 65535));
     s.maxClients = qMax(1, m.value(QStringLiteral("maxClients"), 8).toInt());
     return s;
 }
@@ -58,9 +58,9 @@ UdpSettings UdpSettings::fromMap(const QVariantMap &m)
 {
     UdpSettings s;
     // Bound before narrowing (see TcpClientSettings::fromMap).
-    s.localPort = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("localPort"), 4444).toUInt(), 65535));
-    s.remoteHost = m.value(QStringLiteral("remoteHost"), QStringLiteral("192.168.4.1")).toString();
-    s.remotePort = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("remotePort"), 4444).toUInt(), 65535));
+    s.localPort = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("localPort"), s.localPort).toUInt(), 65535));
+    s.remoteHost = m.value(QStringLiteral("remoteHost"), s.remoteHost).toString();
+    s.remotePort = static_cast<quint16>(qBound<quint32>(1, m.value(QStringLiteral("remotePort"), s.remotePort).toUInt(), 65535));
     return s;
 }
 

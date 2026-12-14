@@ -11,6 +11,12 @@ namespace ioview {
 /// Transport selected in the Connection panel.
 enum class PortType { Serial, TcpClient, TcpServer, Udp };
 
+/// Single source for the network defaults used by the settings structs,
+/// their fromMap() fallbacks, the store, the UI pages and MCP schemas.
+inline constexpr const char *kDefaultHost = "192.168.4.1"; ///< ESP soft-AP address.
+inline constexpr quint16 kDefaultTcpPort = 3333;
+inline constexpr quint16 kDefaultUdpPort = 4444;
+
 inline QString portTypeName(PortType t)
 {
     switch (t) {
@@ -43,8 +49,8 @@ struct SerialSettings {
 
 /// TCP client (outgoing) parameters.
 struct TcpClientSettings {
-    QString host = QStringLiteral("192.168.4.1");
-    quint16 port = 3333;
+    QString host = QString::fromLatin1(kDefaultHost);
+    quint16 port = kDefaultTcpPort;
     int timeoutMs = 3000;
 
     static TcpClientSettings fromMap(const QVariantMap &m);
@@ -52,7 +58,7 @@ struct TcpClientSettings {
 
 /// TCP server (listening) parameters.
 struct TcpServerSettings {
-    quint16 listenPort = 3333;
+    quint16 listenPort = kDefaultTcpPort;
     int maxClients = 8;
 
     static TcpServerSettings fromMap(const QVariantMap &m);
@@ -76,9 +82,9 @@ QVector<SerialPreset> serialPresets();
 
 /// UDP parameters: bound local port + default remote for unicast replies.
 struct UdpSettings {
-    quint16 localPort = 4444;
-    QString remoteHost = QStringLiteral("192.168.4.1");
-    quint16 remotePort = 4444;
+    quint16 localPort = kDefaultUdpPort;
+    QString remoteHost = QString::fromLatin1(kDefaultHost);
+    quint16 remotePort = kDefaultUdpPort;
 
     static UdpSettings fromMap(const QVariantMap &m);
 };
