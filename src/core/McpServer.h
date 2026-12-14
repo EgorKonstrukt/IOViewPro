@@ -102,6 +102,8 @@ private:
                                    QString *error) const;
     QJsonObject callDataTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
                              QString *error) const;
+    QJsonObject callLuaTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
+                            QString *error) const;
     QJsonObject callSerialLineTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,
                                    QString *error) const;
     QJsonObject callSessionTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,

@@ -80,6 +80,7 @@ set(CORE_SOURCES
     src/core/McpTools.cpp
     src/core/McpCallConnection.cpp
     src/core/McpCallData.cpp
+    src/core/McpCallLua.cpp
     src/core/McpCallSerialLine.cpp
     src/core/McpCallSession.cpp
     src/io/AbstractPort.h
