@@ -15,43 +15,54 @@ inline int hexValue(QChar c)
         return c.digitValue();
     return c.toLower().unicode() - u'a' + 10;
 }
-} // namespace
 
-HexParseResult HexCodec::parse(const QString &text)
+inline bool isHexSeparator(QChar c)
 {
-    HexParseResult out;
-    // Strip optional 0x prefixes first, then split into hex digit runs.
-    QString cleaned;
-    cleaned.reserve(text.size());
+    return c.isSpace() || c == QChar(u',') || c == QChar(u';') || c == QChar(u':') || c == QChar(u'-')
+        || c == QChar(u'_');
+}
+
+/// One tolerant scan shared by parse/validateHex/hexDigitCount: 0x-prefixes
+/// stripped, digits collected, separators skipped. Returns false with
+/// *errorPos at the illegal character.
+bool scanHexDigits(const QString &text, QString &digits, bool &hasPrefix, QString *error, int *errorPos)
+{
+    digits.clear();
+    digits.reserve(text.size());
+    hasPrefix = false;
     for (int i = 0; i < text.size();) {
         const QChar c = text.at(i);
         if (c == QChar(u'0') && i + 1 < text.size()
             && (text.at(i + 1) == QChar(u'x') || text.at(i + 1) == QChar(u'X'))) {
             i += 2; // skip "0x", keep following digits attached
+            hasPrefix = true;
             continue;
         }
-        if (isHexDigit(c)) {
-            cleaned.append(c);
-        } else if (c.isSpace() || c == QChar(u',') || c == QChar(u';') || c == QChar(u':')
-                   || c == QChar(u'-') || c == QChar(u'_')) {
-            cleaned.append(u' '); // canonical separator
-        } else {
-            out.error = QStringLiteral("Illegal character '%1'").arg(c);
-            out.errorPos = i;
-            return out;
+        if (isHexDigit(c))
+            digits.append(c);
+        else if (!isHexSeparator(c)) {
+            if (error)
+                *error = QStringLiteral("Illegal character '%1'").arg(c);
+            if (errorPos)
+                *errorPos = i;
+            return false;
         }
         ++i;
     }
-    // Compact: remove separators, must be an even number of nibbles.
+    return true;
+}
+} // namespace
+
+HexParseResult HexCodec::parse(const QString &text)
+{
+    HexParseResult out;
     QString digits;
-    digits.reserve(cleaned.size());
-    for (const QChar c : cleaned) {
-        if (c != QChar(u' '))
-            digits.append(c);
-    }
+    bool hasPrefix = false;
+    if (!scanHexDigits(text, digits, hasPrefix, &out.error, &out.errorPos))
+        return out;
     if (digits.isEmpty()) {
         // Bare "0x" prefix with no digits — reject (header says empty input yields success, but prefix-only is invalid)
-        if (text.startsWith(QStringLiteral("0x")) || text.startsWith(QStringLiteral("0X"))) {
+        if (hasPrefix) {
             out.error = QStringLiteral("Prefix without hex digits");
             out.errorPos = 2; // position after the stripped prefix
             return out;
@@ -78,36 +89,19 @@ HexParseResult HexCodec::parse(const QString &text)
 
 bool HexCodec::validateHex(const QString &text, QString *error)
 {
-    // Validate without decoding: walk text, strip prefixes, count digits, check even count + illegal chars.
-    int digitCount = 0;
+    // Same scanner as parse(): single source of truth for what is legal hex.
+    QString digits;
     bool hasPrefix = false;
-    for (int i = 0; i < text.size(); ++i) {
-        const QChar c = text.at(i);
-        if (c == QChar(u'0') && i + 1 < text.size()
-            && (text.at(i + 1) == QChar(u'x') || text.at(i + 1) == QChar(u'X'))) {
-            ++i; // skip 'x'; the for-loop increment skips the '0'
-            hasPrefix = true;
-            continue;
-        }
-        if (isHexDigit(c)) {
-            ++digitCount;
-        } else if (c.isSpace() || c == QChar(u',') || c == QChar(u';') || c == QChar(u':')
-                   || c == QChar(u'-') || c == QChar(u'_')) {
-            // separator — ignored
-        } else {
-            if (error)
-                *error = QStringLiteral("Illegal character '%1'").arg(c);
-            return false;
-        }
-    }
-    if (digitCount == 0 && hasPrefix) {
+    if (!scanHexDigits(text, digits, hasPrefix, error, nullptr))
+        return false;
+    if (digits.isEmpty() && hasPrefix) {
         if (error)
             *error = QStringLiteral("Prefix without hex digits");
         return false;
     }
-    if (digitCount % 2 != 0) {
+    if (digits.size() % 2 != 0) {
         if (error)
-            *error = QStringLiteral("Odd number of hex digits (%1)").arg(digitCount);
+            *error = QStringLiteral("Odd number of hex digits (%1)").arg(digits.size());
         return false;
     }
     return true;
@@ -115,18 +109,11 @@ bool HexCodec::validateHex(const QString &text, QString *error)
 
 int HexCodec::hexDigitCount(const QString &text)
 {
-    int count = 0;
-    for (int i = 0; i < text.size(); ++i) {
-        const QChar c = text.at(i);
-        if (c == QChar(u'0') && i + 1 < text.size()
-            && (text.at(i + 1) == QChar(u'x') || text.at(i + 1) == QChar(u'X'))) {
-            ++i; // skip 'x'; the for-loop increment skips the '0'
-            continue;
-        }
-        if (isHexDigit(c))
-            ++count;
-    }
-    return count;
+    QString digits;
+    bool hasPrefix = false;
+    // Illegal characters are simply not digits (documented behavior).
+    scanHexDigits(text, digits, hasPrefix, nullptr, nullptr);
+    return digits.size();
 }
 
 QString HexCodec::toSpacedHex(const QByteArray &data)
