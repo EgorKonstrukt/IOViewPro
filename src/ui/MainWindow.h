@@ -70,6 +70,8 @@ private:
     void buildToolbar();
     void buildStatusBar();
     void restoreAll();
+    /// 2.0 clean-slate prompt shown while legacy v1/ settings exist.
+    void checkLegacySettings();
     void rebuildPortFromPanel();
     void startLoggingTo(const QString &path);
     void saveCaptureDialog(bool csv);

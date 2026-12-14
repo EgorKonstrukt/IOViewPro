@@ -236,37 +236,8 @@ QJsonObject McpServer::makeToolsList() const
                              QStringLiteral("Write the retained capture buffer to a CSV or TSV file."),
                              schemaObject(props, {QStringLiteral("path")})));
     }
-    {
-        QJsonObject props;
-        props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral("Destination .iovcap path")));
-        tools.append(toolDef(QStringLiteral("save_capture_binary"),
-                             QStringLiteral("Write the retained capture buffer to a binary .iovcap file (lossless)."),
-                             schemaObject(props, {QStringLiteral("path")})));
-    }
-    {
-        QJsonObject props;
-        props.insert(QStringLiteral("path"), prop(QStringLiteral("string"), QStringLiteral(".iovcap file to replay")));
-        props.insert(QStringLiteral("intervalMs"), intProp(QStringLiteral("Pacing between entries (0 = all at once)"), 0, 60000, 0));
-        tools.append(toolDef(QStringLiteral("replay_capture"),
-                             QStringLiteral("Send a binary capture's payloads back to the connected device, paced by intervalMs."),
-                             schemaObject(props, {QStringLiteral("path")})));
-    }
-    {
-        QJsonObject props;
-        props.insert(QStringLiteral("pathA"), prop(QStringLiteral("string"), QStringLiteral("First .iovcap file")));
-        props.insert(QStringLiteral("pathB"), prop(QStringLiteral("string"), QStringLiteral("Second .iovcap file")));
-        tools.append(toolDef(QStringLiteral("diff_captures"),
-                             QStringLiteral("Compare two .iovcap files entry by entry (direction + payload)."),
-                             schemaObject(props, {QStringLiteral("pathA"), QStringLiteral("pathB")})));
-    }
-    {
-        QJsonObject props;
-        props.insert(QStringLiteral("rules"), prop(QStringLiteral("array"),
-                                                   QStringLiteral("Array of {pattern, regex, caseSensitive, pre, post, path, direction} objects; empty clears.")));
-        tools.append(toolDef(QStringLiteral("set_capture_triggers"),
-                             QStringLiteral("Install capture triggers: on pattern match, a window of traffic is saved to a binary capture file."),
-                             schemaObject(props, {QStringLiteral("rules")})));
-    }
+    appendCaptureTools(tools);
+
 
     QJsonObject result;
     result.insert(QStringLiteral("tools"), tools);

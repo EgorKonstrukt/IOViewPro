@@ -9,6 +9,7 @@
 #include "core/TrafficEntry.h"
 
 #include <QByteArray>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QTcpServer>
@@ -88,6 +89,8 @@ private:
     void completePendingWaits(const QVector<TrafficEntry> *newEntries);
     void checkWaitDeadlines();
     QJsonObject makeToolsList() const;
+    /// Capture-analysis tool definitions (appended by makeToolsList).
+    void appendCaptureTools(QJsonArray &tools) const;
     QJsonObject callTool(const QString &name, const QJsonObject &args, bool *ok, QString *error) const;
     // Tool groups, chained by callTool: each sets *handled when the name is its own.
     QJsonObject callConnectionTool(const QString &name, const QJsonObject &args, bool *handled, bool *ok,

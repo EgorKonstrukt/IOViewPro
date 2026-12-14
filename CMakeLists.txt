@@ -61,8 +61,10 @@ set(CORE_SOURCES
     src/core/Session.h
     src/core/Session.cpp
     src/core/SessionCapture.cpp
+    src/core/SessionReplay.cpp
     src/core/SettingsStore.h
     src/core/SettingsStore.cpp
+    src/core/SettingsStoreUsb.cpp
     src/core/FileLogger.h
     src/core/FileLogger.cpp
     src/core/EspTransport.h
@@ -146,7 +148,7 @@ if(IOVIEW_ENABLE_LIBUSB)
                 "or disable the option.")
         endif()
     endif()
-    target_sources(ioview_core PRIVATE src/io/UsbRawBackend.h src/io/UsbRawBackend.cpp)
+    target_sources(ioview_core PRIVATE src/io/UsbRawBackend.h src/io/UsbRawBackend.cpp src/io/UsbRawBackendControl.cpp)
     target_compile_definitions(ioview_core PUBLIC IOVIEW_HAVE_LIBUSB=1)
 endif()
 
