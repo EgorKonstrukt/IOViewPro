@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.21)
 # dependency so the stock Qt 6.8 MSVC package is sufficient).
 # ---------------------------------------------------------------------------
 project(IOViewPro
-    VERSION 1.2.1
+    VERSION 2.0.0
     DESCRIPTION "Multi-transport terminal and device-control platform (serial/USB/TCP/UDP)"
     HOMEPAGE_URL "https://github.com/EgorKonstrukt/IOViewPro"
     LANGUAGES C CXX

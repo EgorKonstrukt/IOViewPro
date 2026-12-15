@@ -10,7 +10,7 @@ plus a custom controller surface and an opt-in MCP server for LLM-driven
 test rigs. Qt 6 + modern C++17. Native serial backend (Win32 / termios),
 zero exotic Qt modules required.
 
-![Qt](https://img.shields.io/badge/Qt-6.4%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-1.2.1-blue)
+![Qt](https://img.shields.io/badge/Qt-6.4%2B-41CD52) ![C++](https://img.shields.io/badge/C%2B%2B-17-blue) ![Windows](https://img.shields.io/badge/Windows-MSVC_2022-blue) ![Linux](https://img.shields.io/badge/Linux-GCC-orange) ![Version](https://img.shields.io/badge/version-2.0.0-blue)
 
 <p align="center"><img src="assets/screenshots/main-window.png" width="900" alt="IOViewPro main window with live traffic"></p>
 

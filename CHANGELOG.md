@@ -3,6 +3,56 @@
 All notable changes to IOViewPro are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.0.0] - 2026-12-15
+
+Major release: a full cleanup pass over the 1.x tree (now on current
+`origin/master` with its MCP/controller features integrated), a RealTerm-style
+layout, and the hardware/analysis/automation feature passes. **Settings are
+not migrated**: 2.x uses a new `v2/` key layout; on first launch the app
+offers a clean-slate dialog and deletes the old `v1/` keys on confirmation.
+
+### Added
+- **ESP tools dock**: bootloader sync (DTR/RTS auto-reset), chip-ID readout,
+  firmware flashing with baud switching (ESP8266/ESP32 ROM loader client).
+- **Raw USB transport** in libusb builds (`-DIOVIEW_ENABLE_LIBUSB=ON`):
+  bulk/interrupt byte stream by VID/PID behind the same `AbstractPort`
+  contract, Connection panel USB page, `connect_usb` MCP tool.
+- **SPI programmer dock**: FTDI MPSSE + SPI NOR flash (JEDEC ID, read,
+  sector erase, page program) in libusb builds.
+- **Capture analysis**: lossless binary captures (`.iovcap`) with save/load,
+  entry diff (`diff_captures`), traffic-rate chart, paced replay to the
+  device, and capture triggers (pattern match → window saved to file) via
+  GUI dialog or MCP.
+- **Lua automation**: embedded Lua 5.5 (`ioview.send/sendText/sendHex`,
+  `ioview.onRx`, `ioview.after`) in sandboxed mode by default, explicit
+  full-access opt-in; exposed via MCP (`run_lua`/`stop_lua`), the GUI
+  (Run Lua script…, Export sends as Lua script…) and headless CLI
+  (`--lua`, `--lua-inline`, `--lua-full`).
+- **Headless CLI**: `--capture-out` (timed binary capture), `--send-hex` /
+  `--send-text` (single shot), on top of the existing `--port/--baud/--log`.
+- The app now follows the **OS light/dark theme** (Qt 6.5+ live switching);
+  screenshots in README/stores refreshed.
+
+### Changed
+- Layout: monitor stays central/dominant, Transmit pinned at the bottom,
+  secondary panels (Statistics/USB/Controller/ESP tools/SPI programmer)
+  tabbed into one right dock.
+- Serial line control (DTR/RTS/BREAK/modem inputs, ESP reset sequences)
+  moved out of the main window; available via MCP tools. Open-time DTR/RTS
+  checkboxes remain in the serial form.
+- Removed the phantom 1.5-stop-bit option (both backends silently ran
+  1 stop bit) and unified network defaults, hex scanning, sysfs reading
+  and UI colors/palette behind single sources.
+- **Windows 7 / Qt 5 legacy build dropped.** Supported platforms are now
+  Windows 10+ and Linux (x64; ARM64 Linux portable is experimental).
+
+### Fixed
+- Numerous docs-vs-code mismatches (overlapped reads, libusb claims,
+  factory recipe, persistence layout, preset table) reconciled;
+  `deslop-check` passes cleanly (no oversized files, no dead API, no TODOs).
+- Settings port values clamp without wrapping (70000 no longer becomes a
+  wrong port on load).
+
 ## [1.2.1] - 2026-12-12
 
 ### Added

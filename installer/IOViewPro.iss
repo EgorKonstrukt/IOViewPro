@@ -3,7 +3,7 @@
 ; Variables injected by package-inno.ps1: AppVersion, SourceDir, OutputDir.
 
 #ifndef AppVersion
-  #define AppVersion "1.2.1"
+  #define AppVersion "2.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\\build\\windows-release\\deploy"

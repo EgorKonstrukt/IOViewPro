@@ -3,7 +3,7 @@
 # Local build: `snapcraft` (needs LXD/multipass). See docs/PUBLISHING.md.
 name: ioviewpro
 base: core24
-version: '1.2.1' # CI replaces this with the release tag before building
+version: '2.0.0' # CI replaces this with the release tag before building
 summary: Professional low-level USB/COM/TCP/UDP debugger
 description: |
   IOViewPro is a low-level debugger for serial/COM (USB-UART), USB device
