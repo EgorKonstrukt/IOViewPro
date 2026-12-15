@@ -113,6 +113,47 @@ jobs:
           path: dist-linux/*
           if-no-files-found: error
 
+  linux-arm64:
+    name: Linux ARM64 portable (experimental)
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build patchelf dpkg-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
+            libfontconfig1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-xkb1 libxkbcommon-x11-0 libxcb-xinerama0
+      - name: Install Qt 6.8 (ARM64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: 'linux_gcc_arm64'
+          cache: true
+      - name: Build and test
+        run: |
+          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          cmake -S . -B build/linux-arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
+          cmake --build build/linux-arm64 --parallel
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-arm64 --output-on-failure
+      - name: Package tarball and deb (experimental)
+        run: |
+          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          VER="${{ inputs.tag || github.ref_name }}"; VER="${VER#v}"
+          bash tools/package-linux.sh --qt "$QT_PREFIX" --build build/linux-arm64 \
+            --version "$VER" --out dist-linux-arm64 --arch arm64 --tarball --deb
+      - name: Upload Linux ARM64 packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-packages
+          path: dist-linux-arm64/*
+          if-no-files-found: error
+
   flatpak:
     name: Linux Flatpak bundle
     if: startsWith(github.ref, 'refs/tags/')
@@ -173,7 +214,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, linux, flatpak, snap]
+    needs: [windows, linux, linux-arm64, flatpak, snap]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -198,6 +239,7 @@ jobs:
             | `IOViewPro-<version>-windows10-x64-portable.zip` | Windows 10+ (x64), Qt 6.8 / MSVC portable build |
             | `IOViewPro-Setup-<version>-x64.exe` | Windows 10+ (x64) Inno Setup installer (also on WinGet: `winget install EgorKonstrukt.IOViewPro`) |
             | `IOViewPro-<version>-linux-x64-portable.tar.gz` | Linux (x64): extract and run `./bin/IOViewPro` |
+            | `IOViewPro-<version>-linux-arm64-portable.tar.gz` | Linux ARM64 (experimental): extract and run `./bin/IOViewPro` |
             | `IOViewPro-<version>-linux-x64.deb` | Debian/Ubuntu package (`sudo apt install ./IOViewPro-<version>-linux-x64.deb`) |
             | `IOViewPro-<version>-x86_64.AppImage` | Linux AppImage: `./IOViewPro-<version>-x86_64.AppImage` |
             | `IOViewPro-v<version>-x86_64.flatpak` | Flatpak bundle (`flatpak install ./IOViewPro-v<version>-x86_64.flatpak`) |

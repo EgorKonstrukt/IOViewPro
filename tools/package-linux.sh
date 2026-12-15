@@ -11,11 +11,12 @@
 #
 # Usage:
 #   tools/package-linux.sh --qt /opt/Qt/6.8.0/gcc_64 --build build/linux-release \
-#       --version 1.2.1 --out dist [--tarball|--deb|--appimage|--all]
+#       --version 2.0.0 --out dist [--arch amd64|arm64] [--tarball|--deb|--appimage|--all]
 set -euo pipefail
 
 APP_ID="io.github.EgorKonstrukt.IOViewPro"
 QT_PREFIX="" BUILD_DIR="" VERSION="" OUT_DIR="dist"
+PKG_ARCH="amd64"
 WANT_TARBALL=0 WANT_DEB=0 WANT_APPIMAGE=0
 
 while [ $# -gt 0 ]; do
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
         --build) BUILD_DIR="$2"; shift 2 ;;
         --version) VERSION="$2"; shift 2 ;;
         --out) OUT_DIR="$2"; shift 2 ;;
+        --arch) PKG_ARCH="$2"; shift 2 ;;
         --tarball) WANT_TARBALL=1; shift ;;
         --deb) WANT_DEB=1; shift ;;
         --appimage) WANT_APPIMAGE=1; shift ;;
@@ -40,6 +42,16 @@ BIN="$BUILD_DIR/IOViewPro"
 [ -x "$BIN" ] || { echo "binary not found/executable: $BIN (build first)" >&2; exit 1; }
 [ -d "$QT_PREFIX/plugins" ] || { echo "Qt plugins dir not found: $QT_PREFIX/plugins" >&2; exit 1; }
 command -v patchelf >/dev/null || { echo "patchelf required (apt install patchelf)" >&2; exit 1; }
+
+case "$PKG_ARCH" in
+    amd64) PKG_LABEL="linux-x64" ;;
+    arm64) PKG_LABEL="linux-arm64" ;;
+    *) echo "unsupported --arch: $PKG_ARCH (amd64|arm64)" >&2; exit 2 ;;
+esac
+if [ "$WANT_APPIMAGE" = 1 ] && [ "$PKG_ARCH" != "amd64" ]; then
+    echo "AppImage packaging supports amd64 only (got $PKG_ARCH); use --tarball/--deb." >&2
+    exit 2
+fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESKTOP="$REPO_ROOT/packaging/$APP_ID.desktop"
@@ -117,7 +129,7 @@ make_tarball() {
     fix_rpath "$stage/bin/IOViewPro" '$ORIGIN/../lib'
     fix_rpath "$stage"/lib/*.so* '$ORIGIN'
     find "$stage/lib/qt6/plugins" -name '*.so' -exec patchelf --set-rpath '$ORIGIN/../../..' {} \; 2>/dev/null || true
-    tar -czf "$OUT_DIR/IOViewPro-$VERSION-linux-x64-portable.tar.gz" -C "$stage" .
+    tar -czf "$OUT_DIR/IOViewPro-$VERSION-$PKG_LABEL-portable.tar.gz" -C "$stage" .
 }
 
 make_deb() {
@@ -148,7 +160,7 @@ Package: ioviewpro
 Version: $VERSION
 Section: devel
 Priority: optional
-Architecture: amd64
+Architecture: $PKG_ARCH
 Maintainer: EgorKonstrukt
 Depends: $depends
 Homepage: https://github.com/EgorKonstrukt/IOViewPro
@@ -158,7 +170,7 @@ Description: Professional low-level USB/COM/TCP/UDP debugger
  Persistent listener, hex dump, macros, auto-reconnect, logging, CRC tools.
  Qt runtime libraries are bundled by this package.
 EOF
-    dpkg-deb --build --root-owner-group "$root" "$OUT_DIR/IOViewPro-$VERSION-linux-x64.deb"
+    dpkg-deb --build --root-owner-group "$root" "$OUT_DIR/IOViewPro-$VERSION-$PKG_LABEL.deb"
 }
 
 make_appimage() {
