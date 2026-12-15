@@ -17,6 +17,7 @@ class ConnectionPanel;
 class ControllerPanel;
 class EspPanel;
 class LuaEngine;
+class ProgrammerPanel;
 class McpServer;
 class MonitorView;
 class SendPanel;
@@ -97,6 +98,7 @@ private:
     ConnectionPanel *m_conn = nullptr;
     ControllerPanel *m_controller = nullptr;
     EspPanel *m_espPanel = nullptr;
+    ProgrammerPanel *m_programmerPanel = nullptr;
     MonitorView *m_monitor = nullptr;
     SendPanel *m_send = nullptr;
     StatsPanel *m_stats = nullptr;

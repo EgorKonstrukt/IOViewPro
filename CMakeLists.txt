@@ -72,6 +72,8 @@ set(CORE_SOURCES
     src/core/EspTransport.h
     src/core/EspLoader.h
     src/core/EspLoader.cpp
+    src/core/SpiFlash.h
+    src/core/SpiFlash.cpp
     src/core/McpServer.h
     src/core/McpServer.cpp
     src/core/McpUtil.h
@@ -88,6 +90,8 @@ set(CORE_SOURCES
     src/io/PortFactory.cpp
     src/io/SerialPortBackend.h
     src/io/SerialPortBackend.cpp
+    src/io/BytePipeTransport.h
+    src/io/BytePipeTransport.cpp
     src/io/EspSerialTransport.h
     src/io/EspSerialTransport.cpp
     src/io/SerialEnumerator.h
@@ -182,6 +186,8 @@ set(UI_SOURCES
     src/ui/CaptureTriggerDialog.cpp
     src/ui/EspPanel.h
     src/ui/EspPanel.cpp
+    src/ui/ProgrammerPanel.h
+    src/ui/ProgrammerPanel.cpp
     src/ui/ControllerPanel.h
     src/ui/ControllerPanel.cpp
     src/ui/ControllerSurface.cpp

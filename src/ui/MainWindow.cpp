@@ -11,6 +11,7 @@
 #include "ui/ConnectionPanel.h"
 #include "ui/ControllerPanel.h"
 #include "ui/EspPanel.h"
+#include "ui/ProgrammerPanel.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/IconLoader.h"
 #include "ui/MonitorView.h"
@@ -116,6 +117,13 @@ MainWindow::MainWindow(QWidget *parent)
     espDock->setWidget(m_espPanel);
     addDockWidget(Qt::RightDockWidgetArea, espDock);
     tabifyDockWidget(statsDock, espDock);
+
+    m_programmerPanel = new ProgrammerPanel(this);
+    auto *progDock = new QDockWidget(tr("SPI programmer"), this);
+    progDock->setObjectName(QStringLiteral("dockProgrammer"));
+    progDock->setWidget(m_programmerPanel);
+    addDockWidget(Qt::RightDockWidgetArea, progDock);
+    tabifyDockWidget(statsDock, progDock);
     statsDock->raise();
     connect(m_controller, &ControllerPanel::transmitError, this, &MainWindow::onTransmitError);
     connect(m_session, &Session::entriesReady, m_controller, &ControllerPanel::onEntries);
