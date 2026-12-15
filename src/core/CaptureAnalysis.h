@@ -35,4 +35,8 @@ struct RateBucket {
 /// first entry. Empty input yields no buckets.
 QVector<RateBucket> trafficRate(const QVector<TrafficEntry> &entries, int bucketMs = 1000);
 
+/// Render the TX entries as a replayable Lua script (ioview.after schedule
+/// holding the original relative timings; payloads sent as hex).
+QString sendsToLuaScript(const QVector<TrafficEntry> &entries);
+
 } // namespace ioview

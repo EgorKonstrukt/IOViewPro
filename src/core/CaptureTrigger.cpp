@@ -6,6 +6,7 @@
 #include "utils/HexCodec.h"
 
 #include <QFileInfo>
+#include <QJsonObject>
 
 namespace ioview {
 
@@ -27,6 +28,45 @@ QString resolveOutputPath(const QString &pattern, int sequence)
     return candidate;
 }
 } // namespace
+
+QJsonArray captureRulesToJson(const QVector<CaptureTriggerRule> &rules)
+{
+    QJsonArray arr;
+    for (const CaptureTriggerRule &r : rules) {
+        QJsonObject o;
+        o.insert(QStringLiteral("pattern"), r.pattern);
+        o.insert(QStringLiteral("regex"), r.useRegex);
+        o.insert(QStringLiteral("caseSensitive"), r.caseSensitive);
+        o.insert(QStringLiteral("pre"), r.preEntries);
+        o.insert(QStringLiteral("post"), r.postEntries);
+        o.insert(QStringLiteral("path"), r.outputPath);
+        o.insert(QStringLiteral("direction"), r.direction == Direction::Tx ? QStringLiteral("tx") : QStringLiteral("rx"));
+        arr.append(o);
+    }
+    return arr;
+}
+
+QVector<CaptureTriggerRule> captureRulesFromJson(const QJsonArray &arr)
+{
+    QVector<CaptureTriggerRule> rules;
+    for (const QJsonValue &v : arr) {
+        const QJsonObject o = v.toObject();
+        CaptureTriggerRule r;
+        r.pattern = o.value(QStringLiteral("pattern")).toString();
+        if (r.pattern.isEmpty())
+            continue;
+        r.useRegex = o.value(QStringLiteral("regex")).toBool(false);
+        r.caseSensitive = o.value(QStringLiteral("caseSensitive")).toBool(false);
+        r.preEntries = qBound(0, o.value(QStringLiteral("pre")).toInt(10), 10000);
+        r.postEntries = qBound(0, o.value(QStringLiteral("post")).toInt(10), 10000);
+        r.outputPath = o.value(QStringLiteral("path")).toString();
+        r.direction = o.value(QStringLiteral("direction")).toString().compare(QStringLiteral("tx"), Qt::CaseInsensitive) == 0
+            ? Direction::Tx
+            : Direction::Rx;
+        rules.append(r);
+    }
+    return rules;
+}
 
 void CaptureTriggerEngine::setRules(QVector<CaptureTriggerRule> rules)
 {

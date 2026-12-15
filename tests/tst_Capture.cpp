@@ -35,6 +35,7 @@ private slots:
     void diffFindsMismatch();
     void rateBucketsSum();
     void replaySendsPayloads();
+    void sendsToLuaScriptShape();
 };
 
 void TestCapture::binaryRoundTrip()
@@ -199,6 +200,17 @@ void TestCapture::replaySendsPayloads()
         QCoreApplication::processEvents();
     QVERIFY(!session.isReplaying());
     QCOMPARE(port->written, QByteArray("AABBCC"));
+}
+
+void TestCapture::sendsToLuaScriptShape()
+{
+    const QVector<TrafficEntry> entries = {entry(1000, Direction::Rx, QByteArray("ignored")),
+                                           entry(2000, Direction::Tx, QByteArray("AT")),
+                                           entry(2600, Direction::Tx, QByteArray("\x01\x02", 2))};
+    const QString script = sendsToLuaScript(entries);
+    QVERIFY(script.contains(QStringLiteral("ioview.after(0, function() ioview.sendHex(\"41 54\") end)")));
+    QVERIFY(script.contains(QStringLiteral("ioview.after(600, function() ioview.sendHex(\"01 02\") end)")));
+    QVERIFY(!script.contains(QStringLiteral("ignored")));
 }
 
 QTEST_MAIN(TestCapture)

@@ -9,6 +9,7 @@ class QTimer;
 
 namespace ioview {
 
+class RateChart;
 class Session;
 
 /// Compact statistics dock: totals, rates, ring-buffer occupancy/drops,
@@ -34,6 +35,7 @@ private:
     QLabel *m_dropLabel = nullptr; ///< Entries evicted by the ring bound.
     QLabel *m_errLabel = nullptr;
     QLabel *m_upLabel = nullptr;
+    RateChart *m_chart = nullptr;
     QTimer *m_timer = nullptr;
     qint64 m_lastRx = 0;
     qint64 m_lastTx = 0;

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "ui/StatsPanel.h"
 
+#include "core/CaptureAnalysis.h"
 #include "core/Session.h"
+#include "ui/RateChart.h"
 
 #include <QFormLayout>
 #include <QLabel>
@@ -34,6 +36,9 @@ StatsPanel::StatsPanel(Session *session, QWidget *parent)
     form->addRow(tr("Dropped"), m_dropLabel);
     form->addRow(tr("Errors"), m_errLabel);
     form->addRow(tr("Uptime"), m_upLabel);
+
+    m_chart = new RateChart(this);
+    form->addRow(tr("Rate (1 s)"), m_chart);
 
     auto *resetBtn = new QPushButton(tr("Reset counters"), this);
     resetBtn->setToolTip(tr("Zero RX/TX counters and restart uptime (capture buffer is kept)"));
@@ -83,6 +88,13 @@ void StatsPanel::refresh()
     m_pktLabel->setText(tr("%1 / %2").arg(m_session->rxPackets()).arg(m_session->txPackets()));
     // Ring-buffer state: "Dropped" > 0 means the capture was lossy (oldest entries evicted).
     m_bufLabel->setText(tr("%1 entries / %2").arg(m_session->bufferedEntries()).arg(humanBytes(m_session->bufferedBytes())));
+    // Rate chart: last 60 one-second buckets from the retained buffer.
+    {
+        QVector<RateBucket> buckets = trafficRate(m_session->buffer().snapshotFrom(0).entries, 1000);
+        if (buckets.size() > 60)
+            buckets = buckets.mid(buckets.size() - 60);
+        m_chart->setBuckets(buckets);
+    }
     m_dropLabel->setText(QString::number(m_session->droppedEntries()));
     m_errLabel->setText(QString::number(m_session->errors()));
     const qint64 up = m_session->uptimeMs() / 1000;

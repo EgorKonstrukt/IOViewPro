@@ -2,8 +2,11 @@
 // IOViewPro — MainWindow logging, capture export and tool dialogs.
 #include "ui/MainWindow.h"
 
+#include "core/CaptureAnalysis.h"
+#include "core/LuaEngine.h"
 #include "core/Session.h"
 #include "core/SettingsStore.h"
+#include "ui/CaptureTriggerDialog.h"
 #include "ui/CrcToolDialog.h"
 #include "ui/MonitorView.h"
 
@@ -152,6 +155,54 @@ void MainWindow::onLoadCapture()
         return;
     }
     onStatusMessage(tr("Capture loaded into the buffer (%1 entries now).").arg(m_session->bufferedEntries()));
+}
+
+void MainWindow::onTriggersRequested()
+{
+    CaptureTriggerDialog dialog(m_triggerRules, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    m_triggerRules = dialog.rules();
+    m_session->setCaptureTriggers(m_triggerRules);
+    m_store->setCaptureTriggers(captureRulesToJson(m_triggerRules));
+    onStatusMessage(m_triggerRules.isEmpty()
+                        ? tr("Capture triggers cleared.")
+                        : tr("%1 capture trigger(s) active.").arg(m_triggerRules.size()));
+}
+
+void MainWindow::onExportSendsAsLua()
+{
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export sends as Lua script"),
+                                                      QStringLiteral("replay.lua"), tr("Lua script (*.lua)"));
+    if (path.isEmpty())
+        return;
+    const QString script = sendsToLuaScript(m_session->buffer().snapshotFrom(0).entries);
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(script.toUtf8()) != script.toUtf8().size()) {
+        QMessageBox::warning(this, tr("Export sends"), tr("Cannot write %1: %2").arg(path, file.errorString()));
+        return;
+    }
+    onStatusMessage(tr("Lua replay script saved to %1").arg(path));
+}
+
+void MainWindow::onRunLuaScript()
+{
+    const QString path = QFileDialog::getOpenFileName(this, tr("Run Lua script"), QString(),
+                                                      tr("Lua script (*.lua);;All files (*)"));
+    if (path.isEmpty())
+        return;
+    if (!m_lua) {
+        m_lua = new LuaEngine(m_session, this);
+        connect(m_lua, &LuaEngine::scriptError, this, [this](const QString &message) {
+            QMessageBox::warning(this, tr("Lua script"), message);
+        });
+        connect(m_lua, &LuaEngine::outputLine, this, [this](const QString &line) { onStatusMessage(line); });
+    }
+    m_lua->clearOutput();
+    QString error;
+    onStatusMessage(m_lua->executeFile(path, LuaEngine::Mode::Sandbox, &error)
+                        ? tr("Lua script running: %1").arg(path)
+                        : tr("Lua script failed: %1").arg(error));
 }
 
 void MainWindow::onClearAll()

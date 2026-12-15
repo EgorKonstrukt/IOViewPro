@@ -2,6 +2,8 @@
 // IOViewPro — capture analysis helpers implementation.
 #include "core/CaptureAnalysis.h"
 
+#include "utils/HexCodec.h"
+
 namespace ioview {
 
 CaptureDiff diffCaptures(const QVector<TrafficEntry> &a, const QVector<TrafficEntry> &b)
@@ -58,6 +60,25 @@ QVector<RateBucket> trafficRate(const QVector<TrafficEntry> &entries, int bucket
         }
     }
     return buckets;
+}
+
+QString sendsToLuaScript(const QVector<TrafficEntry> &entries)
+{
+    QString out = QStringLiteral("-- Recorded sends from IOViewPro (replay via File > Run Lua script, or --lua).\n"
+                                 "-- Timings are relative to the first send.\n");
+    qint64 firstTxMs = -1;
+    for (const TrafficEntry &e : entries) {
+        if (e.isRx())
+            continue;
+        const qint64 ts = e.timestamp.toMSecsSinceEpoch();
+        if (firstTxMs < 0)
+            firstTxMs = ts;
+        const qint64 delta = qMax<qint64>(0, ts - firstTxMs);
+        out += QStringLiteral("ioview.after(%1, function() ioview.sendHex(\"%2\") end)\n")
+                   .arg(delta)
+                   .arg(HexCodec::toSpacedHex(e.payload));
+    }
+    return out;
 }
 
 } // namespace ioview

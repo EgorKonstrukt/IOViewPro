@@ -35,6 +35,10 @@ void MainWindow::buildMenus()
     connect(saveBin, &QAction::triggered, this, &MainWindow::onSaveCaptureBinary);
     auto *loadCap = file->addAction(tr("Load capture…"));
     connect(loadCap, &QAction::triggered, this, &MainWindow::onLoadCapture);
+    auto *exportLua = file->addAction(tr("Export sends as Lua script…"));
+    connect(exportLua, &QAction::triggered, this, &MainWindow::onExportSendsAsLua);
+    auto *runLua = file->addAction(tr("Run Lua script…"));
+    connect(runLua, &QAction::triggered, this, &MainWindow::onRunLuaScript);
     file->addSeparator();
     auto *quit = file->addAction(tr("E&xit"));
     quit->setShortcut(QKeySequence::Quit);

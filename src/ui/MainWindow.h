@@ -2,6 +2,8 @@
 // IOViewPro — MainWindow: docks, menus, session wiring, persistence.
 #pragma once
 
+#include "core/CaptureTrigger.h"
+
 #include <QMainWindow>
 #include <QVector>
 
@@ -14,6 +16,7 @@ namespace ioview {
 class ConnectionPanel;
 class ControllerPanel;
 class EspPanel;
+class LuaEngine;
 class McpServer;
 class MonitorView;
 class SendPanel;
@@ -61,7 +64,10 @@ private slots:
     void onSaveCaptureTsv();
     void onSaveCaptureBinary();
     void onLoadCapture();
+    void onExportSendsAsLua();
+    void onRunLuaScript();
     void onClearAll();
+    void onTriggersRequested();
     void onShowCrcTools();
     void onShowAbout();
 
@@ -80,6 +86,7 @@ private:
     Session *m_session = nullptr;
     SettingsStore *m_store = nullptr;
     McpServer *m_mcp = nullptr;
+    LuaEngine *m_lua = nullptr; ///< Lazily created for File > Run Lua script.
     QAction *m_mcpAction = nullptr;
     // Shared by the menus and the toolbar (one QAction per command).
     QAction *m_connectAction = nullptr;
@@ -99,6 +106,7 @@ private:
     QLabel *m_statusStats = nullptr;
     QLabel *m_logLabel = nullptr; ///< Persistent "● REC <file>" while logging.
     QLabel *m_mcpLabel = nullptr; ///< Persistent "MCP :4721" while the MCP server listens.
+    QVector<CaptureTriggerRule> m_triggerRules;
 };
 
 } // namespace ioview

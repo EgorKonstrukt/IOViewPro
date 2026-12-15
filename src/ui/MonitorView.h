@@ -53,6 +53,8 @@ signals:
     void timestampToggled(bool on);
     void lineWrapToggled(bool on);
     void relativeTimestampToggled(bool on);
+    /// User asked to edit capture trigger rules (MainWindow opens the dialog).
+    void triggersRequested();
 
 private slots:
     void onFlushTimeout();

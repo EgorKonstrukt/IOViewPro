@@ -8,6 +8,7 @@
 
 #include "core/TrafficEntry.h"
 
+#include <QJsonArray>
 #include <QRegularExpression>
 #include <QString>
 #include <QVector>
@@ -26,6 +27,11 @@ struct CaptureTriggerRule {
     QString outputPath;         ///< Capture file; "%d" is replaced by the sequence number.
     Direction direction = Direction::Rx; ///< Only entries with this direction can match.
 };
+
+/// Serialize rules for persistence (SettingsStore JSON).
+QJsonArray captureRulesToJson(const QVector<CaptureTriggerRule> &rules);
+/// Inverse of captureRulesToJson; malformed entries are skipped.
+QVector<CaptureTriggerRule> captureRulesFromJson(const QJsonArray &arr);
 
 /// Stateful matcher fed entry by entry (GUI thread; the owner calls feed()).
 class CaptureTriggerEngine {

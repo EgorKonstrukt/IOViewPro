@@ -51,6 +51,10 @@ public:
     bool autoReconnect() const;
     void setAutoReconnect(bool on);
 
+    // -- capture triggers -----------------------------------------------------
+    QJsonArray captureTriggers() const;
+    void setCaptureTriggers(const QJsonArray &rules);
+
     // -- MCP server (opt-in, localhost only) -----------------------------------
     bool mcpEnabled() const;
     void setMcpEnabled(bool on);

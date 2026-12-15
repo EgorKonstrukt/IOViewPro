@@ -109,6 +109,11 @@ MonitorView::MonitorView(QWidget *parent)
     m_wrapBtn->setToolTip(tr("Wrap long lines (off = horizontal scrolling)"));
     connect(m_wrapBtn, &QPushButton::toggled, this, [this](bool on) { setLineWrap(on); });
     bar->addWidget(m_wrapBtn);
+
+    auto *triggersBtn = new QPushButton(tr("Triggers…"), this);
+    triggersBtn->setToolTip(tr("Capture triggers: save a traffic window when a pattern matches"));
+    connect(triggersBtn, &QPushButton::clicked, this, &MonitorView::triggersRequested);
+    bar->addWidget(triggersBtn);
     root->addLayout(bar);
 
     m_text = new QPlainTextEdit(this);

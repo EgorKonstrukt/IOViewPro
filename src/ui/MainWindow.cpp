@@ -55,6 +55,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_monitor, &MonitorView::hexBytesPerRowChanged, this, [this](int b) { m_store->setHexBytesPerRow(b); });
     connect(m_monitor, &MonitorView::timestampToggled, this, [this](bool on) { m_store->setShowTimestamp(on); });
     connect(m_monitor, &MonitorView::lineWrapToggled, this, [this](bool on) { m_store->setLineWrap(on); });
+    connect(m_monitor, &MonitorView::triggersRequested, this, &MainWindow::onTriggersRequested);
     connect(m_monitor, &MonitorView::relativeTimestampToggled, this,
             [this](bool on) { m_store->setRelativeTimestamp(on); });
 
@@ -164,6 +165,8 @@ void MainWindow::restoreAll()
     m_monitor->setRelativeTimestamp(m_store->relativeTimestamp());
     m_monitor->setShowTimestamp(m_store->showTimestamp());
     m_send->setMacros(m_store->macros());
+    m_triggerRules = captureRulesFromJson(m_store->captureTriggers());
+    m_session->setCaptureTriggers(m_triggerRules);
     if (!m_store->windowGeometry().isEmpty())
         restoreGeometry(m_store->windowGeometry());
     if (!m_store->windowState().isEmpty())

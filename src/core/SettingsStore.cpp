@@ -146,6 +146,16 @@ bool SettingsStore::mcpEnabled() const
 {
     return m_settings.value(QStringLiteral("v2/mcp/enabled"), false).toBool();
 }
+QJsonArray SettingsStore::captureTriggers() const
+{
+    return m_settings.value(QStringLiteral("v2/capture/triggers")).toJsonArray();
+}
+void SettingsStore::setCaptureTriggers(const QJsonArray &rules)
+{
+    m_settings.setValue(QStringLiteral("v2/capture/triggers"), rules);
+    m_settings.sync();
+}
+
 void SettingsStore::setMcpEnabled(bool on)
 {
     m_settings.setValue(QStringLiteral("v2/mcp/enabled"), on);

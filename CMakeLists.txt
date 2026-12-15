@@ -178,6 +178,8 @@ set(UI_SOURCES
     src/ui/ConnectionPanel.cpp
     src/ui/ConnectionPanelSerialPage.cpp
     src/ui/ConnectionPanelNetworkPages.cpp
+    src/ui/CaptureTriggerDialog.h
+    src/ui/CaptureTriggerDialog.cpp
     src/ui/EspPanel.h
     src/ui/EspPanel.cpp
     src/ui/ControllerPanel.h
@@ -195,6 +197,8 @@ set(UI_SOURCES
     src/ui/SendPanel.cpp
     src/ui/SendPanelFileTransfer.cpp
     src/ui/SendPanelMacros.cpp
+    src/ui/RateChart.h
+    src/ui/RateChart.cpp
     src/ui/StatsPanel.h
     src/ui/StatsPanel.cpp
     src/ui/UsbPanel.h
