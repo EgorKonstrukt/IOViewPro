@@ -73,6 +73,7 @@ private slots:
     void onShowAbout();
 
 private:
+    void buildDocks();
     void buildMenus();
     void buildToolbar();
     void buildStatusBar();

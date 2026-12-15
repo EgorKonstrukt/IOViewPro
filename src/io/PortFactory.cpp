@@ -36,8 +36,8 @@ AbstractPort *PortFactory::createUsb(const UsbSettings &s, QObject *parent)
 #ifdef IOVIEW_HAVE_LIBUSB
     return new UsbRawBackend(s, parent);
 #else
-    Q_UNUSED(s)
-    Q_UNUSED(parent)
+    (void)s;
+    (void)parent;
     return nullptr;
 #endif
 }

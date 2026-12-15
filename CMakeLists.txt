@@ -175,6 +175,7 @@ set(UI_SOURCES
     src/ui/Palette.h
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
+    src/ui/MainWindowDocks.cpp
     src/ui/MainWindowMcp.cpp
     src/ui/MainWindowLogging.cpp
     src/ui/MainWindowActions.cpp
@@ -188,6 +189,7 @@ set(UI_SOURCES
     src/ui/EspPanel.cpp
     src/ui/ProgrammerPanel.h
     src/ui/ProgrammerPanel.cpp
+    src/ui/ProgrammerPanelOps.cpp
     src/ui/ControllerPanel.h
     src/ui/ControllerPanel.cpp
     src/ui/ControllerSurface.cpp
