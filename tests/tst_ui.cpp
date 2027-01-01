@@ -97,6 +97,7 @@ private slots:
     void sendPanelLoopRepeats();
     void sendPanelFileTransferStreamsAndCancels();
     void statsPanelResetCounters();
+    void statsPanelDoesNotSpikeRateOnFirstRefresh();
     void controllerPanelBuildsAndSends();
     void connectionPanelRoundTripAndConnectedState();
     void iconsLoadFromResources();
@@ -234,6 +235,27 @@ void TestUi::statsPanelResetCounters()
     QCOMPARE(session.rxBytes(), qint64(0));
     QCOMPARE(session.rxPackets(), qint64(0));
     QCOMPARE(session.errors(), qint64(0));
+}
+
+void TestUi::statsPanelDoesNotSpikeRateOnFirstRefresh()
+{
+    Session session;
+    auto *port = new FakePort;
+    session.setPort(port);
+    QVERIFY(session.connectPort());
+    port->feed(QByteArray("pre-existing traffic"));
+    QVERIFY(session.rxBytes() > 0);
+
+    StatsPanel panel(&session);
+    QString rateText;
+    for (auto *label : panel.findChildren<QLabel *>()) {
+        if (label->text().contains(QStringLiteral("/s /"))) {
+            rateText = label->text();
+            break;
+        }
+    }
+    QVERIFY2(!rateText.isEmpty(), "rate label not found");
+    QCOMPARE(rateText, QStringLiteral("0 B/s / 0 B/s"));
 }
 
 void TestUi::monitorFindForwardBackwardAndWrap()

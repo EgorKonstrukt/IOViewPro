@@ -55,6 +55,10 @@ StatsPanel::StatsPanel(Session *session, QWidget *parent)
     m_timer = new QTimer(this);
     m_timer->setInterval(500);
     connect(m_timer, &QTimer::timeout, this, &StatsPanel::refresh);
+    if (m_session) {
+        m_lastRx = m_session->rxBytes();
+        m_lastTx = m_session->txBytes();
+    }
     m_timer->start();
     refresh();
 }
