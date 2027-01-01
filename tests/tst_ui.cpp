@@ -2,14 +2,17 @@
 // IOViewPro — offscreen widget tests for the UI layer.
 #include "core/Session.h"
 #include "core/SettingsStore.h"
+#include "io/UsbInfoProvider.h"
 #include "ui/ConnectionPanel.h"
 #include "ui/ControllerPanel.h"
+#include "ui/CrcToolDialog.h"
 #include "ui/EspPanel.h"
 #include "ui/IconLoader.h"
 #include "ui/MainWindow.h"
 #include "ui/MonitorView.h"
 #include "ui/SendPanel.h"
 #include "ui/StatsPanel.h"
+#include "ui/UsbPanel.h"
 
 #include "FakePort.h"
 
@@ -20,8 +23,10 @@
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTextCursor>
+#include <QTreeWidget>
 #include <QSpinBox>
 #include <QDial>
 #include <QSignalSpy>
@@ -29,6 +34,7 @@
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
+#include <QVector>
 
 using namespace ioview;
 
@@ -95,6 +101,8 @@ private slots:
     void connectionPanelRoundTripAndConnectedState();
     void iconsLoadFromResources();
     void mainWindowStartupOptions();
+    void crcToolDialogComputesVectorsAndHandlesInvalidHex();
+    void usbPanelTreeColumnsAndRefresh();
 };
 
 void TestUi::monitorRendersAndFilters()
@@ -594,6 +602,99 @@ void TestUi::sendPanelHistoryNavigation()
     // Past the newest entry the in-progress draft is restored.
     QTest::keyClick(input, Qt::Key_Down);
     QCOMPARE(input->text(), QStringLiteral("draft"));
+}
+
+void TestUi::crcToolDialogComputesVectorsAndHandlesInvalidHex()
+{
+    CrcToolDialog dlg;
+
+    QComboBox *mode = nullptr;
+    for (auto *cb : dlg.findChildren<QComboBox *>()) {
+        if (cb->count() == 2 && cb->itemText(0) == QStringLiteral("ASCII")
+            && cb->itemText(1) == QStringLiteral("HEX")) {
+            mode = cb;
+            break;
+        }
+    }
+    QVERIFY(mode);
+    QLineEdit *input = lineEditByPlaceholder(&dlg, QStringLiteral("e.g. Hello"));
+    QVERIFY(input);
+    QVector<QLabel *> selectable;
+    for (auto *label : dlg.findChildren<QLabel *>()) {
+        if (label->textInteractionFlags() & Qt::TextSelectableByMouse)
+            selectable.append(label);
+    }
+    QCOMPARE(selectable.size(), 1);
+    QLabel *result = selectable.first();
+
+    mode->setCurrentIndex(0); // ASCII
+    input->setText(QStringLiteral("123456789"));
+    const QString out = result->text();
+    QVERIFY2(out.contains(QStringLiteral("CRC-8: 0xf4"), Qt::CaseInsensitive), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("Modbus: 0x4b37"), Qt::CaseInsensitive), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("CCITT: 0x29b1"), Qt::CaseInsensitive), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("CRC-32: 0xcbf43926"), Qt::CaseInsensitive), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("SUM8: 0xdd"), Qt::CaseInsensitive), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("SUM16: 0x01dd"), Qt::CaseInsensitive), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("HEX: 31 32 33 34 35 36 37 38 39"), Qt::CaseInsensitive),
+             qPrintable(out));
+
+    // Same bytes through HEX mode produce exactly the same formatted output.
+    const QString asciiResult = result->text();
+    mode->setCurrentIndex(1); // HEX
+    input->setText(QStringLiteral("31 32 33 34 35 36 37 38 39"));
+    QCOMPARE(result->text(), asciiResult);
+
+    // Invalid hex input shows the parse error instead of CRC rows.
+    input->setText(QStringLiteral("zz"));
+    QVERIFY(!result->text().isEmpty());
+    QVERIFY2(!result->text().contains(QStringLiteral("CRC-8"), Qt::CaseInsensitive),
+             qPrintable(result->text()));
+    QVERIFY2(!result->text().contains(QStringLiteral("0x")), qPrintable(result->text()));
+}
+
+void TestUi::usbPanelTreeColumnsAndRefresh()
+{
+    UsbPanel panel;
+    QTreeWidget *tree = panel.findChild<QTreeWidget *>(QStringLiteral("usbTree"));
+    QVERIFY(tree);
+    QCOMPARE(tree->columnCount(), 5);
+    const QStringList expectedHeaders = {
+        QStringLiteral("Device"), QStringLiteral("VID:PID"), QStringLiteral("Serial"),
+        QStringLiteral("Location"), QStringLiteral("Detail")};
+    for (int i = 0; i < expectedHeaders.size(); ++i)
+        QCOMPARE(tree->headerItem()->text(i), expectedHeaders.at(i));
+
+    QPushButton *refresh = buttonWithText(&panel, QStringLiteral("Refresh"));
+    QVERIFY(refresh);
+
+    const int devices = UsbInfoProvider::enumerate().size();
+    const int expected = (devices == 0) ? 1 : devices;
+    QCOMPARE(tree->topLevelItemCount(), expected);
+
+    const QRegularExpression vidPid(QStringLiteral("^[0-9A-F]{4}:[0-9A-F]{4}$"));
+    auto checkRows = [&](int count, bool expectPlaceholder) {
+        if (expectPlaceholder) {
+            QCOMPARE(count, 1);
+            QVERIFY2(tree->topLevelItem(0)->text(0).contains(QStringLiteral("no USB devices"), Qt::CaseInsensitive),
+                     qPrintable(tree->topLevelItem(0)->text(0)));
+            return;
+        }
+        for (int i = 0; i < count; ++i) {
+            QTreeWidgetItem *item = tree->topLevelItem(i);
+            QVERIFY(!item->text(0).isEmpty());
+            const QString vidpid = item->text(1);
+            QVERIFY2(vidPid.match(vidpid).hasMatch() || vidpid == QStringLiteral("—"),
+                     qPrintable(QStringLiteral("unexpected VID:PID cell: %1").arg(vidpid)));
+        }
+    };
+    checkRows(expected, devices == 0);
+
+    // Refresh rebuilds the tree; re-enumerate to tolerate hotplug during the run.
+    refresh->click();
+    const int after = UsbInfoProvider::enumerate().size();
+    QCOMPARE(tree->topLevelItemCount(), after == 0 ? 1 : after);
+    checkRows(after == 0 ? 1 : after, after == 0);
 }
 
 QTEST_MAIN(TestUi)
