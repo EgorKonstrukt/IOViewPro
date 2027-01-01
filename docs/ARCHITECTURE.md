@@ -105,6 +105,4 @@ Zadig step is ever required unless you opt into the raw transport.
 
 `QSettings("IOViewPro", "IOViewPro")` with versioned key prefix `v2/`: window
 geometry/state, last backend + per-transport settings, monitor toggles, macro
-table, controller widgets, MCP preferences. 1.x `v1/` keys are deliberately
-not migrated: while they exist the app opens with `v2/` defaults and shows a
-clean-slate dialog on every launch; confirming deletes the legacy keys.
+table, controller widgets, MCP preferences. Pre-2.0 `v1/` keys are ignored.

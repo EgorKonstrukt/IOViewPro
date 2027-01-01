@@ -15,23 +15,6 @@ SettingsStore::SettingsStore()
 {
 }
 
-bool SettingsStore::hasLegacyData()
-{
-    m_settings.sync(); // pick up keys written by the previous app version
-    // allKeys() (not childGroups()): group reporting differs between the
-    // registry and INI backends, key paths do not.
-    for (const QString &key : m_settings.allKeys())
-        if (key.startsWith(QStringLiteral("v1/")))
-            return true;
-    return false;
-}
-
-void SettingsStore::clearLegacyData()
-{
-    m_settings.remove(QStringLiteral("v1"));
-    m_settings.sync();
-}
-
 QByteArray SettingsStore::windowGeometry() const
 {
     return m_settings.value(QStringLiteral("v2/window/geometry")).toByteArray();

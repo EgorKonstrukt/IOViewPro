@@ -123,7 +123,7 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
 
 QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
 {
-    return {}; // macOS: system_profiler path planned; empty is honest for v1.
+    return {}; // macOS: system_profiler enumeration not implemented; an empty list is honest.
 }
 
 #endif

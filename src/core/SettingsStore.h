@@ -17,17 +17,10 @@ struct Macro {
     bool isHex = false;
 };
 
-/// Centralised persistence. Key layout is versioned ("v2/"); the 1.x layout
-/// ("v1/") is deliberately not migrated — see hasLegacyData().
+/// Centralised persistence. Key layout is versioned ("v2/").
 class SettingsStore {
 public:
     SettingsStore();
-
-    // -- legacy (1.x) data ---------------------------------------------------
-    /// True while pre-2.0 "v1/" keys still exist on disk.
-    bool hasLegacyData();
-    /// Delete every legacy "v1/" key (the clean-slate confirmation).
-    void clearLegacyData();
 
     // -- window -----------------------------------------------------------
     QByteArray windowGeometry() const;

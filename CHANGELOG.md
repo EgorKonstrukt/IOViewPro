@@ -3,6 +3,30 @@
 All notable changes to IOViewPro are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- `PRIVACY.md` privacy policy, linked from the README and used as the WinGet
+  `PrivacyUrl`.
+- Project development command `/dev` in `opencode.json`.
+
+### Changed
+- GitHub workflows hardened: explicit permissions, concurrency groups and
+  timeouts, version-aware Qt path handling, snap credential check via step
+  output, prerelease tags skip WinGet, deslop gate in Windows CI.
+- Build/run scripts fixed: Qt version sort, config-aware windeployqt, stale
+  rebuild and `BuildDir` forwarding in `run.ps1`, validated `build-linux.sh`
+  arguments, no stale 1.0.0 fallback in `package-inno.ps1`.
+
+### Fixed
+- Connect no longer proceeds with a stale previous transport when the
+  selected transport fails to build.
+
+### Removed
+- Pre-2.0 settings clean-slate prompt and its legacy `v1/` helpers
+  (`hasLegacyData`, `clearLegacyData`, `checkLegacySettings`); 1.x `v1/` keys
+  are simply ignored.
+
 ## [2.0.0] - 2026-12-15
 
 Major release: a full cleanup pass over the 1.x tree (now on current

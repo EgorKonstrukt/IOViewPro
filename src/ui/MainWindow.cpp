@@ -68,7 +68,6 @@ MainWindow::MainWindow(QWidget *parent)
     buildToolbar();
     buildStatusBar();
     restoreAll();
-    checkLegacySettings();
 }
 
 MainWindow::~MainWindow()
@@ -141,7 +140,7 @@ void MainWindow::applyStartupOptions(const QString &portName, int baud, bool con
 }
 
 
-void MainWindow::rebuildPortFromPanel()
+bool MainWindow::rebuildPortFromPanel()
 {
     AbstractPort *port = nullptr;
     switch (m_conn->currentType()) {
@@ -163,15 +162,17 @@ void MainWindow::rebuildPortFromPanel()
     }
     if (!port) {
         onStatusMessage(tr("Failed to create transport."));
-        return;
+        return false;
     }
     m_session->setPort(port);
     m_session->setAutoReconnect(m_conn->autoReconnect());
+    return true;
 }
 
 void MainWindow::onConnectRequested()
 {
-    rebuildPortFromPanel();
+    if (!rebuildPortFromPanel())
+        return;
     if (!m_session->connectPort()) {
         // Error text already published via statusMessage; reflect disconnected UI.
         onConnectionChanged(false);

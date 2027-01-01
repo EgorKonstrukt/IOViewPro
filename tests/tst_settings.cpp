@@ -31,7 +31,6 @@ private slots:
     void macrosTruncateToSlots();
     void viewModeClamped();
     void themeAndMcpDefaultsAndRoundTrip();
-    void legacyDataLifecycle();
     void usbRoundTripAndClamps();
 };
 
@@ -165,32 +164,6 @@ void TestSettings::themeAndMcpDefaultsAndRoundTrip()
     QCOMPARE(reloaded.hexBytesPerRow(), 16);
     reloaded.setMcpPort(0); // clamped back into the valid listen range
     QCOMPARE(reloaded.mcpPort(), quint16(1));
-}
-
-void TestSettings::legacyDataLifecycle()
-{
-    { // scoped: a live QSettings cache must not shadow the legacy write below
-        SettingsStore store;
-        QVERIFY(!store.hasLegacyData());
-    }
-
-    // Simulate a 1.x install: legacy "v1/" keys written by the old app.
-    {
-        QSettings legacy(QStringLiteral("IOViewPro"), QStringLiteral("IOViewPro"));
-        legacy.setValue(QStringLiteral("v1/serial/baudRate"), 9600);
-        legacy.sync();
-    }
-    SettingsStore afterUpgrade;
-    QVERIFY(afterUpgrade.hasLegacyData());
-    QCOMPARE(afterUpgrade.serial().baudRate, 115200); // v2 defaults, v1 ignored
-
-    afterUpgrade.clearLegacyData();
-    QVERIFY(!afterUpgrade.hasLegacyData());
-
-    // v2 round-trip is unaffected by the cleanup.
-    afterUpgrade.setMcpPort(7777);
-    SettingsStore reloaded;
-    QCOMPARE(reloaded.mcpPort(), quint16(7777));
 }
 
 void TestSettings::usbRoundTripAndClamps()
