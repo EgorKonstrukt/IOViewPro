@@ -21,7 +21,7 @@ void RateChart::setBuckets(QVector<RateBucket> buckets)
     update();
 }
 
-void RateChart::paintEvent(QPaintEvent *event)
+void RateChart::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.fillRect(rect(), palette().color(QPalette::Base));

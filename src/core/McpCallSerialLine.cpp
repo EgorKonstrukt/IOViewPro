@@ -77,18 +77,18 @@ QJsonObject McpServer::callSerialLineTool(const QString &name, const QJsonObject
         // Canonical esptool auto-reset sequences (blocking ~200 ms total,
         // like serial_send_break). Re-check openness between steps: the
         // cable may have been yanked mid-sequence.
-        bool ok = true;
-        auto step = [&serialPort, &ok](bool dtr) {
-            ok = serialPort->setDtr(dtr) && ok;
+        bool seqOk = true;
+        auto step = [&serialPort, &seqOk](bool dtr) {
+            seqOk = serialPort->setDtr(dtr) && seqOk;
         };
         if (boot) {
             step(false); // GPIO0 = HIGH (idle)
-            ok = serialPort->setRts(true) && ok; // EN = LOW (hold reset)
+            seqOk = serialPort->setRts(true) && seqOk; // EN = LOW (hold reset)
             QThread::msleep(100);
             if (!serialPort->isOpen())
                 return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
             step(true); // GPIO0 = LOW (sampled on reset release -> download)
-            ok = serialPort->setRts(false) && ok; // EN = HIGH (boot)
+            seqOk = serialPort->setRts(false) && seqOk; // EN = HIGH (boot)
             QThread::msleep(50);
             if (!serialPort->isOpen())
                 return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
@@ -98,13 +98,13 @@ QJsonObject McpServer::callSerialLineTool(const QString &name, const QJsonObject
             QThread::msleep(50);
             if (!serialPort->isOpen())
                 return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
-            ok = serialPort->setRts(true) && ok; // EN = LOW (hold reset)
+            seqOk = serialPort->setRts(true) && seqOk; // EN = LOW (hold reset)
             QThread::msleep(100);
             if (!serialPort->isOpen())
                 return fail(QStringLiteral("ESP32 sequence aborted: port closed."));
-            ok = serialPort->setRts(false) && ok; // EN = HIGH (run firmware)
+            seqOk = serialPort->setRts(false) && seqOk; // EN = HIGH (run firmware)
         }
-        if (!ok)
+        if (!seqOk)
             return fail(QStringLiteral("ESP32 sequence failed (driver refused)."));
         QJsonObject out;
         out.insert(QStringLiteral("mode"), boot ? QStringLiteral("boot") : QStringLiteral("run"));

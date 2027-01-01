@@ -136,11 +136,11 @@ QJsonObject McpServer::callDataTool(const QString &name, const QJsonObject &args
         if (pathA.isEmpty() || pathB.isEmpty())
             return fail(QStringLiteral("diff_captures requires pathA and pathB."));
         QVector<TrafficEntry> a, b;
-        QString error;
-        if (!readCaptureFile(pathA, &a, &error))
-            return fail(error);
-        if (!readCaptureFile(pathB, &b, &error))
-            return fail(error);
+        QString diffError;
+        if (!readCaptureFile(pathA, &a, &diffError))
+            return fail(diffError);
+        if (!readCaptureFile(pathB, &b, &diffError))
+            return fail(diffError);
         const CaptureDiff d = diffCaptures(a, b);
         QJsonObject out;
         out.insert(QStringLiteral("equal"), d.equal);
