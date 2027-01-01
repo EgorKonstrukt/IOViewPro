@@ -11,6 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Project development command `/dev` in `opencode.json`.
 
 ### Changed
+- `tools/build.bat` is now a thin wrapper over `tools/build-windows.ps1`
+  with no hardcoded MSVC/Qt paths of its own; `build-windows.ps1` clears
+  a stale CMake cache whose cached compiler is missing or from another VS
+  install.
 - GitHub workflows hardened: explicit permissions, concurrency groups and
   timeouts, version-aware Qt path handling, snap credential check via step
   output, prerelease tags skip WinGet, deslop gate in Windows CI.

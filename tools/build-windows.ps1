@@ -80,6 +80,33 @@ Write-Host "-- MSVC: $VsDevCmd"
 
 # --- configure -----------------------------------------------------------------
 New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
+# A CMake cache written by another machine/VS install can point at a compiler
+# that no longer exists or belongs to another VS; clear it so configure picks
+# the current toolchain.
+$cacheFile = Join-Path $BuildDir 'CMakeCache.txt'
+if (Test-Path -LiteralPath $cacheFile) {
+    $staleCompiler = $null
+    $vsRoot = Split-Path (Split-Path (Split-Path $VsDevCmd -Parent) -Parent) -Parent
+    foreach ($key in @('CMAKE_C_COMPILER', 'CMAKE_CXX_COMPILER')) {
+        $m = Select-String -LiteralPath $cacheFile -Pattern ('^' + $key + ':[^=]+=(.+)$') | Select-Object -First 1
+        if ($m) {
+            $compiler = $m.Matches[0].Groups[1].Value.Trim()
+            if ($compiler) {
+                $compilerNorm = $compiler.Replace('/', '\')
+                if (-not (Test-Path -LiteralPath $compiler) -or -not $compilerNorm.StartsWith($vsRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $staleCompiler = $compiler
+                    break
+                }
+            }
+        }
+    }
+    if ($staleCompiler) {
+        Write-Host "-- Stale CMake cache (compiler $staleCompiler does not match current VS); clearing ..."
+        $cmakeFiles = Join-Path $BuildDir 'CMakeFiles'
+        if (Test-Path -LiteralPath $cmakeFiles) { Remove-Item -LiteralPath $cmakeFiles -Recurse -Force }
+        Remove-Item -LiteralPath $cacheFile -Force
+    }
+}
 $cmakeArgs = @(
     '-S', ('"' + $RepoRoot + '"'),
     '-B', ('"' + $BuildDir + '"'),

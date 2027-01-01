@@ -93,10 +93,7 @@ powershell -ExecutionPolicy Bypass -File tools\run.ps1 -Config Release
 powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -Config Release
 ```
 
-**Alternative:** `tools\build.bat` — a simple batch script for Windows (MSVC + Qt 6.8).
-Adjust Qt/MSVC paths at the top if your installation differs. It mirrors the
-PowerShell script's steps (configure → build → test → install → windeployqt)
-with `%ERRORLEVEL%` checks instead of `$ErrorActionPreference`.
+**Alternative:** `tools\build.bat` is a thin wrapper around `tools\build-windows.ps1` (one build path; Qt/MSVC auto-detection and gates live in the PowerShell script; arguments are forwarded, e.g. `tools\build.bat -Config Debug -SkipTests`).
 
 See `docs/USER_GUIDE.md` and `docs/ARCHITECTURE.md` for details.
 
