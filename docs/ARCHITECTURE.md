@@ -83,10 +83,13 @@ unaffected).
 
 ## Adding a backend
 
-1. Subclass `AbstractPort`, implement `open/close/write/displayName/type/isOpen`.
-2. Register a factory in `PortFactory` (`createSerial` / `createTcpClient` /
-   `createTcpServer` / `createUdp`).
-3. Add a config page in `ConnectionPanel` and a stats line — nothing else changes.
+1. Subclass `AbstractPort` and implement `open/close/write/displayName/isOpen`
+   (the line-control methods have defaults that simply refuse on non-serial
+   transports).
+2. Add a `PortType` value and a factory in `PortFactory`.
+3. Add the `ConnectionPanel` page and type entry, plus the `SettingsStore`
+   persistence keys.
+4. Add a stats line if the transport needs one.
 
 Raw USB transfers live behind the same `AbstractPort` contract
 (`UsbRawBackend`, libusb; compiled only with `-DIOVIEW_ENABLE_LIBUSB=ON`).
@@ -105,4 +108,5 @@ Zadig step is ever required unless you opt into the raw transport.
 
 `QSettings("IOViewPro", "IOViewPro")` with versioned key prefix `v2/`: window
 geometry/state, last backend + per-transport settings, monitor toggles, macro
-table, controller widgets, MCP preferences. Pre-2.0 `v1/` keys are ignored.
+table, controller widgets, capture trigger rules, MCP preferences. Pre-2.0
+`v1/` keys are ignored.

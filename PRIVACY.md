@@ -28,10 +28,18 @@ machine is the traffic you configured.
 IOViewPro keeps its preferences locally in Qt's settings store (`QSettings`,
 which is the Windows registry on Windows and a configuration file under your
 home directory on Linux). The stored values are window geometry, connection
-settings for the ports and endpoints you used, your macro definitions, your
-custom controller widgets, and your MCP server preferences. They never leave
-your machine. Removing the application's settings (or uninstalling and
-clearing the settings data) deletes them.
+settings for the ports and endpoints you used, your auto-reconnect preference,
+view preferences (view mode, timestamps, line wrap, relative timestamps, hex
+bytes per row), your macro definitions, your custom controller widgets, capture
+trigger rules (pattern, options and output paths), and your MCP server
+preferences. They never leave your machine.
+
+## Uninstalling
+
+Uninstalling IOViewPro does not delete the stored preferences: on Windows they
+remain in the registry under `HKCU\Software\IOViewPro\IOViewPro`, and on Linux
+in the Qt configuration file in your home directory. You can remove them
+manually at any time (delete that registry key or config file).
 
 ## Files you create
 
@@ -48,22 +56,30 @@ uploads them anywhere.
 
 - **Serial/COM and USB devices** are accessed directly through your operating
   system; no network is involved.
-- **TCP client, TCP server, and UDP** open connections only to the addresses
-  and ports you enter in the connection panel. Whatever you send is sent to
-  that endpoint, and whatever arrives comes from it.
+- **Outbound modes (TCP client, UDP remote)** open connections only to the
+  addresses and ports you enter in the connection panel. Whatever you send is
+  sent to that endpoint, and whatever arrives comes from it.
+- **Listening modes (TCP server, UDP listen)** bind the port you choose and
+  accept inbound connections or datagrams from any peer that can reach your
+  machine on that port, so only use them on networks you trust.
 - **MCP server (optional, off by default)** — the HTTP endpoint binds to
   `127.0.0.1` only, so it is reachable from your own machine and not from the
   network. The stdio mode (`--mcp-stdio`) talks to the parent process over
-  standard input/output. If you enable MCP, the client you point at it decides
-  what it reads from IOViewPro; IOViewPro itself does not forward anything
-  anywhere else.
+  standard input/output. Once you enable the MCP server, IOViewPro remembers
+  that choice and restarts the localhost listener on later launches until you
+  turn it off. If you enable MCP, the client you point at it decides what it
+  reads from IOViewPro; IOViewPro itself does not forward anything anywhere
+  else.
 
 ## Third-party components
 
 IOViewPro is built with Qt and bundles the qlementine-icons artwork
-(MIT-licensed). Neither collects data. The packaged distributions (installers,
-Snap, Flatpak, AppImage, `.deb`, portable archives) contain only the
-application and its Qt runtime libraries.
+(MIT-licensed) and the vendored Lua 5.5 (MIT, statically linked). None of them
+collect data. The packaged distributions (installers, Snap, Flatpak, AppImage,
+`.deb`, portable archives) contain the application (including its embedded Lua
+runtime), the Qt runtime libraries, the supporting system libraries each
+packager bundles (or the KDE runtime for the Flatpak), and the MSVC runtime in
+the Windows installer.
 
 ## Changes to this policy
 

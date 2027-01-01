@@ -96,13 +96,13 @@ jobs:
           cache: true
       - name: Build and test
         run: |
-          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          QT_PREFIX="${QT_ROOT_DIR:?QT_ROOT_DIR must be set by install-qt-action}"
           cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-release --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
       - name: Package tarball, deb and AppImage
         run: |
-          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          QT_PREFIX="${QT_ROOT_DIR:?QT_ROOT_DIR must be set by install-qt-action}"
           VER="${{ inputs.tag || github.ref_name }}"; VER="${VER#v}"
           bash tools/package-linux.sh --qt "$QT_PREFIX" --build build/linux-release \
             --version "$VER" --out dist-linux --all
@@ -137,13 +137,13 @@ jobs:
           cache: true
       - name: Build and test
         run: |
-          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          QT_PREFIX="${QT_ROOT_DIR:?QT_ROOT_DIR must be set by install-qt-action}"
           cmake -S . -B build/linux-arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-arm64 --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-arm64 --output-on-failure
       - name: Package tarball and deb (experimental)
         run: |
-          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          QT_PREFIX="${QT_ROOT_DIR:?QT_ROOT_DIR must be set by install-qt-action}"
           VER="${{ inputs.tag || github.ref_name }}"; VER="${VER#v}"
           bash tools/package-linux.sh --qt "$QT_PREFIX" --build build/linux-arm64 \
             --version "$VER" --out dist-linux-arm64 --arch arm64 --tarball --deb
@@ -206,8 +206,11 @@ jobs:
           name: linux-snap
           path: ${{ steps.snap-build.outputs.snap }}
           if-no-files-found: error
+      # Best effort: a Store outage must not block the GitHub Release (the
+      # .snap artifact is already uploaded above).
       - name: Publish to Snap Store (when credentials are configured)
-        if: steps.snap-creds.outputs.configured == 'true'
+        if: steps.snap-creds.outputs.configured == 'true' && !contains(github.ref_name, '-')
+        continue-on-error: true
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         uses: snapcore/action-publish@v1
@@ -215,8 +218,8 @@ jobs:
           snap: ${{ steps.snap-build.outputs.snap }}
           release: stable
       - name: Note
-        if: steps.snap-creds.outputs.configured != 'true'
-        run: echo "::warning::SNAPCRAFT_STORE_CREDENTIALS secret not set — snap built and attached to the release, but not published to the Store. See docs/PUBLISHING.md"
+        if: steps.snap-creds.outputs.configured != 'true' || contains(github.ref_name, '-')
+        run: echo "::warning::Snap was built but not published to the Store (missing credentials or prerelease tag). See docs/PUBLISHING.md"
 
   release:
     name: Publish GitHub Release

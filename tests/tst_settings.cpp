@@ -30,7 +30,7 @@ private slots:
     void macrosRoundTrip();
     void macrosTruncateToSlots();
     void viewModeClamped();
-    void themeAndMcpDefaultsAndRoundTrip();
+    void mcpAndViewDefaultsAndRoundTrip();
     void usbRoundTripAndClamps();
 };
 
@@ -142,7 +142,7 @@ void TestSettings::viewModeClamped()
     QCOMPARE(store.viewMode(), 0);
 }
 
-void TestSettings::themeAndMcpDefaultsAndRoundTrip()
+void TestSettings::mcpAndViewDefaultsAndRoundTrip()
 {
     {
         SettingsStore store;

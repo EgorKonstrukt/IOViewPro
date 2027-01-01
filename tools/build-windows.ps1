@@ -45,7 +45,6 @@ if ([string]::IsNullOrWhiteSpace($QtPrefix)) {
         } | Sort-Object Version -Descending)
     $candidates = @($qtDirs | ForEach-Object {
             $p = Join-Path $_.Root 'msvc2022_64'
-            if (Test-Path (Join-Path $p 'bin\qmake.exe')) { return $p }
             if (Test-Path (Join-Path $p 'bin\windeployqt.exe')) { return $p }
         } | Where-Object { $_ })
     if ($candidates.Count -eq 0) {

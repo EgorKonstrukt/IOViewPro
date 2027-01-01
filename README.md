@@ -85,11 +85,11 @@ powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release
 
 # 3. Run (IMPORTANT: use the deploy copy — it ships the Qt DLLs)
 powershell -ExecutionPolicy Bypass -File tools\run.ps1 -Config Release
-# ...which starts build\windows-Release\deploy\IOViewPro.exe
+# ...which starts build\windows-release\deploy\IOViewPro.exe
 # Do NOT run build\windows-release\IOViewPro.exe directly:
 # it fails with "Qt6Network.dll was not found".
 
-# 4. Installer (needs Inno Setup 7)
+# 4. Installer (needs Inno Setup 6.3+)
 powershell -ExecutionPolicy Bypass -File tools\package-inno.ps1 -Config Release
 ```
 
@@ -100,7 +100,8 @@ with `%ERRORLEVEL%` checks instead of `$ErrorActionPreference`.
 
 See `docs/USER_GUIDE.md` and `docs/ARCHITECTURE.md` for details.
 
-Supported platforms are **Windows 10+ (x64)** and **Linux (x64)**; releases
+Supported platforms are **Windows 10+ (x64)** and **Linux (x64)** (Linux ARM64
+portable is experimental); releases
 are produced by `.github/workflows/release.yml` on `v*` tags.
 
 ### Linux
@@ -108,7 +109,7 @@ are produced by `.github/workflows/release.yml` on `v*` tags.
 ```bash
 ./tools/fetch-icons.sh
 ./tools/build-linux.sh --config Release
-./build/linux-release/IOViewPro
+./build/linux-release/deploy/bin/IOViewPro
 ```
 
 Requirements: CMake ≥ 3.21, Qt 6.4+ (`base + widgets + network + svg + test`),
@@ -124,7 +125,7 @@ src/io/                   AbstractPort + Serial/TCP/UDP backends, enumerators
 src/utils/                HexCodec, TextCodec, CRC
 src/ui/                   MainWindow + panels (all Qt Widgets)
 assets/                   icons.qrc, app icon, .rc version stamp
-installer/IOViewPro.iss   Inno Setup 7 script (x64, per-user + per-machine)
+installer/IOViewPro.iss   Inno Setup 6.3+ script (x64, per-user + per-machine)
 tools/                    build-windows.ps1, build-linux.sh, build.bat, run.ps1, fetch-icons.*, package-inno.ps1, package-linux.sh, deslop-check.ps1
 tests/                    QtTest suites (14 base + opt-in hardware; tst_UsbRaw with libusb): codecs, CRC, buffer, session, settings, network, MCP, UI, chips
 docs/                     ARCHITECTURE.md, USER_GUIDE.md, PUBLISHING.md, DESLOP.md

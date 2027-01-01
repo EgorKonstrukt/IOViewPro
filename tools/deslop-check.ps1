@@ -1,3 +1,4 @@
+#Requires -Version 5.1
 <#
 .SYNOPSIS
   Deslop mechanical audit for IOViewPro (docs/DESLOP.md S3 Phase 6, S6.1).
@@ -59,7 +60,8 @@ $blocks.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } | Sort-Object { 
 }
 
 Write-Host "== TODO/FIXME in src+tests =="
-$todos = Select-String -Path "$root\src\*\*.*", "$root\tests\*" -Pattern '\bTODO\b|\bFIXME\b' -ErrorAction SilentlyContinue
+$todos = Get-ChildItem -Path "$root\src", "$root\tests" -Recurse -File -Include *.cpp, *.h -ErrorAction SilentlyContinue |
+    Select-String -Pattern '\bTODO\b|\bFIXME\b'
 foreach ($t in $todos) { Write-Host ("  {0}:{1}: {2}" -f $t.Path.Substring($root.Length + 1), $t.LineNumber, $t.Line.Trim()) }
 if ($todos) { $fail = $true }
 

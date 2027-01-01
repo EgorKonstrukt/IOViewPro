@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check shell script syntax
         run: |
-          bash -n tools/*.sh
+          for f in tools/*.sh; do bash -n "$f" || exit 1; done
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -33,16 +33,16 @@ jobs:
           cache: true
       - name: Fetch qlementine icons (best effort)
         continue-on-error: true
-        run: ./tools/fetch-icons.sh
+        run: bash tools/fetch-icons.sh
       - name: Build + test
         run: |
-          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          QT_PREFIX="${QT_ROOT_DIR:?QT_ROOT_DIR must be set by install-qt-action}"
           cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-release --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
       - name: Build + test (libusb raw USB backend)
         run: |
-          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
+          QT_PREFIX="${QT_ROOT_DIR:?QT_ROOT_DIR must be set by install-qt-action}"
           cmake -S . -B build/linux-libusb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" -DIOVIEW_ENABLE_LIBUSB=ON
           cmake --build build/linux-libusb --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-libusb --output-on-failure

@@ -17,10 +17,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Build/run scripts fixed: Qt version sort, config-aware windeployqt, stale
   rebuild and `BuildDir` forwarding in `run.ps1`, validated `build-linux.sh`
   arguments, no stale 1.0.0 fallback in `package-inno.ps1`.
+- Snap publishing skips prerelease tags; prerelease installer builds pass a
+  numeric `VersionInfoVersion`; CI syntax-checks every shell script and checks
+  `QT_ROOT_DIR` explicitly.
 
 ### Fixed
 - Connect no longer proceeds with a stale previous transport when the
   selected transport fails to build.
+- USB hardware ID now stores the first hardware-ID segment instead of the
+  concatenated multi-string.
 
 ### Removed
 - Pre-2.0 settings clean-slate prompt and its legacy `v1/` helpers
@@ -102,7 +107,7 @@ offers a clean-slate dialog and deletes the old `v1/` keys on confirmation.
 - Minimum Qt version lowered 6.5 → 6.4 (verified: full build + 11/11 tests
   on Ubuntu 24.04's Qt 6.4.2), matching distro packages.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-11
 
 ### Fixed
 - Build: missing brace in the SetupAPI enumeration loop broke compilation of

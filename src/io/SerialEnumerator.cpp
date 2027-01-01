@@ -120,16 +120,18 @@ QVector<SerialPortInfo> SerialEnumerator::availablePorts()
                                                   reinterpret_cast<BYTE *>(hwId), sizeof(hwId), nullptr)) {
                 // SPDRP_HARDWAREID is a null-separated multi-string list; fromWCharArray
                 // stops at the first null, dropping later VID_/PID_ segments. Walk all
-                // segments, concatenate with '&' so parseVidPid sees the whole list.
+                // segments: the first is kept as hwIdFirst (hardwareId), the full list
+                // is concatenated with '&' so parseVidPid sees every segment.
                 const wchar_t *p = hwId;
                 while (*p) {
                     const QString seg = QString::fromWCharArray(p);
                     p += seg.size() + 1; // step past this segment's null terminator
+                    if (hwIdFirst.isEmpty())
+                        hwIdFirst = seg;
                     if (!hwIdStr.isEmpty())
                         hwIdStr += QChar(u'&');
                     hwIdStr += seg;
                 }
-                hwIdFirst = hwIdStr.section(QChar(u'&'), 0); // hardwareId keeps first segment
                 for (auto &info : out) {
                     if (info.portName.compare(com, Qt::CaseInsensitive) == 0) {
                         info.description = cleanDesc;

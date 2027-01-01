@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Build the IOViewPro Setup with Inno Setup 7 (ISCC.exe).
+  Build the IOViewPro Setup with Inno Setup 6.3+ (7 supported) (ISCC.exe).
 
 .DESCRIPTION
   Expects a windeployqt-processed folder (see tools/build-windows.ps1 output).
@@ -41,11 +41,17 @@ New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $cmakeLists = Get-Content (Join-Path $RepoRoot 'CMakeLists.txt') -Raw
-    $m = [regex]::Match($cmakeLists, 'VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)')
+    $m = [regex]::Match($cmakeLists, 'project\s*\([^)]*\bVERSION\s+([0-9]+\.[0-9]+\.[0-9]+)')
     if (-not $m.Success) {
         throw 'No VERSION x.y.z found in CMakeLists.txt. Pass -Version explicitly.'
     }
     $Version = $m.Groups[1].Value
+}
+# Windows version resources need numeric-only fields; prerelease tags carry a
+# suffix (2.0.0-rc.1) that belongs in AppVersion only.
+$numericVersion = ($Version -split '-', 2)[0]
+if ($numericVersion -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') {
+    throw "Version '$Version' does not yield a numeric x.y.z(.w) version."
 }
 
 $ISCC = $IsccPath
@@ -53,8 +59,7 @@ if ([string]::IsNullOrWhiteSpace($ISCC)) {
     $candidates = @(
         'C:\Program Files\Inno Setup 7\ISCC.exe',
         'C:\Program Files\Inno Setup 6\ISCC.exe',
-        'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
-        'C:\Program Files (x86)\Inno Setup 5\ISCC.exe'
+        'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
     )
     $ISCC = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 }
@@ -64,7 +69,7 @@ if ([string]::IsNullOrWhiteSpace($ISCC) -or -not (Test-Path -LiteralPath $ISCC))
 $iss = Join-Path $RepoRoot 'installer\IOViewPro.iss'
 
 Write-Host "-- ISCC $Version (source: $SourceDir)"
-& $ISCC "/DAppVersion=$Version" "/DSourceDir=$SourceDir" "/DOutputDir=$OutputDir" $iss
+& $ISCC "/DAppVersion=$Version" "/DAppVersionNumeric=$numericVersion" "/DSourceDir=$SourceDir" "/DOutputDir=$OutputDir" $iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)." }
 Write-Host ''
 Write-Host ("OK  setup: {0}" -f (Join-Path $OutputDir "IOViewPro-Setup-$Version-x64.exe"))

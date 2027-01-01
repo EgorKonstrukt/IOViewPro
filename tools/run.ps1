@@ -33,7 +33,7 @@ if ($needsBuild) {
 } else {
     $exeTime = (Get-Item -LiteralPath $Exe).LastWriteTime
     $inputs = @()
-    foreach ($rel in @('src', 'tests', 'assets')) {
+    foreach ($rel in @('src', 'tests', 'assets', 'third_party\lua')) {
         $dir = Join-Path $RepoRoot $rel
         if (Test-Path -LiteralPath $dir) {
             $inputs += @(Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue)

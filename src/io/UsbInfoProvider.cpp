@@ -50,18 +50,22 @@ QVector<UsbDeviceInfo> UsbInfoProvider::enumerate()
         if (SetupDiGetDeviceRegistryPropertyW(devs, &devInfo, SPDRP_HARDWAREID, nullptr,
                                               reinterpret_cast<BYTE *>(buf), sizeof(buf), nullptr)) {
             // SPDRP_HARDWAREID is a null-separated multi-string list; fromWCharArray
-            // stops at the first null. Walk all segments, concatenate with '&' so the
-            // regex sees the whole list.
+            // stops at the first null. Walk all segments: the first segment is kept
+            // for hardwareId, while the full list is concatenated with '&' so the
+            // VID/PID regex sees every segment.
             QString hwAll;
+            QString hwFirst;
             const wchar_t *p = buf;
             while (*p) {
                 const QString seg = QString::fromWCharArray(p);
                 p += seg.size() + 1; // step past this segment's null terminator
+                if (hwFirst.isEmpty())
+                    hwFirst = seg;
                 if (!hwAll.isEmpty())
                     hwAll += QChar(u'&');
                 hwAll += seg;
             }
-            info.hardwareId = hwAll.section(QChar(u'&'), 0); // keep first segment
+            info.hardwareId = hwFirst;
             static const QRegularExpression re(QStringLiteral("VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})"));
             const auto m = re.match(hwAll);
             if (m.hasMatch()) {

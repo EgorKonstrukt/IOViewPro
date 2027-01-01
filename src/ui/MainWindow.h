@@ -21,7 +21,6 @@ class ProgrammerPanel;
 class McpServer;
 class MonitorView;
 class SendPanel;
-class SerialPortBackend;
 class Session;
 class SettingsStore;
 class StatsPanel;
@@ -31,8 +30,8 @@ class UsbPanel;
 ///
 /// Owns the Session and all docks, wires panel signals to session slots,
 /// persists geometry/settings/macros on close. Transport specifics stay
-/// behind AbstractPort, except the serial-only line controls
-/// (DTR/RTS/BREAK/modem lines), which cast to SerialPortBackend explicitly.
+/// behind AbstractPort; the serial line controls (DTR/RTS/BREAK/modem lines)
+/// are part of AbstractPort and are not cast to SerialPortBackend.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:

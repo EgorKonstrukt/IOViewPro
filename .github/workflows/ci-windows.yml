@@ -28,7 +28,10 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
       - name: Build + test + deploy
         shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release -QtPrefix "$env:QT_ROOT_DIR"
+        run: |
+          $qtPrefix = $env:QT_ROOT_DIR
+          if (-not $qtPrefix) { throw 'QT_ROOT_DIR is not set by install-qt-action' }
+          powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release -QtPrefix $qtPrefix
       - name: Deslop gate
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tools\deslop-check.ps1

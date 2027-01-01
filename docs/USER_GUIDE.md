@@ -118,8 +118,9 @@ and `controller_invoke` (by id or case-insensitive name).
 
 The **USB** dock lists VID/PID, serial, manufacturer and product without drivers.
 Use it to confirm the board enumerates before chasing firmware bugs. The
-inspector is read-only — raw endpoint transfers are not part of this build,
-so no WinUSB/Zadig driver step is ever needed.
+inspector is read-only in the default build; raw endpoint transfers require a
+`-DIOVIEW_ENABLE_LIBUSB=ON` build (see README), so no WinUSB/Zadig driver step
+is needed otherwise.
 
 ## 6. Logging and export
 

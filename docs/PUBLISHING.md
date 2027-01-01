@@ -34,8 +34,11 @@ run on any modern x86_64 distro without distro Qt packages.
    publishes to the Snap Store when credentials exist. The Flatpak job
    pins the manifest to the tag/commit automatically for the bundle.
 
-Prerelease tags (`vX.Y.Z-rc.N`) produce a prerelease GitHub Release and
-skip store submissions; `workflow_dispatch` builds artifacts only.
+Prerelease tags (`vX.Y.Z-rc.N`) produce a prerelease GitHub Release and skip
+WinGet and Snap Store submissions (the Windows installer keeps a numeric
+version info (`VersionInfoVersion`), so its `.exe` stays valid);
+`workflow_dispatch` builds artifacts only. Snap Store publishing is guarded
+by both the credentials secret and a non-prerelease tag.
 
 ## One-time setup: WinGet
 

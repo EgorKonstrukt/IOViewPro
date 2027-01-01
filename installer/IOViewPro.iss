@@ -1,9 +1,12 @@
-; IOViewPro — Inno Setup 7 script (x64, per-user/per-machine aware).
+; IOViewPro — Inno Setup 6.3+ script (x64, per-user/per-machine aware).
 ; Build the app first: tools\build-windows.ps1, then tools\package-inno.ps1.
-; Variables injected by package-inno.ps1: AppVersion, SourceDir, OutputDir.
+; Variables injected by package-inno.ps1: AppVersion, AppVersionNumeric, SourceDir, OutputDir.
 
 #ifndef AppVersion
   #define AppVersion "2.0.0"
+#endif
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric "2.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\\build\\windows-release\\deploy"
@@ -38,7 +41,7 @@ WizardStyle=modern
 SetupIconFile=..\assets\win32\app.ico
 LicenseFile=..\LICENSE
 UninstallDisplayName={#AppName} {#AppVersion}
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppVersionNumeric}
 MinVersion=10.0
 
 [Languages]
