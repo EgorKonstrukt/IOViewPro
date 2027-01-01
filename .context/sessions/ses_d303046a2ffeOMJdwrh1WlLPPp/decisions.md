@@ -10,3 +10,4 @@
 - 2027-01-01: Legacy code = pre-2.0 `v1/` settings clean-slate lifecycle (hasLegacyData/clearLegacyData/checkLegacySettings + test + docs) and legacy stopBits-3 comment; remove per user instruction.
 - 2027-01-01: Branch topology: origin/master=346d45e is ancestor of HEAD c2bbe4a; local master/deslop=948662d has 8 superseded deslop commits; plan to fast-forward origin/master to final HEAD then delete non-master branches.
 - 2027-01-01: `gh` token scopes lack `workflow`; push of workflow-file edits may be rejected — verify at push time.
+- 2027-01-01: Task complete — masters pushed (d9e384d, 09e9d59), branches/worktrees cleaned, winget PR updated (fork 0a0ef98); re-review APPROVE; comprehension DEEP PASS (8/8).
