@@ -65,8 +65,10 @@ qint64 TcpServerBackend::write(const QByteArray &data)
             dead->deleteLater();
         }
     }
-    if (m_clients.isEmpty())
+    if (m_clients.isEmpty()) {
+        emit errorOccurred(tr("No clients connected."));
         return -1;
+    }
     qint64 total = 0;
     for (QTcpSocket *c : m_clients) {
         const qint64 n = c->write(data);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // IOViewPro — loopback integration tests for the QtNetwork backends.
+#include "core/Session.h"
 #include "io/TcpClientBackend.h"
 #include "io/TcpServerBackend.h"
 #include "io/UdpBackend.h"
@@ -41,6 +42,7 @@ private slots:
     void udpEmptyRemoteHostFails();
     void udpHostnameOpensAfterResolution();
     void udpCloseDuringLookupCancels();
+    void tcpServerWriteWithoutClientsReportsError();
 };
 
 void TestNetwork::udpRoundTrip_data()
@@ -243,6 +245,29 @@ void TestNetwork::udpCloseDuringLookupCancels()
     QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 3000);
     QVERIFY(b.isOpen());
     b.close();
+}
+
+void TestNetwork::tcpServerWriteWithoutClientsReportsError()
+{
+    const quint16 port = freeTcpPort();
+    QVERIFY(port != 0);
+    TcpServerSettings ts;
+    ts.listenPort = port;
+    ts.maxClients = 2;
+    Session session;
+    auto *server = new TcpServerBackend(ts);
+    session.setPort(server);
+    QVector<QString> statuses;
+    connect(&session, &Session::statusMessage, this,
+            [&statuses](const QString &message) { statuses.push_back(message); });
+    QVERIFY(session.connectPort());
+    QVERIFY(session.isOpen());
+    QVERIFY(!session.send(QByteArray("x")));
+    QCOMPARE(session.errors(), qint64(1));
+    QCOMPARE(session.txBytes(), qint64(0));
+    QVERIFY(!statuses.isEmpty());
+    QVERIFY(statuses.last().contains(QStringLiteral("No clients"), Qt::CaseInsensitive));
+    session.disconnectPort();
 }
 
 QTEST_MAIN(TestNetwork)

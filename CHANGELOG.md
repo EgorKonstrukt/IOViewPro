@@ -22,6 +22,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `QT_ROOT_DIR` explicitly.
 
 ### Fixed
+- TCP server sends with no connected clients now report `No clients connected.`
+  instead of failing silently.
 - A failed write that the backend reports synchronously via `errorOccurred()`
   is counted once, not twice (`Session::send`).
 - UDP now emits `opened()` only after the remote host name resolves and fails
