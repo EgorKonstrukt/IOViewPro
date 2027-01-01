@@ -1,0 +1,9 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "command": {
+    "dev": {
+      "description": "Run the IOViewPro development loop: baseline gates, root-cause fix with tests, gates again, one commit, push.",
+      "template": "Run the IOViewPro development loop.\n\nTask: $ARGUMENTS\nIf the task above is empty, pick the next highest-value defect or improvement in the repository (read the plan board, open issues, docs, and code) and state what you picked and why before touching anything.\n\nStart by reading AGENTS.md, docs/ARCHITECTURE.md, and docs/DESLOP.md so the boundaries, laws, and gates are in hand.\n\n1. Baseline gates (record the exact results before editing):\n   - powershell -ExecutionPolicy Bypass -File tools\\build-windows.ps1 -Config Release   (or tools\\build.bat)\n   - put C:\\Qt\\6.8.0\\msvc2022_64\\bin on PATH, then: ctest --test-dir build/windows-release --output-on-failure\n   - powershell -File tools\\deslop-check.ps1\n   - git status --short\n2. Implement the real fix for the root cause — no workarounds, no scope drift. Behavior at boundaries is locked by tests first: write the failing test, see it fail for the right reason, then make it pass.\n3. Re-run the same gates until they are green.\n4. One logical change per commit. Explain inside the commit message why the change is needed. Do not mix unrelated edits.\n5. Push to origin master.\n6. Keep iterating: pick the next task and go back to step 1 until the work is complete."
+    }
+  }
+}
