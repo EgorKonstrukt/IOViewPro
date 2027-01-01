@@ -187,16 +187,22 @@ bool SerialPortBackend::sendBreak(int ms)
         if (m_fd < 0)
             return false;
         fd = m_fd;
+        if (ioctl(fd, TIOCSBRK, 0) != 0)
+            return false;
     }
-    if (ioctl(fd, TIOCSBRK, 0) != 0)
-        return false;
     QThread::msleep(static_cast<unsigned long>(clamped));
     // close() may have closed the fd while we slept; re-check under the mutex
     // that guards m_fd (mirrors the Windows path).
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_fd != fd)
-        return false;
-    return ioctl(fd, TIOCCBRK, 0) == 0;
+    bool cleared = false;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_fd != fd)
+            return false;
+        cleared = ioctl(fd, TIOCCBRK, 0) == 0;
+    }
+    if (!cleared)
+        fail(QCoreApplication::translate("Serial", "Failed to clear BREAK."));
+    return cleared;
 #else
     Q_UNUSED(ms);
     std::lock_guard<std::mutex> lock(m_mutex);

@@ -30,6 +30,18 @@ public:
     qint64 write(const QByteArray &) override { return -1; }
 };
 
+/// Backend that reports a partial write together with a synchronous error.
+class PartialErrorFakePort : public FakePort {
+public:
+    qint64 write(const QByteArray &) override
+    {
+        if (!m_open)
+            return -1;
+        emit errorOccurred(QStringLiteral("partial write failed"));
+        return 2;
+    }
+};
+
 } // namespace
 
 class TestSession : public QObject {
@@ -45,6 +57,7 @@ private slots:
     void saveCaptureFormats();
     void failedWriteCountsOneError();
     void silentWriteFailureCountsOnce();
+    void partialWriteWithErrorRecordsSentPrefix();
 };
 
 void TestSession::batchesReceivedBytes()
@@ -213,6 +226,25 @@ void TestSession::silentWriteFailureCountsOnce()
     QVERIFY(session.connectPort());
     QVERIFY(!session.send(QByteArray("x")));
     QCOMPARE(session.errors(), qint64(1));
+}
+
+void TestSession::partialWriteWithErrorRecordsSentPrefix()
+{
+    Session session;
+    session.setPort(new PartialErrorFakePort);
+    QVector<QString> statuses;
+    connect(&session, &Session::statusMessage, this,
+            [&statuses](const QString &message) { statuses.push_back(message); });
+    QVERIFY(session.connectPort());
+    QVERIFY(session.send(QByteArray("abcd")));
+    QCOMPARE(session.errors(), qint64(1));
+    QCOMPARE(session.txBytes(), qint64(2));
+    QCOMPARE(session.txPackets(), qint64(1));
+    const auto snap = session.buffer().snapshotFrom(0);
+    QCOMPARE(snap.entries.size(), 1);
+    QCOMPARE(snap.entries.first().direction, Direction::Tx);
+    QCOMPARE(snap.entries.first().payload, QByteArray("ab"));
+    QVERIFY(statuses.contains(QStringLiteral("partial write failed")));
 }
 
 QTEST_MAIN(TestSession)

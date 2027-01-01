@@ -132,7 +132,10 @@ void SerialPortBackend::close()
 
 qint64 SerialPortBackend::write(const QByteArray &data)
 {
-    qint64 written = -1;
+    qint64 total = 0;
+    bool failed = false;
+    bool timedOut = false;
+    DWORD lastError = 0;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_handle == INVALID_HANDLE_VALUE || !m_open.load())
@@ -141,28 +144,31 @@ qint64 SerialPortBackend::write(const QByteArray &data)
         // write timeout expires at low baud rates. Loop until everything is
         // out (or no progress is possible) instead of silently dropping the
         // tail; report after the lock is released.
-        qint64 total = 0;
-        bool failed = false;
         while (total < data.size()) {
             DWORD n = 0;
             if (!WriteFile(m_handle, data.constData() + total, static_cast<DWORD>(data.size() - total), &n, nullptr)) {
                 failed = true;
+                lastError = GetLastError();
                 break;
             }
             if (n == 0) {
-                failed = total == 0;
+                failed = true;
+                timedOut = true;
                 break;
             }
             total += n;
         }
-        written = (failed && total == 0) ? -1 : total;
     }
-    if (written < 0) {
-        fail(QCoreApplication::translate("Serial", "Write failed (device unplugged?)."));
-        return -1;
+    if (failed) {
+        if (timedOut)
+            fail(QCoreApplication::translate("Serial", "Write timed out (flow control stalled?)."));
+        else
+            fail(QCoreApplication::translate("Serial", "Write failed (Win32 error %1).").arg(lastError));
+        if (total == 0)
+            return -1;
     }
-    emit bytesWritten(written);
-    return written;
+    emit bytesWritten(total);
+    return total;
 }
 
 bool SerialPortBackend::setDtr(bool on)
@@ -196,10 +202,16 @@ bool SerialPortBackend::sendBreak(int ms)
     // close() may have closed the handle while we slept. Re-check under the
     // mutex that guards m_handle: if it still matches, ClearCommBreak runs
     // before close() can invalidate/CloseHandle it.
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_handle != h)
-        return false;
-    return ClearCommBreak(h) != 0;
+    bool cleared = false;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_handle != h)
+            return false;
+        cleared = ClearCommBreak(h) != 0;
+    }
+    if (!cleared)
+        fail(QCoreApplication::translate("Serial", "Failed to clear BREAK."));
+    return cleared;
 }
 
 AbstractPort::ModemLines SerialPortBackend::modemLines() const

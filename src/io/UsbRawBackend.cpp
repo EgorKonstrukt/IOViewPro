@@ -227,9 +227,10 @@ qint64 UsbRawBackend::write(const QByteArray &data)
         }
         written = total;
     }
-    if (written == 0 && !error.isEmpty()) {
+    if (!error.isEmpty()) {
         fail(QCoreApplication::translate("UsbRaw", "Write failed: %1.").arg(error));
-        return -1;
+        if (written == 0)
+            return -1;
     }
     emit bytesWritten(written);
     return written;

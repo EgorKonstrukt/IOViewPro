@@ -54,6 +54,9 @@ public slots:
     /// Queue bytes for transmission. Returns bytes accepted, -1 on failure.
     /// Backends that emit errorOccurred() for a failed write MUST emit it
     /// synchronously before returning so Session can count the failure once.
+    /// A positive return may accompany a synchronous errorOccurred() when only
+    /// part of the buffer was accepted. A 0 return means no bytes were accepted
+    /// and no error was reported.
     virtual qint64 write(const QByteArray &data) = 0;
 
 signals:
