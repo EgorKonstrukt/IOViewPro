@@ -9,6 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `PRIVACY.md` privacy policy, linked from the README and used as the WinGet
   `PrivacyUrl`.
 - Project development command `/dev` in `opencode.json`.
+- ESP8266 hardware test firmware and helpers in `tools/esp8266_test_firmware/`:
+  Arduino sketch (heartbeat, ASCII command protocol, CRC-16/MODBUS binary
+  frames), `flash.ps1` build/flash helper and `hw_check.lua` IOViewPro Lua
+  verification script.
 
 ### Changed
 - `tools/build.bat` is now a thin wrapper over `tools/build-windows.ps1`
