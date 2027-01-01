@@ -4,6 +4,7 @@
 #include "io/SerialBaud.h"
 
 #include <QCoreApplication>
+#include <QThread>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -143,9 +144,10 @@ qint64 SerialPortBackend::write(const QByteArray &data)
         }
         written = total;
     }
-    if (written == 0 && !error.isEmpty()) {
+    if (!error.isEmpty()) {
         fail(QCoreApplication::translate("Serial", "Write failed: %1.").arg(error));
-        return -1;
+        if (written <= 0)
+            return -1;
     }
     emit bytesWritten(written);
     return written;
@@ -177,11 +179,31 @@ bool SerialPortBackend::setRts(bool on)
 
 bool SerialPortBackend::sendBreak(int ms)
 {
+#if defined(TIOCSBRK) && defined(TIOCCBRK)
+    const int clamped = qBound(1, ms, 5000);
+    int fd = -1;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_fd < 0)
+            return false;
+        fd = m_fd;
+    }
+    if (ioctl(fd, TIOCSBRK, 0) != 0)
+        return false;
+    QThread::msleep(static_cast<unsigned long>(clamped));
+    // close() may have closed the fd while we slept; re-check under the mutex
+    // that guards m_fd (mirrors the Windows path).
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_fd != fd)
+        return false;
+    return ioctl(fd, TIOCCBRK, 0) == 0;
+#else
+    Q_UNUSED(ms);
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_fd < 0)
         return false;
-    Q_UNUSED(ms);
     return tcsendbreak(m_fd, 0) == 0;
+#endif
 }
 
 AbstractPort::ModemLines SerialPortBackend::modemLines() const

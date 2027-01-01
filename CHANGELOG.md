@@ -36,6 +36,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   selected transport fails to build.
 - USB hardware ID now stores the first hardware-ID segment instead of the
   concatenated multi-string.
+- POSIX serial now honours the requested `sendBreak(ms)` duration (BREAK is asserted/cleared around the delay) and reports a write error after a partial write instead of silently dropping the remaining bytes.
 
 ### Removed
 - Pre-2.0 settings clean-slate prompt and its legacy `v1/` helpers
