@@ -108,10 +108,14 @@ bool Session::send(const QByteArray &data)
 {
     if (!isOpen() || data.isEmpty())
         return false;
+    const int errorsBefore = m_portErrorEvents.load();
     const qint64 n = m_port->write(data);
     if (n < 0) {
-        m_errors.fetch_add(1);
-        emit statsChanged();
+        // Only count a failure the backend did not already report via errorOccurred().
+        if (m_portErrorEvents.load() == errorsBefore) {
+            m_errors.fetch_add(1);
+            emit statsChanged();
+        }
         return false;
     }
     if (n == 0)
@@ -181,6 +185,7 @@ void Session::onPortClosed()
 
 void Session::onPortError(const QString &message)
 {
+    m_portErrorEvents.fetch_add(1);
     m_errors.fetch_add(1);
     setStatus(message);
     emit statsChanged();

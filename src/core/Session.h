@@ -124,6 +124,7 @@ private:
     std::atomic<qint64> m_rxPackets{0};
     std::atomic<qint64> m_txPackets{0};
     std::atomic<qint64> m_errors{0};
+    std::atomic<int> m_portErrorEvents{0}; ///< errorOccurred() signals to dedupe send() failures
 };
 
 } // namespace ioview

@@ -9,6 +9,7 @@
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTest>
+#include <QUdpSocket>
 
 using namespace ioview;
 
@@ -37,6 +38,9 @@ private slots:
     void tcpClientServerRoundTrip();
     void tcpClientConnectFailure();
     void tcpServerRejectsBeyondMaxClients();
+    void udpEmptyRemoteHostFails();
+    void udpHostnameOpensAfterResolution();
+    void udpCloseDuringLookupCancels();
 };
 
 void TestNetwork::udpRoundTrip_data()
@@ -70,8 +74,9 @@ void TestNetwork::udpRoundTrip()
     connect(&a, &AbstractPort::bytesReceived, this,
             [&](const QByteArray &data, const QString &src) { received = data; source = src; });
 
-    // Host names resolve asynchronously: retry the write until lookup finished.
-    QTRY_VERIFY_WITH_TIMEOUT(b.write(QByteArray("ping")) >= 0, 3000);
+    // Host names resolve asynchronously: wait for both sides to be open.
+    QTRY_VERIFY_WITH_TIMEOUT(a.isOpen() && b.isOpen(), 3000);
+    QVERIFY(b.write(QByteArray("ping")) >= 0);
     QTRY_COMPARE_WITH_TIMEOUT(received, QByteArray("ping"), 3000);
     QVERIFY(!source.isEmpty()); // sender endpoint is reported
 
@@ -173,6 +178,71 @@ void TestNetwork::tcpServerRejectsBeyondMaxClients()
 
     first->close();
     server.close();
+}
+
+void TestNetwork::udpEmptyRemoteHostFails()
+{
+    const quint16 port = freeUdpPort();
+    UdpSettings s;
+    s.localPort = port;
+    s.remoteHost = QString();
+    UdpBackend b(s);
+    QSignalSpy opened(&b, &AbstractPort::opened);
+    QSignalSpy errors(&b, &AbstractPort::errorOccurred);
+    QVERIFY(!b.open());
+    QCOMPARE(opened.count(), 0);
+    QCOMPARE(errors.count(), 1);
+    QVERIFY(errors.at(0).at(0).toString().contains(QStringLiteral("empty"), Qt::CaseInsensitive));
+    QVERIFY(!b.isOpen());
+}
+
+void TestNetwork::udpHostnameOpensAfterResolution()
+{
+    const quint16 port = freeUdpPort();
+    UdpSettings s;
+    s.localPort = port;
+    s.remoteHost = QStringLiteral("localhost");
+    UdpBackend b(s);
+    QSignalSpy opened(&b, &AbstractPort::opened);
+    if (!b.open())
+        QSKIP("UDP port busy on this machine.");
+    QCOMPARE(opened.count(), 0);      // must not open before resolution
+    QVERIFY(!b.isOpen());
+    QCOMPARE(b.write(QByteArray("x")), qint64(-1));
+    QVERIFY(b.open());                // second open while pending is a no-op
+    QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 3000);
+    QVERIFY(b.isOpen());
+    b.close();
+    QVERIFY(!b.isOpen());
+}
+
+void TestNetwork::udpCloseDuringLookupCancels()
+{
+    const quint16 port = freeUdpPort();
+    UdpSettings s;
+    s.localPort = port;
+    s.remoteHost = QStringLiteral("localhost");
+    UdpBackend b(s);
+    QSignalSpy opened(&b, &AbstractPort::opened);
+    QSignalSpy closed(&b, &AbstractPort::closed);
+    QSignalSpy errors(&b, &AbstractPort::errorOccurred);
+    if (!b.open())
+        QSKIP("UDP port busy on this machine.");
+    b.close();
+    QVERIFY(!b.isOpen());
+    QTest::qWait(150); // let any already-queued lookup callback run
+    QCOMPARE(opened.count(), 0);
+    QCOMPARE(closed.count(), 0);
+    QCOMPARE(errors.count(), 0);
+    // bound port was released
+    QUdpSocket probe;
+    QVERIFY(probe.bind(QHostAddress::Any, port, QUdpSocket::ShareAddress));
+    probe.close();
+    // reopen works and emits exactly one opened()
+    QVERIFY(b.open());
+    QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 1, 3000);
+    QVERIFY(b.isOpen());
+    b.close();
 }
 
 QTEST_MAIN(TestNetwork)

@@ -10,6 +10,28 @@
 
 using namespace ioview;
 
+namespace {
+
+/// Backend that reports a failed write synchronously via errorOccurred().
+class ErrorReportingFakePort : public FakePort {
+public:
+    qint64 write(const QByteArray &) override
+    {
+        if (!m_open)
+            return -1;
+        emit errorOccurred(QStringLiteral("write failed"));
+        return -1;
+    }
+};
+
+/// Backend that fails a write without emitting errorOccurred().
+class SilentFailureFakePort : public FakePort {
+public:
+    qint64 write(const QByteArray &) override { return -1; }
+};
+
+} // namespace
+
 class TestSession : public QObject {
     Q_OBJECT
 private slots:
@@ -21,6 +43,8 @@ private slots:
     void autoReconnectsAfterUnexpectedClose();
     void manualDisconnectCancelsReconnect();
     void saveCaptureFormats();
+    void failedWriteCountsOneError();
+    void silentWriteFailureCountsOnce();
 };
 
 void TestSession::batchesReceivedBytes()
@@ -164,6 +188,31 @@ void TestSession::saveCaptureFormats()
     QVERIFY(tsvText.contains(QStringLiteral("# IOViewPro session log")));
     QVERIFY(tsvText.contains(QStringLiteral("\tR\tFAKE\t41 42")));
     QVERIFY(tsvText.contains(QStringLiteral("\tT\tFAKE\t78 79")));
+}
+
+void TestSession::failedWriteCountsOneError()
+{
+    Session session;
+    auto *port = new ErrorReportingFakePort;
+    session.setPort(port);
+    QVector<QString> statuses;
+    connect(&session, &Session::statusMessage, this,
+            [&statuses](const QString &message) { statuses.push_back(message); });
+    QVERIFY(session.connectPort());
+    QVERIFY(!session.send(QByteArray("x")));
+    QCOMPARE(session.errors(), qint64(1));
+    QCOMPARE(session.txBytes(), qint64(0));
+    QVERIFY(session.buffer().size() == 0);
+    QVERIFY(statuses.contains(QStringLiteral("write failed")));
+}
+
+void TestSession::silentWriteFailureCountsOnce()
+{
+    Session session;
+    session.setPort(new SilentFailureFakePort);
+    QVERIFY(session.connectPort());
+    QVERIFY(!session.send(QByteArray("x")));
+    QCOMPARE(session.errors(), qint64(1));
 }
 
 QTEST_MAIN(TestSession)

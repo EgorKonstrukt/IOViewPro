@@ -33,6 +33,9 @@ private:
     QUdpSocket m_socket;
     QHostAddress m_remote; ///< Resolved remote (IP given directly, or looked up).
     bool m_open = false;
+    int m_lookupId = -1;
+    bool m_lookupPending = false;
+    quint64 m_lookupGeneration = 0;
 };
 
 } // namespace ioview

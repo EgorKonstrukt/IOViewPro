@@ -27,38 +27,65 @@ bool UdpBackend::isOpen() const
 
 bool UdpBackend::open()
 {
-    if (m_open)
+    if (m_open || m_lookupPending)
         return true;
+    const QString host = m_settings.remoteHost.trimmed();
+    if (host.isEmpty()) {
+        emit errorOccurred(tr("Remote host is empty."));
+        return false;
+    }
     if (!m_socket.bind(m_settings.localPort, QUdpSocket::ShareAddress)) {
         emit errorOccurred(tr("Cannot bind UDP port %1: %2").arg(m_settings.localPort).arg(m_socket.errorString()));
         return false;
     }
-    m_remote = QHostAddress(m_settings.remoteHost);
-    if (m_remote.isNull() && !m_settings.remoteHost.isEmpty()) {
-        // Host name ("localhost", "esp32.local"): resolve asynchronously so the
-        // GUI thread never blocks on DNS. Writes before resolution report it.
-        QHostInfo::lookupHost(m_settings.remoteHost, this, [this](const QHostInfo &info) {
-            const auto addresses = info.addresses();
-            // Prefer IPv4: the socket is bound to the IPv4 wildcard by default.
-            for (const QHostAddress &a : addresses) {
-                if (a.protocol() == QAbstractSocket::IPv4Protocol) {
-                    m_remote = a;
-                    break;
-                }
-            }
-            if (m_remote.isNull() && !addresses.isEmpty())
-                m_remote = addresses.constFirst();
-            if (m_remote.isNull())
-                emit errorOccurred(tr("Cannot resolve %1: %2").arg(m_settings.remoteHost, info.errorString()));
-        });
+    m_remote = QHostAddress(host);
+    if (!m_remote.isNull()) {
+        m_open = true;
+        emit opened();
+        return true;
     }
-    m_open = true;
-    emit opened();
+    // Host name ("localhost", "esp32.local"): resolve asynchronously so the
+    // GUI thread never blocks on DNS. opened() follows resolution; writes
+    // while the lookup is pending report it.
+    m_lookupPending = true;
+    const quint64 gen = ++m_lookupGeneration;
+    m_lookupId = QHostInfo::lookupHost(host, this, [this, gen](const QHostInfo &info) {
+        if (!m_lookupPending || gen != m_lookupGeneration)
+            return;
+        m_lookupPending = false;
+        m_lookupId = -1;
+        const auto addresses = info.addresses();
+        QHostAddress resolved;
+        // Prefer IPv4 when the host resolves to both families.
+        for (const QHostAddress &a : addresses) {
+            if (a.protocol() == QAbstractSocket::IPv4Protocol) {
+                resolved = a;
+                break;
+            }
+        }
+        if (resolved.isNull() && !addresses.isEmpty())
+            resolved = addresses.constFirst();
+        if (resolved.isNull()) {
+            m_socket.close();
+            emit errorOccurred(tr("Cannot resolve %1: %2").arg(m_settings.remoteHost, info.errorString()));
+            return;
+        }
+        m_remote = resolved;
+        m_open = true;
+        emit opened();
+    });
     return true;
 }
 
 void UdpBackend::close()
 {
+    if (m_lookupPending) {
+        ++m_lookupGeneration; // invalidate any already-queued callback
+        QHostInfo::abortHostLookup(m_lookupId);
+        m_lookupPending = false;
+        m_lookupId = -1;
+        m_socket.close();
+    }
     if (!m_open)
         return;
     m_open = false;
@@ -68,10 +95,9 @@ void UdpBackend::close()
 
 qint64 UdpBackend::write(const QByteArray &data)
 {
-    if (!m_open)
-        return -1;
-    if (m_remote.isNull()) {
-        emit errorOccurred(tr("Remote host %1 is not resolved yet.").arg(m_settings.remoteHost));
+    if (!m_open) {
+        if (m_lookupPending)
+            emit errorOccurred(tr("Remote host %1 is not resolved yet.").arg(m_settings.remoteHost));
         return -1;
     }
     const qint64 n = m_socket.writeDatagram(data, m_remote, m_settings.remotePort);
@@ -84,6 +110,8 @@ qint64 UdpBackend::write(const QByteArray &data)
 
 void UdpBackend::onReadyRead()
 {
+    if (!m_open)
+        return;
     while (m_socket.hasPendingDatagrams()) {
         QByteArray buf;
         buf.resize(static_cast<int>(m_socket.pendingDatagramSize()));

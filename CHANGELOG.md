@@ -22,6 +22,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `QT_ROOT_DIR` explicitly.
 
 ### Fixed
+- A failed write that the backend reports synchronously via `errorOccurred()`
+  is counted once, not twice (`Session::send`).
+- UDP now emits `opened()` only after the remote host name resolves and fails
+  the open explicitly for an empty remote host.
 - Connect no longer proceeds with a stale previous transport when the
   selected transport fails to build.
 - USB hardware ID now stores the first hardware-ID segment instead of the

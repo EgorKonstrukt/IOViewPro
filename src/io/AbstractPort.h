@@ -52,6 +52,8 @@ public slots:
     virtual bool open() = 0;
     virtual void close() = 0;
     /// Queue bytes for transmission. Returns bytes accepted, -1 on failure.
+    /// Backends that emit errorOccurred() for a failed write MUST emit it
+    /// synchronously before returning so Session can count the failure once.
     virtual qint64 write(const QByteArray &data) = 0;
 
 signals:
