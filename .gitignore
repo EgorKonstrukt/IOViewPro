@@ -70,3 +70,11 @@ captures/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Agent telemetry (never commit)
+.context/comprehension-log.md
+.context/research-dataset.jsonl
+.context/triage-dataset.jsonl
+.context/sessions/*/comprehension-log.md
+.context/sessions/*/research-dataset.jsonl
+.context/sessions/*/triage-dataset.jsonl
