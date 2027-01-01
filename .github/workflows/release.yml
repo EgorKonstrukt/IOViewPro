@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $qtPrefix = $env:QT_ROOT_DIR
-          if (-not $qtPrefix) { $qtPrefix = Split-Path (Split-Path (Split-Path $env:Qt6_DIR -Parent) -Parent) -Parent }
+          if (-not $qtPrefix) { throw 'QT_ROOT_DIR is not set by install-qt-action' }
           powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release -QtPrefix $qtPrefix
       - name: Package portable ZIP
         shell: pwsh
@@ -183,6 +183,15 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-22.04
     steps:
+      # Step-level `if: env.X` cannot see the secret (it is not in `env` at that
+      # point), so the check runs in a step that lifts it into $GITHUB_OUTPUT.
+      - name: Check whether Snap Store credentials are configured
+        id: snap-creds
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          if [ -n "$SNAPCRAFT_STORE_CREDENTIALS" ]; then echo "configured=true" >> "$GITHUB_OUTPUT";
+          else echo "configured=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
       - name: Set snap version from tag
         run: |
@@ -198,7 +207,7 @@ jobs:
           path: ${{ steps.snap-build.outputs.snap }}
           if-no-files-found: error
       - name: Publish to Snap Store (when credentials are configured)
-        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        if: steps.snap-creds.outputs.configured == 'true'
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         uses: snapcore/action-publish@v1
@@ -206,9 +215,7 @@ jobs:
           snap: ${{ steps.snap-build.outputs.snap }}
           release: stable
       - name: Note
-        if: env.SNAPCRAFT_STORE_CREDENTIALS == ''
-        env:
-          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        if: steps.snap-creds.outputs.configured != 'true'
         run: echo "::warning::SNAPCRAFT_STORE_CREDENTIALS secret not set — snap built and attached to the release, but not published to the Store. See docs/PUBLISHING.md"
 
   release:
@@ -258,7 +265,8 @@ jobs:
 
   winget:
     name: WinGet submission
-    if: startsWith(github.ref, 'refs/tags/')
+    # Prerelease tags (`vX.Y.Z-rc.N`) never reach the WinGet store.
+    if: startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-')
     needs: [release]
     runs-on: ubuntu-22.04
     permissions:

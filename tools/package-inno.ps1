@@ -34,18 +34,18 @@ if (-not (Test-Path -LiteralPath (Join-Path $SourceDir 'IOViewPro.exe'))) {
     throw "IOViewPro.exe not found in $SourceDir. Build first (tools/build-windows.ps1)."
 }
 # ISCC resolves relative paths in the .iss ([Files], OutputDir) against the
-# script's own directory, not the CWD — pass absolute paths or the compile
+# script's own directory, not the CWD - pass absolute paths or the compile
 # silently looks under installer\build\... and finds nothing.
 $SourceDir = (Resolve-Path -LiteralPath $SourceDir).Path
-if ([string]::IsNullOrWhiteSpace($OutputDir)) {
-    $OutputDir = Join-Path $RepoRoot "installer\Output"
-}
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $cmakeLists = Get-Content (Join-Path $RepoRoot 'CMakeLists.txt') -Raw
     $m = [regex]::Match($cmakeLists, 'VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)')
-    $Version = if ($m.Success) { $m.Groups[1].Value } else { '1.0.0' }
+    if (-not $m.Success) {
+        throw 'No VERSION x.y.z found in CMakeLists.txt. Pass -Version explicitly.'
+    }
+    $Version = $m.Groups[1].Value
 }
 
 $ISCC = $IsccPath
@@ -61,7 +61,6 @@ if ([string]::IsNullOrWhiteSpace($ISCC)) {
 if ([string]::IsNullOrWhiteSpace($ISCC) -or -not (Test-Path -LiteralPath $ISCC)) {
     throw 'ISCC.exe not found. Install Inno Setup (https://jrsoftware.org/isinfo.php) or pass -IsccPath.'
 }
-New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 $iss = Join-Path $RepoRoot 'installer\IOViewPro.iss'
 
 Write-Host "-- ISCC $Version (source: $SourceDir)"

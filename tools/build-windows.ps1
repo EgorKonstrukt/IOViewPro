@@ -34,10 +34,17 @@ if ([string]::IsNullOrWhiteSpace($QtPrefix) -and $env:QT_ROOT_DIR) {
     $QtPrefix = $env:QT_ROOT_DIR
 }
 if ([string]::IsNullOrWhiteSpace($QtPrefix)) {
-    $candidates = @(Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
-        Sort-Object Name -Descending |
+    # Directory names sort lexicographically ("6.10" < "6.9"), so order by the
+    # parsed version to let a newer Qt win.
+    $qtDirs = @(Get-ChildItem 'C:\Qt' -Directory -ErrorAction SilentlyContinue |
         ForEach-Object {
-            $p = Join-Path $_.FullName 'msvc2022_64'
+            $ver = [version]'0.0'
+            if ([version]::TryParse($_.Name, [ref]$ver)) {
+                [pscustomobject]@{ Version = $ver; Root = $_.FullName }
+            }
+        } | Sort-Object Version -Descending)
+    $candidates = @($qtDirs | ForEach-Object {
+            $p = Join-Path $_.Root 'msvc2022_64'
             if (Test-Path (Join-Path $p 'bin\qmake.exe')) { return $p }
             if (Test-Path (Join-Path $p 'bin\windeployqt.exe')) { return $p }
         } | Where-Object { $_ })
@@ -69,7 +76,7 @@ function Find-VsDevCmd {
     return $null
 }
 $VsDevCmd = Find-VsDevCmd
-if (-not $VsDevCmd) { throw 'VsDevCmd.bat not found — install MSVC 2022 (Build Tools suffice).' }
+if (-not $VsDevCmd) { throw 'VsDevCmd.bat not found - install MSVC 2022 (Build Tools suffice).' }
 Write-Host "-- MSVC: $VsDevCmd"
 
 # --- configure -----------------------------------------------------------------
@@ -109,7 +116,11 @@ if (-not $SkipDeploy) {
     cmd /c $installCmd
     if ($LASTEXITCODE -ne 0) { throw "install failed ($LASTEXITCODE)." }
     Write-Host '-- windeployqt ...'
-    & (Join-Path $QtBin 'windeployqt.exe') --release --no-translations --no-system-d3d-compiler `
+    # A Debug build links Qt debug DLLs; deploying the release ones there would
+    # mismatch the CRT.
+    $deployMode = '--release'
+    if ($Config -eq 'Debug') { $deployMode = '--debug' }
+    & (Join-Path $QtBin 'windeployqt.exe') $deployMode --no-translations --no-system-d3d-compiler `
         --no-opengl-sw --compiler-runtime (Join-Path $DeployDir 'IOViewPro.exe')
     if ($LASTEXITCODE -ne 0) { throw "windeployqt failed ($LASTEXITCODE)." }
     Write-Host ''

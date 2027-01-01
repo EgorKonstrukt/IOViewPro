@@ -111,7 +111,7 @@ are produced by `.github/workflows/release.yml` on `v*` tags.
 ./build/linux-release/IOViewPro
 ```
 
-Requirements: CMake ≥ 3.21, Qt 6.4+ (`base + widgets + network + svg + tools`),
+Requirements: CMake ≥ 3.21, Qt 6.4+ (`base + widgets + network + svg + test`),
 a C++17 compiler. No `QtSerialPort` package needed — serial is native.
 
 ## Layout
@@ -125,9 +125,9 @@ src/utils/                HexCodec, TextCodec, CRC
 src/ui/                   MainWindow + panels (all Qt Widgets)
 assets/                   icons.qrc, app icon, .rc version stamp
 installer/IOViewPro.iss   Inno Setup 7 script (x64, per-user + per-machine)
-tools/                    build-windows.ps1, build-linux.sh, fetch-icons.*, package-inno.ps1
-tests/                    QtTest suites (11): codecs, CRC, buffer, session, settings, network, MCP, UI, chips, hardware (opt-in)
-docs/                     ARCHITECTURE.md, USER_GUIDE.md
+tools/                    build-windows.ps1, build-linux.sh, build.bat, run.ps1, fetch-icons.*, package-inno.ps1, package-linux.sh, deslop-check.ps1
+tests/                    QtTest suites (14 base + opt-in hardware; tst_UsbRaw with libusb): codecs, CRC, buffer, session, settings, network, MCP, UI, chips
+docs/                     ARCHITECTURE.md, USER_GUIDE.md, PUBLISHING.md, DESLOP.md
 ```
 
 ## MCU presets
@@ -148,3 +148,6 @@ Enable timestamps + HEX dump when framing binary protocols; use Mixed for AT-sty
 MPL-2.0 — see `LICENSE`. Button icons are
 [qlementine-icons](https://github.com/oclero/qlementine-icons) by Olivier Cléro
 (MIT); attribution in `assets/icons/README.md`.
+
+Privacy: [PRIVACY.md](PRIVACY.md) — no telemetry, no accounts, nothing sent to
+the developer or third parties.

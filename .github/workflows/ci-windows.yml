@@ -2,9 +2,18 @@ name: ci-windows
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2022
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Install Qt 6.8 (MSVC 2022 64-bit)
@@ -14,11 +23,15 @@ jobs:
           arch: 'win64_msvc2022_64'
           cache: true
       - name: Fetch qlementine icons
+        continue-on-error: true
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tools\fetch-icons.ps1
       - name: Build + test + deploy
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tools\build-windows.ps1 -Config Release -QtPrefix "$env:QT_ROOT_DIR"
+      - name: Deslop gate
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tools\deslop-check.ps1
       - name: Upload portable folder
         uses: actions/upload-artifact@v4
         with:

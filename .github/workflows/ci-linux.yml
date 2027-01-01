@@ -2,11 +2,23 @@ name: ci-linux
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Check shell script syntax
+        run: |
+          bash -n tools/*.sh
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -24,13 +36,13 @@ jobs:
         run: ./tools/fetch-icons.sh
       - name: Build + test
         run: |
-          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
           cmake -S . -B build/linux-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX"
           cmake --build build/linux-release --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-release --output-on-failure
       - name: Build + test (libusb raw USB backend)
         run: |
-          QT_PREFIX=$(dirname $(dirname $(dirname "$Qt6_DIR")))
+          QT_PREFIX="${QT_ROOT_DIR:-$(dirname $(dirname $(dirname "${Qt6_DIR:-}")))}"
           cmake -S . -B build/linux-libusb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_PREFIX" -DIOVIEW_ENABLE_LIBUSB=ON
           cmake --build build/linux-libusb --parallel
           QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-libusb --output-on-failure

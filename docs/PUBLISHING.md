@@ -45,6 +45,19 @@ is a manual PR — manifests validated with `winget validate`), and
 Flathub PR `flathub/flathub` #11595. After those merge, the jobs below
 keep both stores current automatically.
 
+The WinGet package manifest MUST carry a `PrivacyUrl` pointing at a public
+privacy policy (WinGet policy 1.5.1):
+
+```yaml
+PrivacyUrl: https://github.com/EgorKonstrukt/IOViewPro/blob/master/PRIVACY.md
+```
+
+The open initial PR `microsoft/winget-pkgs#504443` still needs that field
+added to its `manifests/e/EgorKonstrukt/IOViewPro/<version>/EgorKonstrukt.IOViewPro.locale.en-US.yaml`
+(the reviewer requested it before the PR can be merged). The policy text
+lives in `PRIVACY.md` at the repository root; keep it at that path so the
+URL stays stable across versions.
+
 The `winget` job needs a GitHub token that can fork `microsoft/winget-pkgs`
 and open a PR:
 
